@@ -1,0 +1,378 @@
+.editor-surface > .routing-controls {
+  flex-flow: row nowrap;
+  block-size: 43px;
+  gap: 8px;
+  padding: 4px 10px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  font-size: 12px;
+  background: #142235;
+  border-color: #31455d;
+  color: #c0cfe2;
+}
+.editor-surface > .routing-controls > * {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.editor-surface > .routing-controls :is(button, select) {
+  min-height: 28px;
+  color: #d7e4f2;
+  background: #1e3048;
+  border: 1px solid #3c5069;
+  padding: 3px 8px;
+  gap: 6px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.editor-surface > .routing-controls button[aria-pressed='true'],
+.editor-surface > .routing-controls button:hover {
+  color: #7ff6df;
+  background: #143c45;
+  border-color: #2b7e83;
+}
+.editor-surface > .routing-controls .icon {
+  filter: brightness(0) invert(0.95);
+}
+.editor-surface > .routing-controls kbd,
+.route-inspector kbd {
+  background: transparent;
+  font:
+    11px ui-monospace,
+    monospace;
+  color: inherit;
+  border: 1px solid currentColor;
+  padding: 1px 4px;
+  border-radius: 4px;
+  opacity: 0.75;
+}
+.floating-inspector,
+.pick-popover,
+.blocked-drag {
+  position: absolute;
+  z-index: 3;
+  top: 29px;
+  right: 12px;
+  max-height: calc(100% - 45px);
+  width: min(282px, calc(100% - 40px));
+  overflow: auto;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 8px 34px #0003;
+}
+#pcb-width-inspector:not(:empty) {
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+}
+.route-inspector,
+.pick-popover,
+.blocked-drag {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  box-sizing: border-box;
+  padding: 14px;
+  min-width: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.route-inspector > *,
+.pick-popover > * {
+  min-width: 0;
+  flex-shrink: 0;
+}
+.route-inspector :is(button, input, select),
+.pick-popover :is(select, button),
+.blocked-drag button {
+  min-height: 30px;
+  font-size: 12px;
+  font-weight: 500;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  background: var(--panel);
+  border-radius: 6px;
+  padding: 4px 7px;
+}
+.route-inspector :is(input, select) {
+  display: block;
+  width: 100%;
+  font-size: 13px;
+  height: 34px;
+}
+.route-inspector :is(input, select):focus {
+  border-color: var(--blue);
+  outline: 1px solid var(--blue);
+}
+.route-inspector :is(input, select)[readonly] {
+  background: var(--bg);
+}
+.route-inspector input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.route-inspector :is(header, .ri-line, .ri-presets),
+.pick-popover :is(header, footer),
+.blocked-drag > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+}
+.route-inspector :is(header, .ri-line) button,
+.pick-popover header button {
+  border: 0;
+  color: var(--blue);
+  padding: 2px 5px;
+}
+.route-inspector header,
+.pick-popover header {
+  font-size: 16px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.route-inspector :is(button:hover, button[aria-pressed='true']),
+.pick-popover :is(button:hover, button[aria-pressed='true'], button:focus-visible) {
+  background: var(--selection);
+  color: var(--blue);
+  border-color: var(--blue);
+}
+.route-inspector button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.route-inspector dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 5px;
+  margin: 0;
+  font-size: 12px;
+}
+.route-inspector :is(dt, small, label),
+.pick-popover :is(label, small) {
+  color: var(--muted);
+  font-size: 12px;
+}
+.route-inspector dd {
+  text-align: right;
+  margin: 0;
+  color: var(--ink);
+  font-weight: 550;
+}
+.ri-line label {
+  margin: 0;
+}
+.route-settings {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+.route-settings label {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  min-width: 0;
+}
+.route-settings small {
+  grid-column: 1/-1;
+}
+.ri-sources {
+  display: grid;
+  gap: 6px;
+}
+.ri-sources button {
+  display: grid;
+  grid-template-columns: 20px 1fr auto;
+  gap: 6px;
+  align-items: center;
+  text-align: left;
+  padding: 9px 10px;
+  white-space: normal;
+}
+.ri-sources > button > span {
+  font-size: 13px;
+  font-weight: 600;
+}
+.ri-sources small,
+.ri-regions small {
+  display: block;
+  font-weight: 400;
+  line-height: 1.45;
+}
+.ri-preview {
+  background: #17283e;
+  border: 1px solid #32485e;
+  border-radius: 8px;
+  color: #b5c6d9;
+  font-size: 12px;
+  padding: 10px 12px;
+}
+.ri-preview > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.ri-preview .ri-copper {
+  height: 38px;
+}
+.ri-copper i {
+  width: 50%;
+  display: block;
+}
+.ri-copper i:first-child {
+  background: #ffcf80;
+  border-radius: 16px 0 0 16px;
+}
+.ri-copper i:last-child {
+  background: #61e3cd;
+  border-radius: 0 16px 16px 0;
+}
+.ri-preview b:first-child {
+  color: #ffcf80;
+}
+.ri-preview b:last-child {
+  color: #61e3cd;
+}
+.route-inspector .ri-presets {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.route-inspector .ri-presets button {
+  font-size: 11px;
+  padding: 3px 5px;
+  min-height: 24px;
+}
+.route-inspector p {
+  font-size: 12px;
+  margin: 0;
+}
+.route-inspector [role='alert'] {
+  color: var(--danger);
+}
+.route-inspector .ri-warning {
+  color: var(--warn);
+}
+.ri-regions {
+  display: grid;
+  gap: 8px;
+}
+.ri-regions > div {
+  border-radius: 7px;
+  background: var(--bg);
+  padding: 9px;
+}
+.ri-neck progress {
+  display: block;
+  width: 100%;
+  accent-color: var(--good);
+}
+.route-inspector .ri-review {
+  background: var(--selection);
+  color: var(--blue);
+  padding: 8px;
+}
+.draft-actions,
+.precision-readout {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 48px);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  overflow: auto;
+  border: 1px solid #3d526e;
+  border-radius: 10px;
+  background: #182c45f5;
+  color: #c6d6eb;
+  padding: 5px 9px;
+  box-shadow: 0 4px 12px #0003;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.draft-actions > * {
+  flex: none;
+}
+.draft-actions button {
+  border: none;
+  border-radius: 5px;
+  padding: 4px 7px;
+  background: #223a55;
+  color: #c6d6eb;
+  font-size: 12px;
+}
+.draft-actions button:hover {
+  background: #2c486a;
+  color: #fff;
+}
+.draft-actions span,
+.precision-readout b {
+  color: #69e3ca;
+}
+.draft-actions.at-top,
+.precision-readout {
+  top: 26px;
+  bottom: auto;
+}
+.precision-readout {
+  pointer-events: none;
+}
+.editor-canvas:has(.draft-actions) .route-error {
+  bottom: 66px;
+  pointer-events: none;
+}
+.editor-canvas:has(.draft-actions) .net-readout {
+  display: none;
+}
+.pick-popover {
+  left: 32px;
+  right: auto;
+  gap: 12px;
+  padding: 14px;
+}
+.pick-popover label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pick-popover label select {
+  flex: 1;
+  min-width: 0;
+}
+.pick-popover label input[type='checkbox'] {
+  height: 16px;
+  width: 16px;
+  accent-color: var(--blue);
+}
+.pick-types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.pick-popover .primary {
+  background: var(--primary);
+  color: white;
+}
+.overlap-list {
+  width: min(260px, calc(100% - 10px));
+  max-height: min(276px, calc(100% - 10px));
+}
+.overlap-list button {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+  text-align: left;
+  white-space: normal;
+}
+.blocked-drag b {
+  color: var(--warn);
+}
+.blocked-drag small {
+  color: var(--muted);
+}

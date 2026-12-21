@@ -1,0 +1,79 @@
+.cs-study-tabs {
+  display: flex;
+  gap: 4px;
+}
+.cs-study-tabs button {
+  flex: 1;
+  font-size: 12px;
+  white-space: normal;
+  min-height: 30px;
+  padding: 5px 8px;
+}
+.cs-study-tabs button[aria-pressed='true'] {
+  background: var(--selection);
+  color: var(--blue);
+  border-color: var(--blue);
+}
+.cs-config > .cs-study-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 6px 0;
+  background: var(--bg);
+  box-shadow: 0 -18px var(--bg);
+}
+.cs-study-part {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(70px, 30%) auto;
+  gap: 10px;
+  align-items: end;
+}
+.cs-study-part button {
+  font-size: 18px;
+  height: 32px;
+}
+.cs-study-preview b {
+  color: var(--blue);
+}
+.cs-study-preview {
+  display: grid;
+  gap: 7px;
+}
+.cs-study-preview small {
+  color: var(--muted);
+}
+.cs-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(134px, 100%), 1fr));
+  gap: 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.cs-stats b {
+  color: var(--ink);
+  display: block;
+  font-size: 14px;
+  margin-top: 4px;
+}
+.cs-study-table {
+  overflow: auto;
+  max-height: 290px;
+}
+.cs-study-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.cs-study-table th,
+.cs-study-table td {
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  padding: 7px 10px;
+}
+.cs-study-table th {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  color: var(--muted);
+}

@@ -1,0 +1,38 @@
+{
+  "references": [
+    "R7",
+    "C25"
+  ],
+  "drive": "3V3",
+  "ground": "GND",
+  "analysis": {
+    "kind": "tran",
+    "voltage_v": 3.3,
+    "rise_s": 0.0001,
+    "step_s": 1e-05,
+    "stop_s": 0.05
+  },
+  "probes": {
+    "voltage": "RESET",
+    "current": "R7"
+  },
+  "study": {
+    "kind": "monte_carlo",
+    "lower": 3.25,
+    "measure": "last",
+    "parts": [
+      {
+        "reference": "R7",
+        "tolerance_pct": 5.0
+      },
+      {
+        "reference": "C25",
+        "tolerance_pct": 20.0
+      }
+    ],
+    "probe": "voltage",
+    "samples": 64,
+    "seed": 42,
+    "upper": 3.3
+  }
+}

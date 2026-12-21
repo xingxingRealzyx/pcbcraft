@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PCBCraft symbol v1",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "pcbcraft.symbol/1"
+    },
+    "symbol_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.+-]+$"
+    },
+    "unit": {
+      "const": "mm"
+    },
+    "frame": {
+      "type": "string",
+      "minLength": 1
+    },
+    "body": {
+      "type": "object",
+      "properties": {
+        "shape": {
+          "const": "rectangle"
+        },
+        "bounds_xy": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 4,
+          "maxItems": 4
+        }
+      },
+      "required": [
+        "shape",
+        "bounds_xy"
+      ],
+      "additionalProperties": false
+    },
+    "pins": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.+-]+$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "electrical_type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connection_xy": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "body_xy": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "electrical_type",
+          "connection_xy",
+          "body_xy"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    }
+  },
+  "required": [
+    "format",
+    "symbol_id",
+    "unit",
+    "frame",
+    "body",
+    "pins"
+  ],
+  "additionalProperties": false
+}

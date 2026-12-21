@@ -1,0 +1,3 @@
+*.kicad_mod text eol=lf
+*.kicad_sym text eol=lf
+manifest.json text eol=lf

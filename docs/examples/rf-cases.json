@@ -1,0 +1,21 @@
+[
+  {
+    "name": "2.4 GHz 印制天线，裸端口筛查",
+    "net": "ANT_FEED",
+    "signal_pad": "C34-1",
+    "reference_pad": "C34-2",
+    "reference_layer": "In1.Cu",
+    "reference_ohm": 50,
+    "port_width_mm": 0.16,
+    "loss_tangent": 0.02,
+    "mesh": "preview",
+    "start_mhz": 2200,
+    "stop_mhz": 2700,
+    "points": 101,
+    "band_start_mhz": 2400,
+    "band_stop_mhz": 2485,
+    "target_mhz": 2450,
+    "max_s11_db": -10,
+    "components": []
+  }
+]

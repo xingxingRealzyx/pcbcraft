@@ -1,0 +1,37 @@
+[package]
+name = "pcb-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+build = "build.rs"
+
+[[bin]]
+name = "pcb-app"
+path = "src/main.rs"
+required-features = ["desktop"]
+
+[features]
+library-sandbox = ["pcb-session/library-sandbox"]
+desktop = ["dep:tauri", "dep:tauri-build", "dep:rfd"]
+custom-protocol = ["desktop", "tauri/custom-protocol"]
+
+[dependencies]
+pcb-session.workspace = true
+serde_json = "1"
+tauri = {version="2",optional=true, features = [] }
+rfd = {version="0.15",optional=true}
+tempfile = "3"
+
+[build-dependencies]
+tauri-build = {version="2",optional=true, features = [] }
+
+[lints]
+workspace = true
+
+[dependencies.getrandom]
+version = "0.3"
+
+[dependencies.tiny_http]
+version = "0.12"

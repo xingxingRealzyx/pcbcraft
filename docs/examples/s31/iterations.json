@@ -1,0 +1,349 @@
+[
+  {
+    "iteration": 1,
+    "status": "HOLD",
+    "plan_sha256": "8811334e07dde037a5e26c908764dcde40ea87e3070592f67b625aa935b2ecc1",
+    "blockers": [
+      "decoupling",
+      "layout_drc",
+      "acceptance",
+      "fabrication"
+    ],
+    "stages": {
+      "acceptance": "HOLD",
+      "copper_pour": "PASS",
+      "decoupling": "HOLD",
+      "emc": "PASS",
+      "fabrication": "HOLD",
+      "layout_drc": "HOLD",
+      "pi": "PASS",
+      "plan": "PASS",
+      "requirements": "PASS",
+      "routing": "PASS",
+      "routing_groups": "PASS",
+      "routing_rules": "PASS",
+      "schematic": "PASS",
+      "si": "PASS",
+      "stackup": "PASS",
+      "thermal": "PASS"
+    },
+    "diagnostics": {
+      "COPPER_CLEARANCE": 6,
+      "COPPER_SHORT": 6,
+      "BYPASS": 2
+    },
+    "missing_nets": [],
+    "simulations": {
+      "failed": 0,
+      "margin": 0,
+      "satisfied": 14,
+      "unknown": 0
+    },
+    "aesthetic_score": 74.3,
+    "decoupling": {
+      "U1-11": "pass",
+      "U1-43": "pass",
+      "U1-54": "unmeasured",
+      "U1-64": "unmeasured"
+    }
+  },
+  {
+    "iteration": 2,
+    "status": "HOLD",
+    "plan_sha256": "8811334e07dde037a5e26c908764dcde40ea87e3070592f67b625aa935b2ecc1",
+    "blockers": [
+      "decoupling",
+      "layout_drc",
+      "acceptance",
+      "fabrication"
+    ],
+    "stages": {
+      "acceptance": "HOLD",
+      "copper_pour": "PASS",
+      "decoupling": "HOLD",
+      "emc": "PASS",
+      "fabrication": "HOLD",
+      "layout_drc": "HOLD",
+      "pi": "PASS",
+      "plan": "PASS",
+      "requirements": "PASS",
+      "routing": "PASS",
+      "routing_groups": "PASS",
+      "routing_rules": "PASS",
+      "schematic": "PASS",
+      "si": "PASS",
+      "stackup": "PASS",
+      "thermal": "PASS"
+    },
+    "diagnostics": {
+      "BYPASS": 1
+    },
+    "missing_nets": [],
+    "simulations": {
+      "failed": 0,
+      "margin": 0,
+      "satisfied": 14,
+      "unknown": 0
+    },
+    "aesthetic_score": 76.08,
+    "decoupling": {
+      "U1-11": "pass",
+      "U1-43": "pass",
+      "U1-54": "pass",
+      "U1-64": "unmeasured"
+    }
+  },
+  {
+    "iteration": 3,
+    "status": "HOLD",
+    "plan_sha256": "8811334e07dde037a5e26c908764dcde40ea87e3070592f67b625aa935b2ecc1",
+    "blockers": [
+      "layout_drc",
+      "acceptance",
+      "fabrication"
+    ],
+    "stages": {
+      "acceptance": "HOLD",
+      "copper_pour": "PASS",
+      "decoupling": "PASS",
+      "emc": "PASS",
+      "fabrication": "HOLD",
+      "layout_drc": "HOLD",
+      "pi": "PASS",
+      "plan": "PASS",
+      "requirements": "PASS",
+      "routing": "PASS",
+      "routing_groups": "PASS",
+      "routing_rules": "PASS",
+      "schematic": "PASS",
+      "si": "PASS",
+      "stackup": "PASS",
+      "thermal": "PASS"
+    },
+    "diagnostics": {
+      "COPPER_SHORT": 1,
+      "COPPER_CLEARANCE": 2
+    },
+    "missing_nets": [],
+    "simulations": {
+      "failed": 0,
+      "margin": 0,
+      "satisfied": 14,
+      "unknown": 0
+    },
+    "aesthetic_score": 77.44,
+    "decoupling": {
+      "U1-11": "pass",
+      "U1-43": "pass",
+      "U1-54": "pass",
+      "U1-64": "pass"
+    }
+  },
+  {
+    "iteration": 4,
+    "status": "HOLD",
+    "plan_sha256": "8811334e07dde037a5e26c908764dcde40ea87e3070592f67b625aa935b2ecc1",
+    "blockers": [
+      "acceptance"
+    ],
+    "stages": {
+      "acceptance": "HOLD",
+      "copper_pour": "PASS",
+      "decoupling": "PASS",
+      "emc": "PASS",
+      "fabrication": "PASS",
+      "layout_drc": "PASS",
+      "pi": "PASS",
+      "plan": "PASS",
+      "requirements": "PASS",
+      "routing": "PASS",
+      "routing_groups": "PASS",
+      "routing_rules": "PASS",
+      "schematic": "PASS",
+      "si": "PASS",
+      "stackup": "PASS",
+      "thermal": "PASS"
+    },
+    "diagnostics": {},
+    "missing_nets": [],
+    "simulations": {
+      "failed": 0,
+      "margin": 0,
+      "satisfied": 14,
+      "unknown": 0
+    },
+    "aesthetic_score": 77.18,
+    "decoupling": {
+      "U1-11": "pass",
+      "U1-43": "pass",
+      "U1-54": "pass",
+      "U1-64": "pass"
+    }
+  },
+  {
+    "iteration": 5,
+    "status": "HOLD",
+    "plan_sha256": "8811334e07dde037a5e26c908764dcde40ea87e3070592f67b625aa935b2ecc1",
+    "blockers": [
+      "requirements",
+      "layout_drc",
+      "routing",
+      "acceptance",
+      "fabrication"
+    ],
+    "stages": {
+      "acceptance": "HOLD",
+      "copper_pour": "PASS",
+      "decoupling": "PASS",
+      "emc": "PASS",
+      "fabrication": "HOLD",
+      "layout_drc": "HOLD",
+      "pi": "PASS",
+      "plan": "PASS",
+      "requirements": "HOLD",
+      "routing": "HOLD",
+      "routing_groups": "PASS",
+      "routing_rules": "PASS",
+      "schematic": "PASS",
+      "si": "PASS",
+      "stackup": "PASS",
+      "thermal": "PASS"
+    },
+    "diagnostics": {
+      "UNROUTED": 1
+    },
+    "missing_nets": [
+      "GND"
+    ],
+    "simulations": {
+      "failed": 0,
+      "margin": 0,
+      "satisfied": 14,
+      "unknown": 0
+    },
+    "aesthetic_score": 84.7,
+    "decoupling": {
+      "U1-11": "pass",
+      "U1-43": "pass",
+      "U1-54": "pass",
+      "U1-64": "pass"
+    }
+  },
+  {
+    "iteration": 6,
+    "status": "PASS",
+    "plan_sha256": "8811334e07dde037a5e26c908764dcde40ea87e3070592f67b625aa935b2ecc1",
+    "blockers": [],
+    "stages": {
+      "acceptance": "PASS",
+      "copper_pour": "PASS",
+      "decoupling": "PASS",
+      "emc": "PASS",
+      "fabrication": "PASS",
+      "layout_drc": "PASS",
+      "pi": "PASS",
+      "plan": "PASS",
+      "requirements": "PASS",
+      "routing": "PASS",
+      "routing_groups": "PASS",
+      "routing_rules": "PASS",
+      "schematic": "PASS",
+      "si": "PASS",
+      "stackup": "PASS",
+      "thermal": "PASS"
+    },
+    "diagnostics": {},
+    "missing_nets": [],
+    "simulations": {
+      "failed": 0,
+      "margin": 0,
+      "satisfied": 14,
+      "unknown": 0
+    },
+    "aesthetic_score": 82.0,
+    "decoupling": {
+      "U1-11": "pass",
+      "U1-43": "pass",
+      "U1-54": "pass",
+      "U1-64": "pass"
+    }
+  },
+  {
+    "iteration": 7,
+    "status": "PASS",
+    "plan_sha256": "8811334e07dde037a5e26c908764dcde40ea87e3070592f67b625aa935b2ecc1",
+    "blockers": [],
+    "stages": {
+      "acceptance": "PASS",
+      "copper_pour": "PASS",
+      "decoupling": "PASS",
+      "emc": "PASS",
+      "fabrication": "PASS",
+      "layout_drc": "PASS",
+      "pi": "PASS",
+      "plan": "PASS",
+      "requirements": "PASS",
+      "routing": "PASS",
+      "routing_groups": "PASS",
+      "routing_rules": "PASS",
+      "schematic": "PASS",
+      "si": "PASS",
+      "stackup": "PASS",
+      "thermal": "PASS"
+    },
+    "diagnostics": {},
+    "missing_nets": [],
+    "simulations": {
+      "failed": 0,
+      "margin": 0,
+      "satisfied": 14,
+      "unknown": 0
+    },
+    "aesthetic_score": 81.77,
+    "decoupling": {
+      "U1-11": "pass",
+      "U1-43": "pass",
+      "U1-54": "pass",
+      "U1-64": "pass"
+    }
+  },
+  {
+    "iteration": 8,
+    "status": "PASS",
+    "plan_sha256": "8811334e07dde037a5e26c908764dcde40ea87e3070592f67b625aa935b2ecc1",
+    "blockers": [],
+    "stages": {
+      "acceptance": "PASS",
+      "copper_pour": "PASS",
+      "decoupling": "PASS",
+      "emc": "PASS",
+      "fabrication": "PASS",
+      "layout_drc": "PASS",
+      "pi": "PASS",
+      "plan": "PASS",
+      "requirements": "PASS",
+      "routing": "PASS",
+      "routing_groups": "PASS",
+      "routing_rules": "PASS",
+      "schematic": "PASS",
+      "si": "PASS",
+      "stackup": "PASS",
+      "thermal": "PASS"
+    },
+    "diagnostics": {},
+    "missing_nets": [],
+    "simulations": {
+      "failed": 0,
+      "margin": 0,
+      "satisfied": 14,
+      "unknown": 0
+    },
+    "aesthetic_score": 81.72,
+    "decoupling": {
+      "U1-11": "pass",
+      "U1-43": "pass",
+      "U1-54": "pass",
+      "U1-64": "pass"
+    }
+  }
+]

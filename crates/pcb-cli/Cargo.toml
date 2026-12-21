@@ -1,0 +1,37 @@
+[package]
+name = "pcb-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "pcb"
+path = "src/main.rs"
+
+[dependencies]
+pcb-ir.workspace = true
+pcb-io.workspace = true
+pcb-core.workspace = true
+pcb-drc.workspace = true
+pcb-render.workspace = true
+tiny-skia.workspace = true
+clipper2-rust = "2.0.2"
+serde.workspace = true
+pcb-session.workspace = true
+clap = { workspace = true, features = ["string"] }
+serde_json = "1"
+tempfile = "3"
+sha2 = "0.10"
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+
+[lints]
+workspace = true
+
+[features]
+library-sandbox = ["pcb-session/library-sandbox"]
+
+[dev-dependencies]
+pcb-session = { workspace = true, features = ["library-sandbox"] }

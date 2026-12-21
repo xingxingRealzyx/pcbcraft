@@ -1,0 +1,355 @@
+.dialog.wide:has(.cs-shell) {
+  width: min(1060px, 96vw);
+  overflow: hidden;
+  min-width: min(300px, 94vw);
+}
+.cs-title,
+.cs-heading,
+.cs-item,
+.cs-cursor {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cs-heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.cs-title {
+  min-width: 0;
+  gap: 28px;
+  flex: 1;
+}
+.cs-title h2 {
+  font-size: 17px;
+  white-space: nowrap;
+  margin: 0;
+}
+.cs-title span {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cs-shell {
+  height: min(684px, calc(94vh - 56px));
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.cs-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(310px, 33.3%) minmax(0, 1fr);
+}
+.cs-config,
+.cs-review {
+  padding: 18px 21px;
+  overflow: auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.cs-config {
+  margin: 0;
+  gap: 8px;
+  border: 0;
+  border-right: 1px solid var(--line);
+  background: var(--bg);
+}
+.cs-config h3,
+.cs-review h3,
+.cs-review h4 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0;
+}
+.cs-config > h3,
+.cs-review h4 {
+  margin-top: 10px;
+  color: var(--ink);
+}
+.cs-config small,
+.cs-note,
+.cs-config label,
+.cs-shell footer span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.cs-body .cs-config label {
+  margin: 0;
+  min-width: 0;
+  gap: 6px;
+}
+.cs-grid,
+.cs-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 13px;
+}
+.cs-config :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  font-size: 13px;
+}
+.cs-modes {
+  grid-template-columns: 1fr 1.35fr 1fr 1fr 1fr;
+  gap: 4px;
+}
+.cs-modes:lang(en) {
+  grid-template-columns: 1fr 1fr 1fr 1.74fr 1.25fr;
+}
+.cs-modes button {
+  padding: 4px 3px;
+  min-height: 31px;
+  font-size: 12px;
+}
+.cs-modes button[aria-pressed='true'],
+.cs-phase[aria-pressed='true'] {
+  background: var(--selection);
+  color: var(--blue);
+  border-color: var(--blue);
+}
+.cs-link,
+.cs-probe,
+.cs-phase {
+  border: 1px solid transparent;
+  background: none;
+  padding: 2px 3px;
+  color: var(--blue);
+  font-size: 12px;
+  min-height: 20px;
+}
+.cs-review {
+  padding: 21px 23px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.cs-review > * {
+  flex-shrink: 0;
+}
+.cs-review .cs-heading:first-child {
+  margin-bottom: 7px;
+}
+.cs-review .cs-heading span {
+  font-size: 12px;
+}
+.cs-review p {
+  margin: 5px 0;
+}
+.cs-card,
+.cs-trace {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 14px 16px;
+}
+.cs-card {
+  background: var(--bg);
+}
+.cs-model {
+  display: grid;
+  gap: 7px;
+  padding-block: 10px;
+  font-size: 13px;
+  color: var(--ink);
+}
+.cs-model b,
+.cs-review .cs-model-detail > summary {
+  color: var(--blue);
+}
+.cs-review .cs-model summary,
+.cs-model code {
+  color: var(--muted);
+  font-size: 12px;
+}
+.cs-ports {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 14px;
+}
+.cs-item {
+  display: grid;
+  grid-template-columns: minmax(90px, 1.2fr) 1fr 1fr;
+  padding: 8px 0;
+}
+.cs-item b {
+  color: var(--ink);
+  font-weight: 500;
+}
+.cs-item + .cs-item,
+.cs-model + .cs-item,
+.cs-model + .cs-model {
+  border-top: 1px solid var(--line);
+}
+.cs-review summary,
+.cs-warn,
+.cs-card strong {
+  color: var(--warn);
+}
+.cs-review summary {
+  cursor: pointer;
+}
+.cs-review pre {
+  font-size: 12px;
+  background: var(--bg);
+  white-space: pre-wrap;
+  padding: 14px;
+}
+.cs-review .cs-accept {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--warn);
+}
+.cs-review .cs-accept input {
+  width: 16px;
+  min-height: 16px;
+  flex: none;
+}
+.cs-trace {
+  padding: 8px 12px 3px;
+}
+.cs-trace .cs-heading:first-child {
+  margin: 0 0 2px;
+  gap: 6px;
+}
+.cs-trace output {
+  color: var(--ink);
+  font-weight: 600;
+  margin-left: auto;
+}
+.cs-probe {
+  color: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.cs-voltage {
+  color: var(--blue);
+}
+.cs-current {
+  color: var(--good);
+}
+.cs-trace svg {
+  display: block;
+  cursor: crosshair;
+}
+.cs-trace line {
+  stroke: var(--line);
+}
+.cs-trace text {
+  font-size: 11px;
+  fill: var(--muted);
+}
+.cs-cursor {
+  margin-block: 2px;
+}
+.cs-cursor label {
+  margin: 0;
+  color: var(--ink);
+}
+.cs-cursor input[type='range'] {
+  flex: 1;
+  min-width: 40px;
+  min-height: 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  accent-color: var(--blue);
+}
+.cs-cursor output {
+  min-width: 90px;
+  text-align: right;
+  color: var(--ink);
+}
+.cs-shell footer {
+  background: var(--panel);
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+}
+.cs-shell footer button {
+  min-height: 33px;
+  min-width: 103px;
+}
+.cs-shell footer span {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+  max-height: 50px;
+  overflow: auto;
+}
+@media (max-width: 800px) {
+  .cs-body {
+    display: block;
+    overflow: auto;
+  }
+  .cs-config,
+  .cs-review {
+    padding: 15px 18px;
+    overflow: visible;
+  }
+  .cs-config {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    gap: 10px;
+  }
+  .cs-shell footer {
+    padding: 10px;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .cs-shell footer button {
+    min-width: 0;
+    padding: 5px 8px;
+  }
+  .cs-title {
+    gap: 12px;
+  }
+}
+@media (max-width: 540px) {
+  .cs-shell footer span {
+    flex-basis: 100%;
+  }
+  .cs-title span {
+    display: none;
+  }
+  .cs-trace {
+    padding-inline: 4px;
+  }
+  .cs-review,
+  .cs-config {
+    padding-inline: 12px;
+  }
+  .cs-config .cs-modes button {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .cs-cursor {
+    gap: 6px;
+  }
+  .cs-cursor output {
+    min-width: 0;
+  }
+  .cs-item {
+    gap: 5px;
+  }
+}
+
+.cs-review .cs-card[role='alert'] {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.cs-card[role='alert'] details {
+  color: var(--muted);
+  margin-top: 12px;
+}
+.cs-card[role='alert'] pre {
+  user-select: text;
+  color: var(--ink);
+  padding: 8px 0;
+}

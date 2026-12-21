@@ -1,0 +1,780 @@
+/* Both panels live inside the task dialog's scrolling content area. */
+.design-task :is(.dt-criteria, .dt-assessment) {
+  min-width: 0;
+  container-type: inline-size;
+  font-size: 13px;
+  color: var(--text);
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  --dt-field-border: color-mix(in srgb, var(--line) 88%, var(--muted));
+}
+.dt-criteria-head,
+.dt-e-heading,
+.dt-case-json summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.design-task .dt-criteria-head h2 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 28px;
+}
+.dt-templates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.dt-templates button {
+  height: 30px;
+  min-width: 106px;
+  padding: 0 14px 0 9px;
+  gap: 12px;
+  color: var(--ink);
+  border-color: var(--dt-field-border);
+  font-weight: 550;
+}
+.dt-templates button i,
+.dt-case-select::after,
+.dt-case-json summary::before,
+.dt-e-note[data-tone]::before,
+.dt-e-note strong::after,
+.dt-e-grid,
+.dt-e-pulse {
+  display: inline-block;
+  content: '';
+  width: 17px;
+  height: 17px;
+  flex: none;
+  background: currentColor;
+  mask: var(--dt-icon) center / contain no-repeat;
+}
+.dt-templates i {
+  --dt-icon: url('/icons/ui/plus.svg');
+}
+.dt-e-grid {
+  --dt-icon: url('/icons/ui/grid-2x2.svg');
+}
+.dt-e-pulse {
+  --dt-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Cpath d='M1 10h4l2-7 4 13 2-9 1 3h3' fill='none' stroke='black' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+.design-task .dt-case-help {
+  color: var(--muted);
+  margin: 6px 0 22px;
+}
+.dt-case-editor,
+.dt-case-empty {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.dt-case-tabs {
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  border-bottom: 1px solid var(--line);
+}
+.dt-case-tabs button {
+  flex: 1 0 130px;
+  min-width: 0;
+  height: 44px;
+  gap: 10px;
+  font-weight: 600;
+  border: none;
+  border-radius: 0;
+}
+.dt-case-tabs span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 182px;
+}
+.dt-case-tabs button[aria-selected='true'] {
+  color: var(--blue);
+  background: var(--selection);
+  box-shadow: inset 0 -2px var(--blue);
+}
+.design-task .dt-case {
+  border: 0;
+  min-width: 0;
+  padding: 15px 20px 34px;
+  margin: 0;
+  display: grid;
+  gap: 16px;
+}
+.dt-case-fields,
+.dt-case-goals,
+.dt-case-name {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: end;
+}
+.dt-case-name {
+  grid-template-columns: minmax(0, 1fr) 18%;
+}
+.dt-case-name button {
+  height: 36px;
+  font-weight: 550;
+  border: none;
+  color: var(--text);
+  background: none;
+}
+.dt-case-name button:hover:enabled {
+  color: var(--danger);
+}
+.dt-case-goals {
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}
+.design-task .dt-criteria label {
+  margin: 0;
+  min-width: 0;
+  gap: 8px;
+  font-weight: 500;
+}
+.design-task .dt-criteria :is(input:not([type='checkbox']), select) {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  background: var(--bg);
+  border: 1px solid var(--dt-field-border);
+  color: var(--ink);
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: 400;
+  padding: 0 10px;
+}
+.dt-case-select,
+.dt-case-value {
+  display: block;
+  position: relative;
+  min-width: 0;
+}
+.dt-case-select::after,
+.dt-case-value small {
+  position: absolute;
+  inset: 50% 12px auto auto;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: 12px;
+  pointer-events: none;
+}
+.dt-case-select::after {
+  --dt-icon: url('/icons/ui/chevron-down.svg');
+}
+.design-task .dt-criteria .dt-case-select select {
+  appearance: none;
+  padding-right: 34px;
+  text-overflow: ellipsis;
+}
+.design-task .dt-criteria .dt-case-value:has(small) input {
+  padding-right: 40px;
+}
+.dt-case-value input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.dt-case-empty {
+  padding: 25px 20px;
+}
+.dt-case-empty strong {
+  font-size: 15px;
+  color: var(--ink);
+}
+.design-task .dt-case-empty p {
+  margin: 8px 0;
+  color: var(--muted);
+}
+.design-task .dt-case-empty label {
+  display: flex;
+  align-items: center;
+}
+.dt-case-empty input {
+  margin: 0;
+  min-height: 16px;
+  width: 16px;
+}
+.dt-case-json {
+  margin-top: 16px;
+}
+.design-task .dt-case-json summary {
+  justify-content: flex-start;
+  font-weight: 550;
+  color: var(--text);
+  cursor: pointer;
+  min-height: 30px;
+  list-style: none;
+}
+.dt-case-json summary::-webkit-details-marker {
+  display: none;
+}
+.dt-case-json summary::before {
+  --dt-icon: url('/icons/ui/chevron-right.svg');
+}
+.dt-case-json[open] summary::before {
+  transform: rotate(90deg);
+}
+.dt-case-json summary small {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--muted);
+}
+.design-task :is(.dt-e-params, .dt-case-json) textarea {
+  min-width: 0;
+  width: 100%;
+  background: var(--bg);
+  border-color: var(--dt-field-border);
+  font:
+    12px/1.45 ui-monospace,
+    monospace;
+}
+.design-task .dt-e-params {
+  margin: 8px 0;
+}
+.design-task .dt-si-help {
+  margin-top: 12px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.design-task .dt-si-help p {
+  margin: 4px 0;
+  color: var(--muted);
+}
+.design-task .dt-criteria [role='alert'] {
+  margin-top: 10px;
+}
+.design-task .dt-e-note {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  margin: 14px 0 0;
+  padding: 7px 12px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  border: 0;
+  border-radius: 6px;
+  color: var(--blue);
+  background: var(--selection);
+  min-height: 38px;
+  text-align: left;
+  white-space: normal;
+  justify-content: flex-start;
+}
+.design-task .dt-e-note[data-tone='warn'] {
+  --dt-icon: url('/icons/ui/triangle-alert.svg');
+  color: var(--warn);
+  background: #fff4de;
+}
+.design-task .dt-e-note[data-tone='block'] {
+  --dt-icon: url('/icons/ui/triangle-alert.svg');
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, var(--panel));
+}
+.design-task .dt-si-evidence {
+  margin-top: 12px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.design-task .dt-si-evidence summary {
+  cursor: pointer;
+  font-weight: 550;
+}
+.design-task .dt-e-note[data-tone='good'] {
+  --dt-icon: url('/icons/ui/circle-check.svg');
+  color: var(--good);
+  background: #e4f8f3;
+}
+[data-theme='dark'] .design-task .dt-e-note[data-tone='warn'] {
+  background: #463421;
+}
+[data-theme='dark'] .design-task .dt-e-note[data-tone='good'] {
+  background: #133d39;
+}
+.dt-e-note strong {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.dt-e-note strong::after {
+  --dt-icon: url('/icons/ui/arrow-right.svg');
+}
+.dt-e-note:hover strong {
+  text-decoration: underline;
+}
+.dt-accept .dt-e-note:first-child {
+  margin: 0 0 10px;
+}
+.dt-e-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 6px 0 16px;
+}
+.dt-e-stats > :is(div, button) {
+  display: grid;
+  grid-template-columns: max-content auto;
+  align-content: start;
+  align-items: baseline;
+  justify-content: start;
+  gap: 5px 24px;
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  border: 0;
+  border-radius: 0;
+  padding: 0 6px 0 16px;
+  background: none;
+  height: 58px;
+  white-space: nowrap;
+}
+.dt-e-stats > :first-child {
+  padding-left: 10px;
+}
+.dt-e-stats > :not(:last-child) {
+  border-right: 1px solid var(--line);
+}
+.dt-e-stats > button:disabled {
+  opacity: 1;
+}
+.dt-e-stats span {
+  grid-column: 1/-1;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--muted);
+}
+.dt-e-stats strong {
+  font-weight: 600;
+  font-size: 20px;
+  line-height: 28px;
+}
+.dt-e-heading {
+  min-height: 28px;
+  margin: 0 0 8px;
+}
+.design-task .dt-e-heading h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font-size: 16px;
+  line-height: 22px;
+}
+.dt-e-heading h3 i {
+  color: var(--blue);
+}
+.dt-e-heading button {
+  padding: 0 2px;
+  border: 0;
+  color: var(--blue);
+  background: none;
+  font-weight: 550;
+}
+.dt-e-heading strong {
+  font-size: 14px;
+  font-weight: 550;
+}
+.dt-looks .dt-e-heading {
+  margin-bottom: 20px;
+}
+.dt-e-table {
+  overflow-x: auto;
+}
+.dt-e-table table {
+  width: 100%;
+  min-width: 540px;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  text-align: left;
+}
+.dt-e-table th,
+.dt-e-table td {
+  padding: 4px 12px;
+  text-align: left;
+  border: none;
+  line-height: 17px;
+  color: var(--text);
+  background: transparent;
+}
+.dt-e-table thead th {
+  background: var(--bg);
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 12px;
+  height: 32px;
+}
+.dt-e-table thead th:first-child {
+  border-radius: 5px 0 0 5px;
+}
+.dt-e-table thead th:last-child {
+  border-radius: 0 5px 5px 0;
+}
+.dt-e-table tbody :is(th, td) {
+  height: 37px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.dt-e-table tbody th {
+  color: var(--ink);
+  font-weight: 600;
+}
+.dt-e-table tbody tr:hover {
+  background: var(--hover);
+}
+.dt-e-table .dt-highlight {
+  background: var(--selection);
+}
+.dt-e-table .dt-highlight:hover {
+  background: var(--selection);
+}
+.dt-looks .dt-e-table tbody :is(th, td) {
+  height: 42px;
+}
+.design-task .dt-looks-help {
+  margin: 20px 0 0;
+}
+.design-task .dt-screening {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 12px 0 0;
+}
+.dt-e-table [data-result] {
+  font-weight: 600;
+}
+.dt-readings td:nth-child(3)[data-result='satisfied'] {
+  color: var(--text);
+  font-weight: 400;
+}
+.dt-accept[data-auto] .dt-e-table tbody :is(th, td) {
+  height: 34px;
+}
+.dt-readings tbody th {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+@container (max-width: 800px) {
+  .dt-templates button {
+    min-width: 90px;
+    gap: 6px;
+  }
+  .dt-e-stats {
+    padding-bottom: 14px;
+  }
+  .dt-e-stats > :is(div, button) {
+    height: 40px;
+  }
+  .dt-e-stats strong {
+    font-size: 16px;
+    line-height: 21px;
+  }
+  .dt-e-stats small {
+    display: none;
+  }
+  .dt-accept .dt-e-table tbody :is(th, td) {
+    height: 30px;
+  }
+  .dt-e-table tbody td,
+  .dt-e-table tbody th,
+  .dt-e-table thead th {
+    padding: 3px 6px;
+  }
+  .dt-looks .dt-e-table tbody :is(th, td) {
+    height: 33px;
+  }
+  .dt-looks .dt-e-heading {
+    margin-bottom: 12px;
+  }
+  .design-task .dt-screening {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .design-task .dt-accept .dt-e-note {
+    margin-top: 12px;
+  }
+  .design-task .dt-case {
+    padding: 10px 14px 18px;
+    gap: 12px;
+  }
+  .design-task .dt-criteria label {
+    gap: 4px;
+  }
+  .design-task .dt-criteria :is(input:not([type='checkbox']), select) {
+    height: 32px;
+  }
+  .dt-case-goals {
+    padding-top: 12px;
+  }
+  .dt-case-tabs button {
+    height: 36px;
+  }
+  .design-task .dt-case-help {
+    margin: 3px 0 12px;
+  }
+  .dt-case-goals,
+  .dt-case-fields {
+    gap: 10px;
+  }
+}
+@container (max-width: 590px) {
+  .dt-e-stats {
+    grid-template-columns: repeat(2, 1fr);
+    row-gap: 10px;
+  }
+  .dt-case-goals {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .dt-case-name {
+    grid-template-columns: 1fr auto;
+  }
+  .dt-case-fields {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Task setup and review use the same editable-scope and layer typography. */
+.dt-pours .dt-case-empty {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 228px;
+  background: var(--bg);
+  text-align: center;
+  gap: 10px;
+}
+.dt-pours .dt-case-empty strong {
+  margin-top: 8px;
+  font-size: 16px;
+}
+.dt-pour-layers,
+.dt-pour-evidence .dt-e-table {
+  max-height: clamp(200px, 32dvh, 340px);
+}
+:is(.dt-pour-layers, .dt-pour-evidence) thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.dt-pour-layers tbody :is(td, th) {
+  height: 50px;
+}
+.dt-pour-layers th:first-child {
+  width: 22%;
+}
+.dt-pour-layers th:nth-child(2) {
+  width: 29%;
+}
+.dt-pour-layers .dt-case-value {
+  max-width: 160px;
+}
+.dt-pour-layers th i {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  flex: none;
+}
+.dt-pour-layers input:disabled {
+  opacity: 0.5;
+}
+.dt-pour-layers td .icon {
+  margin-right: 8px;
+  vertical-align: middle;
+}
+.design-task .dt-pours :is(input:not([type='checkbox']), textarea)[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.design-task .dt-pour-layers + :is(.dt-case-help, .dt-e-note, .dt-pour-issues) {
+  font-size: 12px;
+  margin: 9px 0 22px;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+}
+.dt-pour-limits {
+  display: grid;
+  grid-template-columns: 22% 1fr;
+  align-items: start;
+  gap: 10px;
+}
+.dt-pour-limits > label {
+  max-width: 160px;
+}
+.dt-pour-checks {
+  display: grid;
+  gap: 16px;
+}
+.dt-pour-checks small {
+  display: block;
+  margin: 6px 0 0 24px;
+}
+:is(.dt-pours, .dt-pour-evidence) .dt-case-json {
+  border-top: 1px solid var(--line);
+  padding-top: 9px;
+  margin-top: 22px;
+}
+:is(.dt-pours, .dt-pour-evidence) .dt-case-json > :not(summary) {
+  margin: 12px 0 0 22px;
+}
+.design-task .dt-pour-evidence .dt-case-json textarea {
+  width: calc(100% - 22px);
+}
+.design-task .dt-pour-issues {
+  background: color-mix(in srgb, var(--danger) 9%, var(--panel));
+  padding: 9px 13px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 19px;
+  list-style: none;
+}
+p.dt-pour-issues,
+.dt-pour-issues li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.dt-pour-issues li::before {
+  content: '';
+  width: 16px;
+  height: 16px;
+  flex: none;
+  background: currentColor;
+  mask: url('/icons/ui/circle-x.svg') center / contain no-repeat;
+}
+.dt-pour-evidence .dt-e-heading {
+  margin-bottom: 15px;
+}
+.dt-e-heading .dt-pour-badge {
+  font-size: 12px;
+  min-width: 154px;
+  border-radius: 5px;
+  padding: 3px 10px;
+  text-align: center;
+  background: color-mix(in srgb, currentColor 10%, var(--panel));
+}
+.dt-pour-evidence table {
+  min-width: 660px;
+  table-layout: auto;
+}
+.dt-pour-evidence tbody :is(td, th) {
+  height: 41px;
+}
+.dt-pour-evidence > p {
+  margin: 9px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.dt-pour-stats {
+  display: flex;
+  margin: 20px 0;
+}
+.dt-pour-stats > div {
+  flex: 1;
+  padding: 0 6px;
+}
+.dt-pour-stats > div + div {
+  border-left: 1px solid var(--line);
+  padding-left: 16px;
+}
+.dt-pour-stats dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.dt-pour-stats dd {
+  margin: 3px 0 0;
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 23px;
+  font-weight: 600;
+}
+.dt-pour-repair {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.dt-pour-repair button,
+.dt-pour-link {
+  border: 0;
+  background: transparent;
+  color: var(--blue);
+  gap: 8px;
+  font-size: 13px;
+  padding: 0;
+}
+.dt-e-reports {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  border-top: 1px solid var(--line);
+  margin: -5px 0 9px;
+  padding-top: 4px;
+}
+.dt-e-reports .dt-case-json {
+  margin: 0;
+  grid-area: 1 / 1 / auto / -1;
+  min-width: 0;
+}
+.dt-e-reports .dt-case-json summary {
+  width: fit-content;
+}
+.dt-engineering .dt-e-table {
+  margin: 12px 0;
+}
+.dt-e-reports .dt-pour-link {
+  grid-area: 1 / 2;
+  min-height: 30px;
+}
+@container (max-width: 800px) {
+  .dt-pour-evidence tbody :is(th, td) {
+    height: 33px;
+  }
+  .dt-pour-evidence .dt-e-heading,
+  .dt-pour-stats {
+    margin-block: 0 9px;
+  }
+  .dt-pour-stats {
+    margin-top: 10px;
+  }
+  .dt-pour-stats dd {
+    font-size: 14px;
+  }
+  .dt-pour-evidence .dt-case-json {
+    margin-top: 12px;
+  }
+  .dt-pour-limits {
+    grid-template-columns: 25% 1fr;
+  }
+}
+@container (max-width: 550px) {
+  .dt-pour-limits,
+  .dt-e-reports {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .dt-e-reports .dt-case-json {
+    width: 100%;
+  }
+}
+.design-task .dt-repair-link {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 9%, var(--panel));
+}
+.dt-engineering thead th:last-child {
+  width: 30%;
+}

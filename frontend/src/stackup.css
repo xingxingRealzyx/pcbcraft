@@ -1,0 +1,111 @@
+.dialog.wide:has(.stack-form) {
+  width: min(94vw, 840px);
+}
+.stack-form fieldset {
+  padding: 16px 20px 0;
+  border: 0;
+  margin: 0;
+  min-width: 0;
+}
+.stack-tools {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.stack-form .stack-tools label {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.stack-form .stack-tools :is(input[type='number'], select) {
+  width: 95px;
+}
+.stack-figure {
+  position: relative;
+  margin: 18px 2px;
+  height: 32px;
+  border-radius: 3px;
+  background: var(--selection);
+  overflow: hidden;
+}
+.stack-figure i {
+  width: 4px;
+  position: absolute;
+  height: 100%;
+  transform: translateX(-50%);
+}
+.stack-table {
+  overflow: auto;
+  max-height: min(43vh, 485px);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.stack-table table {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+  border-spacing: 0;
+  text-align: left;
+}
+.stack-table th {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 12px;
+}
+.stack-table :is(td, th) {
+  padding: 6px 8px;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line);
+}
+.stack-table tr:last-child td {
+  border: 0;
+}
+.stack-table td i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 2px;
+}
+.stack-table :is(input, select) {
+  min-width: 74px;
+  width: 100%;
+  max-width: 118px;
+}
+.stack-table input[readonly] {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+.stack-note {
+  margin: 12px 20px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.stack-note strong {
+  color: var(--warn);
+}
+.stack-note [role='status'] {
+  color: var(--good);
+}
+
+.stack-visibility {
+  display: flex;
+  gap: 4px;
+  padding: 4px 8px 6px;
+}
+.stack-visibility button {
+  flex: 1;
+  padding: 4px 3px;
+  font-size: 11px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--text);
+}
+.stack-visibility button:hover {
+  background: var(--selection);
+  color: var(--blue);
+}

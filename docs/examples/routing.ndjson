@@ -1,0 +1,7 @@
+{"method":"document.new","params":{"kind":"pcb","name":"Routing"}}
+{"method":"board.outline","params":{"w":30000000,"h":20000000}}
+{"method":"object.add_many","params":{"objects":[{"id":"a","type":"pad","layer":"Top Layer","net":"X","x":-5000000,"y":0,"w":1500000,"h":1500000},{"id":"b","type":"pad","layer":"Top Layer","net":"X","x":5000000,"y":0,"w":1500000,"h":1500000}]}}
+{"method":"board.route","params":{"net":"X","start":{"x":-5000000,"y":0},"end":{"x":5000000,"y":0},"layer":"F.Cu","width":500000,"preview":false},"expect":{"/committed":true,"/routed":true}}
+{"method":"board.drc","expect":{"/valid":true}}
+{"method":"board.export","params":{"format":"release","path":"fabrication","preview":true,"block_warnings":false},"as":"check","expect":{"/ready":true}}
+{"method":"board.export","params":{"format":"release","path":"fabrication","preview":false,"block_warnings":false},"bind":{"preview_sha256":"check#/preview_sha256","expected_revision":"check#/revision"}}

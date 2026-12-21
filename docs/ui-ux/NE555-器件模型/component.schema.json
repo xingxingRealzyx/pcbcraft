@@ -1,0 +1,739 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PCBCraft component v1",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_.-]*$"
+    },
+    "revision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "facets": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "enum": [
+                "ready",
+                "missing",
+                "needs_review"
+              ]
+            },
+            "source": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_./-]+$"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "format": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "provenance": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "design_document": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "path",
+                "sha256",
+                "format",
+                "provenance"
+              ],
+              "additionalProperties": false
+            },
+            "symbol_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.+-]+$"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "additionalProperties": false,
+          "if": {
+            "properties": {
+              "status": {
+                "const": "ready"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "source",
+              "symbol_id"
+            ]
+          }
+        },
+        "land": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "enum": [
+                "ready",
+                "missing",
+                "needs_review"
+              ]
+            },
+            "source": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_./-]+$"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "format": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "provenance": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "design_document": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "path",
+                "sha256",
+                "format",
+                "provenance"
+              ],
+              "additionalProperties": false
+            },
+            "footprint_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "pin_pad_map": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "symbol_pin": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.+-]+$"
+                  },
+                  "land_pad": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.+-]+$"
+                  }
+                },
+                "required": [
+                  "symbol_pin",
+                  "land_pad"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "additionalProperties": false,
+          "if": {
+            "properties": {
+              "status": {
+                "const": "ready"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "source",
+              "footprint_id",
+              "pin_pad_map"
+            ]
+          }
+        },
+        "body": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "enum": [
+                "ready",
+                "missing",
+                "needs_review"
+              ]
+            },
+            "source": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_./-]+$"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "format": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "provenance": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "design_document": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "path",
+                "sha256",
+                "format",
+                "provenance"
+              ],
+              "additionalProperties": false
+            },
+            "footprint_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "coordinate_unit": {
+              "const": "mm"
+            },
+            "rotation_unit": {
+              "const": "deg"
+            },
+            "frame": {
+              "type": "string",
+              "minLength": 1
+            },
+            "translation_xyz": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "rotation_xyz": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "rotation_order": {
+              "const": "XYZ"
+            },
+            "mount_side": {
+              "enum": [
+                "top",
+                "bottom"
+              ]
+            },
+            "pin1_orientation": {
+              "type": "string",
+              "minLength": 1
+            },
+            "contact_anchors": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "pad_id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.+-]+$"
+                  },
+                  "xyz_mm": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  }
+                },
+                "required": [
+                  "pad_id",
+                  "xyz_mm"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 2
+            },
+            "registration_tolerance_mm": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "quality": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "additionalProperties": false,
+          "if": {
+            "properties": {
+              "status": {
+                "const": "ready"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "source",
+              "footprint_id",
+              "coordinate_unit",
+              "rotation_unit",
+              "frame",
+              "translation_xyz",
+              "rotation_xyz",
+              "rotation_order",
+              "mount_side",
+              "pin1_orientation",
+              "contact_anchors",
+              "registration_tolerance_mm",
+              "quality"
+            ]
+          }
+        },
+        "time": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "enum": [
+                "ready",
+                "missing",
+                "needs_review"
+              ]
+            },
+            "source": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_./-]+$"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "format": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "provenance": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "design_document": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "path",
+                "sha256",
+                "format",
+                "provenance"
+              ],
+              "additionalProperties": false
+            },
+            "dataset_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.+-]+$"
+            },
+            "data_class": {
+              "enum": [
+                "illustrative",
+                "measured",
+                "simulated",
+                "datasheet"
+              ]
+            },
+            "test_setup": {
+              "type": "string",
+              "minLength": 1
+            },
+            "conditions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "quantity": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "value": {
+                    "type": "number"
+                  },
+                  "unit": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "quantity",
+                  "value",
+                  "unit"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1
+            },
+            "axis": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_.+-]+$"
+                },
+                "quantity": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "key",
+                "quantity",
+                "unit"
+              ],
+              "additionalProperties": false
+            },
+            "channels": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.+-]+$"
+                  },
+                  "quantity": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "unit": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "signal_pin": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.+-]+$"
+                  },
+                  "reference_pin": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.+-]+$"
+                  }
+                },
+                "required": [
+                  "key",
+                  "quantity",
+                  "unit",
+                  "signal_pin",
+                  "reference_pin"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1
+            },
+            "domain_range": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "axis_scale": {
+              "enum": [
+                "linear",
+                "log10"
+              ]
+            },
+            "interpolation": {
+              "enum": [
+                "left_step_with_ordered_edges",
+                "log_frequency_linear_values",
+                "linear"
+              ]
+            },
+            "applicability": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "additionalProperties": false,
+          "if": {
+            "properties": {
+              "status": {
+                "const": "ready"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "source",
+              "dataset_id",
+              "data_class",
+              "test_setup",
+              "conditions",
+              "axis",
+              "channels",
+              "domain_range",
+              "axis_scale",
+              "interpolation",
+              "applicability"
+            ]
+          }
+        },
+        "freq": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "enum": [
+                "ready",
+                "missing",
+                "needs_review"
+              ]
+            },
+            "source": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_./-]+$"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "format": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "provenance": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "design_document": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "path",
+                "sha256",
+                "format",
+                "provenance"
+              ],
+              "additionalProperties": false
+            },
+            "dataset_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.+-]+$"
+            },
+            "data_class": {
+              "enum": [
+                "illustrative",
+                "measured",
+                "simulated",
+                "datasheet"
+              ]
+            },
+            "test_setup": {
+              "type": "string",
+              "minLength": 1
+            },
+            "conditions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "quantity": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "value": {
+                    "type": "number"
+                  },
+                  "unit": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "quantity",
+                  "value",
+                  "unit"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1
+            },
+            "axis": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_.+-]+$"
+                },
+                "quantity": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "key",
+                "quantity",
+                "unit"
+              ],
+              "additionalProperties": false
+            },
+            "channels": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.+-]+$"
+                  },
+                  "quantity": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "unit": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "signal_pin": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.+-]+$"
+                  },
+                  "reference_pin": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.+-]+$"
+                  }
+                },
+                "required": [
+                  "key",
+                  "quantity",
+                  "unit",
+                  "signal_pin",
+                  "reference_pin"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1
+            },
+            "domain_range": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "axis_scale": {
+              "enum": [
+                "linear",
+                "log10"
+              ]
+            },
+            "interpolation": {
+              "enum": [
+                "left_step_with_ordered_edges",
+                "log_frequency_linear_values",
+                "linear"
+              ]
+            },
+            "applicability": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "additionalProperties": false,
+          "if": {
+            "properties": {
+              "status": {
+                "const": "ready"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "source",
+              "dataset_id",
+              "data_class",
+              "test_setup",
+              "conditions",
+              "axis",
+              "channels",
+              "domain_range",
+              "axis_scale",
+              "interpolation",
+              "applicability"
+            ]
+          }
+        }
+      },
+      "required": [
+        "symbol",
+        "land",
+        "body",
+        "time",
+        "freq"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "revision",
+    "name",
+    "facets"
+  ],
+  "additionalProperties": false
+}

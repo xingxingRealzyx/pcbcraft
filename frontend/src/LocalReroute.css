@@ -1,0 +1,56 @@
+.dialog .reroute-dialog {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+  line-height: 1.55;
+}
+.reroute-map {
+  display: block;
+  width: 100%;
+  height: 255px;
+  background: #132134;
+  border-radius: 10px;
+}
+.reroute-dialog p,
+.reroute-dialog small {
+  margin: 0;
+  color: var(--muted);
+}
+.reroute-dialog small {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+}
+.reroute-dialog fieldset {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 0;
+  border: none;
+  overflow-wrap: anywhere;
+}
+.reroute-dialog fieldset > :not(label) {
+  grid-column: 1/-1;
+}
+.reroute-dialog fieldset input,
+.reroute-dialog fieldset label {
+  width: 100%;
+  min-width: 0;
+}
+.reroute-dialog fieldset strong {
+  color: var(--warn);
+}
+.reroute-dialog [role='alert'] {
+  color: var(--danger);
+  grid-column: 1/-1;
+}
+@media (max-width: 700px) {
+  .dialog .reroute-dialog {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .reroute-map {
+    height: 174px;
+  }
+}

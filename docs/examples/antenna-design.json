@@ -1,0 +1,38 @@
+{
+  "antenna_designs": [
+    {
+      "name": "2.4 GHz 端部折线试算",
+      "net": "ANT_FEED",
+      "ground_net": "GND",
+      "board_mm": [40, 32],
+      "ground_inset_mm": 0.3,
+      "layers": [
+        {"name": "F.Cu", "depth_mm": 0, "er": 4.2, "copper_um": 35},
+        {"name": "B.Cu", "depth_mm": 1.6, "er": 4.2, "copper_um": 35}
+      ],
+      "reference_layer": "B.Cu",
+      "keepout_mm": [0, 5, 10, 27],
+      "port_mm": [12, 11],
+      "reference_ohm": 50,
+      "port_width_mm": 0.4,
+      "mesh": "standard",
+      "start_mhz": 2200,
+      "stop_mhz": 2700,
+      "points": 101,
+      "target_mhz": 2450,
+      "band_start_mhz": 2400,
+      "band_stop_mhz": 2485,
+      "max_s11_db": -10,
+      "loss_tangent": 0.02,
+      "candidates": [
+        {
+          "name": "初始长度",
+          "tip_offsets_mm": [0, 1],
+          "tracks": [
+            {"width_mm": 0.6, "points_mm": [[12,11],[3,11],[2,12],[2,21],[3,22],[6,22]]}
+          ]
+        }
+      ]
+    }
+  ]
+}

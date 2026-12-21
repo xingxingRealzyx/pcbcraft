@@ -1,0 +1,254 @@
+{
+  "colors": {
+    "文字/主要": {
+      "light": "#17243A",
+      "dark": "#ECF2FD"
+    },
+    "文字/次要": {
+      "light": "#45556E",
+      "dark": "#C1CEE2"
+    },
+    "文字/辅助": {
+      "light": "#5E6F87",
+      "dark": "#9AACC6"
+    },
+    "界面/分隔": {
+      "light": "#DEE4ED",
+      "dark": "#354359"
+    },
+    "操作/主色": {
+      "light": "#345EDE",
+      "dark": "#91B4FF"
+    },
+    "操作/选中": {
+      "light": "#EAF0FF",
+      "dark": "#243B63"
+    },
+    "界面/底色": {
+      "light": "#F3F6FA",
+      "dark": "#101927"
+    },
+    "界面/面板": {
+      "light": "#FFFFFF",
+      "dark": "#192537"
+    },
+    "画布/背景": {
+      "light": "#101C2C",
+      "dark": "#0C1625"
+    },
+    "画布/浮层": {
+      "light": "#1C2B40",
+      "dark": "#1D3048"
+    },
+    "画布/描边": {
+      "light": "#33465E",
+      "dark": "#3E526C"
+    },
+    "画布/次要": {
+      "light": "#B3C4DC",
+      "dark": "#BDCEE2"
+    },
+    "画布/高亮": {
+      "light": "#61E3CD",
+      "dark": "#61E3CD"
+    },
+    "状态/正常": {
+      "light": "#007C67",
+      "dark": "#62DCC0"
+    },
+    "状态/正常背景": {
+      "light": "#E3F7F2",
+      "dark": "#133F3B"
+    },
+    "状态/警告": {
+      "light": "#AB5708",
+      "dark": "#FFCA80"
+    },
+    "状态/警告背景": {
+      "light": "#FFF3DD",
+      "dark": "#48331E"
+    },
+    "状态/错误": {
+      "light": "#C13949",
+      "dark": "#FF929B"
+    },
+    "状态/错误背景": {
+      "light": "#FFF0F1",
+      "dark": "#482C38"
+    },
+    "状态/模型": {
+      "light": "#7553B7",
+      "dark": "#C9B0FF"
+    },
+    "状态/模型背景": {
+      "light": "#F2EDFF",
+      "dark": "#372E53"
+    },
+    "图层/顶层": {
+      "light": "#FF715E",
+      "dark": "#FF715E"
+    },
+    "图层/底层": {
+      "light": "#468DFF",
+      "dark": "#468DFF"
+    },
+    "图层/焊盘": {
+      "light": "#FFD186",
+      "dark": "#FFD186"
+    },
+    "强调/实心按钮": {
+      "light": "#345EDE",
+      "dark": "#3863DF"
+    },
+    "强调/白色文字": {
+      "light": "#FFFFFF",
+      "dark": "#FFFFFF"
+    },
+    "输入/边框": {
+      "light": "#D6DEE9",
+      "dark": "#455872"
+    },
+    "输入/分段选择": {
+      "light": "#EDF1F6",
+      "dark": "#111C2C"
+    },
+    "输入/选项背景": {
+      "light": "#FFFFFF",
+      "dark": "#2B405B"
+    },
+    "输入/开关关闭": {
+      "light": "#B9C3D1",
+      "dark": "#556984"
+    },
+    "输入/禁用文字": {
+      "light": "#98A4B6",
+      "dark": "#8798AD"
+    },
+    "网络/高亮底色": {
+      "light": "#FFF6E7",
+      "dark": "#46301B"
+    },
+    "界面/聚焦描边": {
+      "light": "#A4BCFB",
+      "dark": "#6389DA"
+    },
+    "原理图/背景": {
+      "light": "#FAFBFE",
+      "dark": "#101C2D"
+    },
+    "原理图/网格": {
+      "light": "#D7DEEB",
+      "dark": "#38485D"
+    },
+    "原理图/导线": {
+      "light": "#008275",
+      "dark": "#59D7C0"
+    },
+    "原理图/符号": {
+      "light": "#30569D",
+      "dark": "#93B8FF"
+    },
+    "原理图/器件": {
+      "light": "#E8F1FF",
+      "dark": "#263F63"
+    },
+    "原理图/二极管": {
+      "light": "#DCE8FF",
+      "dark": "#355382"
+    },
+    "强调/对话框遮罩": {
+      "light": "#09142D80",
+      "dark": "#030917AD"
+    }
+  },
+  "layoutPx": {
+    "navigation": 56,
+    "commandBar": 48,
+    "statusBar": 30,
+    "pcbSidebar": 244,
+    "pcbInspector": 292,
+    "compactHeader": 56,
+    "compactInspectorWidth": 242
+  },
+  "designTaskPx": {
+    "width": 1160,
+    "height": 754,
+    "rail": 212,
+    "padding": 24,
+    "header": 64,
+    "footer": 60,
+    "compactWidth": 908,
+    "compactHeight": 598,
+    "compactRail": 176,
+    "compactPadding": 16
+  },
+  "typographyPx": {
+    "section": 23,
+    "panel": 18,
+    "action": 14,
+    "field": 13,
+    "metadata": 12
+  },
+  "solderMask": [
+    {
+      "id": "green",
+      "zh": "绿色",
+      "en": "Green",
+      "swatch": "#13765B"
+    },
+    {
+      "id": "purple",
+      "zh": "紫色",
+      "en": "Purple",
+      "swatch": "#7843A1"
+    },
+    {
+      "id": "red",
+      "zh": "红色",
+      "en": "Red",
+      "swatch": "#BD333E"
+    },
+    {
+      "id": "yellow",
+      "zh": "黄色",
+      "en": "Yellow",
+      "swatch": "#DEA617"
+    },
+    {
+      "id": "blue",
+      "zh": "蓝色",
+      "en": "Blue",
+      "swatch": "#205AB7"
+    },
+    {
+      "id": "white",
+      "zh": "白色",
+      "en": "White",
+      "swatch": "#F1F2EC"
+    },
+    {
+      "id": "black",
+      "zh": "黑色",
+      "en": "Black",
+      "swatch": "#28303A"
+    },
+    {
+      "id": "pink",
+      "zh": "粉色",
+      "en": "Pink",
+      "swatch": "#D66695"
+    },
+    {
+      "id": "matteGreen",
+      "zh": "哑绿",
+      "en": "Matte green",
+      "swatch": "#275D49"
+    },
+    {
+      "id": "matteBlack",
+      "zh": "哑黑",
+      "en": "Matte black",
+      "swatch": "#15191F"
+    }
+  ]
+}

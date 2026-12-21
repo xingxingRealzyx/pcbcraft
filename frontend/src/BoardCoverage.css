@@ -1,0 +1,108 @@
+.board-coverage {
+  margin: 10px 0;
+  font-size: 12px;
+}
+.coverage-stage {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 55% 36%, #234658 0%, #102534 56%, #091824 100%);
+  height: 270px;
+  border-radius: 6px;
+  color: #eaf6fe;
+}
+.coverage-mount,
+.coverage-mount canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.coverage-mount canvas {
+  touch-action: none;
+  cursor: grab;
+}
+.coverage-mount canvas:active {
+  cursor: grabbing;
+}
+.coverage-mount.flat canvas {
+  object-fit: contain;
+  cursor: crosshair;
+}
+.coverage-tools {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  display: flex;
+  gap: 3px;
+}
+.coverage-tools select,
+.coverage-tools button {
+  padding: 2px 7px;
+  min-height: 24px;
+  color: #d3e1ec;
+  background: #091723c9;
+  border: 1px solid #60788769;
+}
+.coverage-tools select {
+  max-width: 132px;
+  height: 24px;
+}
+.coverage-tools button:hover:enabled,
+.coverage-tools button[aria-pressed='true'] {
+  color: #efffff;
+  background: #24637a;
+  border-color: #58b0c9;
+}
+.coverage-net,
+.coverage-guide {
+  pointer-events: none;
+  position: absolute;
+  bottom: 7px;
+  max-width: 50%;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  background: #091723cb;
+  padding: 3px 6px;
+  border-radius: 3px;
+}
+.coverage-net {
+  left: 7px;
+  font-weight: 600;
+}
+.coverage-guide {
+  right: 7px;
+  color: #b6ccd8;
+  font-size: 11px;
+}
+.coverage-legend,
+.coverage-legend span {
+  display: flex;
+  align-items: center;
+}
+.coverage-legend {
+  gap: 12px;
+  min-height: 30px;
+  flex-wrap: wrap;
+  margin-top: 3px;
+}
+.coverage-legend button {
+  margin-left: auto;
+  min-height: 23px;
+  padding: 2px 7px;
+}
+.coverage-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 1px solid #0002;
+  border-radius: 50%;
+  margin-right: 5px;
+}
+.coverage-note {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  padding: 14px;
+}

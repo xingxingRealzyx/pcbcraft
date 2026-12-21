@@ -1,0 +1,195 @@
+/* Power planning uses the existing AI task form, budget fields and review rail. */
+@container task (min-width: 990px) {
+  .dt-links button {
+    min-height: 46px;
+  }
+  .dt-links button > span {
+    display: grid;
+    grid-template-columns: 156px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+  }
+  .dt-links small {
+    margin-top: 0;
+  }
+}
+.dt-pdn .dt-criteria-head h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.dt-pdn .dt-criteria-head button {
+  color: var(--blue);
+  background: transparent;
+  border-color: transparent;
+}
+.dt-pdn :is(.dt-criteria-head button, .dt-options b) {
+  font-weight: 550;
+}
+.dt-pdn .dt-case-empty {
+  padding: 24px;
+}
+.dt-pdn .dt-case-empty button {
+  color: var(--blue);
+  background: var(--selection);
+  border: none;
+  margin-top: 8px;
+}
+.dt-pdn .dt-options legend {
+  font-size: 14px;
+}
+.dt-pdn-nets,
+.dt-pdn-layers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 325px), 1fr));
+  max-height: 165px;
+  overflow-y: auto;
+  margin-block: 18px 22px;
+  gap: 12px;
+}
+.dt-pdn-nets {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 20px;
+}
+.dt-pdn-layers {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 186px), 1fr));
+}
+.dt-pdn-layers label:has(:disabled) {
+  color: var(--muted);
+  cursor: default;
+}
+.dt-pdn-nets b {
+  min-width: 31%;
+}
+.dt-pdn b {
+  font-weight: 550;
+}
+.dt-pdn .dt-budget {
+  margin-block: 20px 16px;
+}
+.dt-pdn .dt-budget span {
+  position: relative;
+}
+.dt-pdn .dt-budget input {
+  width: 100%;
+  padding-right: 66px;
+}
+.dt-pdn .dt-budget span small {
+  position: absolute;
+  right: 12px;
+  top: 11px;
+  pointer-events: none;
+}
+.dt-pdn .dt-budget input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.dt-pdn .dt-note {
+  margin-bottom: 0;
+}
+.dt-pdn-review {
+  container-type: inline-size;
+}
+.dt-pdn-review .dt-comparison {
+  margin-bottom: 12px;
+}
+.dt-pdn-review .dt-comparison select {
+  width: 190px;
+}
+.dt-pdn-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.dt-pdn-review table {
+  width: 100%;
+  font-size: 13px;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.dt-pdn-review :is(td, th) {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+  height: 36px;
+  padding: 4px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+}
+.dt-pdn-review th {
+  font-weight: 550;
+  background: transparent;
+}
+.dt-pdn-review thead th {
+  height: 32px;
+  border-bottom: 0;
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 12px;
+  background: var(--bg);
+}
+.dt-pdn-review h4 {
+  margin: 16px 0 10px;
+  font-size: 13px;
+}
+.dt-pdn-review .dt-note {
+  margin: 10px 0;
+}
+.dt-pdn-review .dt-pdn-scroll :is(td, th) {
+  height: 31px;
+}
+.dt-pdn-review .dt-case-help {
+  margin: 12px 0;
+  line-height: 1.5;
+}
+.dt-pdn-scroll {
+  overflow: auto;
+  max-height: 190px;
+}
+.dt-pdn-scroll table {
+  min-width: 505px;
+}
+.dt-pdn-scroll th:first-child {
+  width: 23%;
+}
+.dt-pdn-scroll thead th {
+  position: sticky;
+  top: 0;
+}
+.dt-pdn-review .dt-case-json {
+  margin: 12px 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.dt-pdn-review .dt-case-json p {
+  margin: 9px 22px;
+}
+.dt-pdn-outline svg {
+  width: 100%;
+  height: clamp(165px, 33vh, 296px);
+  display: block;
+  margin: 16px 0 10px;
+  border-radius: 8px;
+  color: var(--blue);
+  border: 1px solid var(--line);
+  background:
+    linear-gradient(var(--line) 1px, transparent 1px) center/54px 54px,
+    linear-gradient(90deg, var(--line) 1px, transparent 1px) center/54px 54px,
+    var(--bg);
+}
+.dt-pdn-outline .dt-note {
+  margin-top: 18px;
+}
+@container (max-width:760px) {
+  .dt-pdn-review table {
+    font-size: 12px;
+  }
+  .dt-pdn-review :is(th, td) {
+    height: 31px;
+    padding-inline: 6px;
+  }
+}
+@container (max-width:624px) {
+  .dt-pdn-compare {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+}

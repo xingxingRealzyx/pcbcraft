@@ -1,0 +1,42 @@
+{
+  "version": "jlcpcb-cn-fr4/2026-12-17",
+  "source": "https://www.jlc.com/portal/vtechnology.html",
+  "scope": "常规 FR-4 单片锣边。线宽和线距按相同下限筛查，0.5 oz 内层保守沿用 1 oz 多层板下限。HDI、特殊基地放宽及 BGA 局部极限需另行评估。",
+  "thickness_nm": [400000, 4800000],
+  "min_side_nm": 3000000,
+  "max_size_nm": {
+    "thin": [599000000, 497000000],
+    "two": [670000000, 600000000],
+    "four": [663000000, 593000000],
+    "six_or_more": [656000000, 586000000]
+  },
+  "copper": [
+    {"oz": 0.5, "nominal_nm": [17500, 18000], "inner_nm": 90000},
+    {"oz": 1, "nominal_nm": [35000], "two_nm": 100000, "multi_nm": 90000, "inner_nm": 90000},
+    {"oz": 1.5, "nominal_nm": [52500], "six_nm": 130000},
+    {"oz": 2, "nominal_nm": [70000], "two_nm": 160000, "multi_nm": 150000, "inner_nm": 150000},
+    {"oz": 2.5, "nominal_nm": [87500], "two_nm": 200000},
+    {"oz": 3.5, "nominal_nm": [122500], "two_nm": 250000},
+    {"oz": 4.5, "nominal_nm": [157500], "two_nm": 300000},
+    {"oz": 5, "nominal_nm": [175000], "two_nm": 350000},
+    {"oz": 6, "nominal_nm": [210000], "two_nm": 450000}
+  ],
+  "pad_trace_nm": 100000,
+  "bga_min_nm": 200000,
+  "bga_enig_nm": 250000,
+  "edge_nm": 200000,
+  "drill_nm": [150000, 6300000],
+  "ink_fill_nm": [150000, 500000],
+  "cap_fill_nm": [150000, 550000],
+  "via_gap_nm": 200000,
+  "pth_gap_nm": 450000,
+  "via_ring_nm": 50000,
+  "pth_ring_nm": {"two": 180000, "multi": 150000},
+  "plated_slot_nm": {"two": [500000, 1000000], "multi": [350000, 700000]},
+  "unplated_slot_nm": 1000000,
+  "mask_bridge_nm": {"color": 100000, "black_white": 130000, "two_oz": 200000},
+  "silk_height_nm": 1000000,
+  "silk_stroke_nm": 100000,
+  "silk_gap_nm": 150000,
+  "impedance_pct": 10
+}

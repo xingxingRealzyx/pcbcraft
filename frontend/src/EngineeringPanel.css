@@ -1,0 +1,406 @@
+.eng-panel {
+  display: flex;
+  align-items: stretch;
+  min-height: min(380px, 65vh);
+  height: min(80vh, 900px);
+  font-size: 13px;
+  color: var(--text);
+}
+.eng-panel nav {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 clamp(170px, 17vw, 232px);
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+  padding: 10px;
+  overflow: auto;
+  gap: 3px;
+}
+.eng-panel nav button {
+  text-align: left;
+  justify-content: flex-start;
+  padding: 8px 12px;
+  min-height: 34px;
+  white-space: normal;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+.eng-panel nav button:hover {
+  background: var(--selection);
+}
+.eng-panel nav button[aria-pressed='true'] {
+  background: var(--selection);
+  color: var(--blue);
+  border-radius: 7px;
+  font-weight: 600;
+}
+.eng-panel section {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  padding: 18px 20px 0;
+  overflow: auto;
+  min-width: 0;
+}
+.eng-panel h3,
+.eng-panel p {
+  margin: 0;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.eng-panel small {
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.75;
+  float: right;
+}
+.eng-panel fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+}
+.eng-panel label {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+.eng-panel .eng-check {
+  display: flex;
+  align-items: center;
+}
+.eng-panel input:not([type='checkbox']),
+.eng-panel select,
+.eng-panel textarea {
+  min-width: 0;
+  width: 100%;
+  padding: 6px;
+}
+.eng-fields {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.eng-panel footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 0;
+  position: sticky;
+  bottom: 0;
+  background: var(--bg);
+  margin-top: auto;
+  border-top: 1px solid var(--line);
+}
+.eng-panel [role='alert'] {
+  color: var(--danger);
+}
+.eng-panel th,
+.eng-panel td {
+  text-align: left;
+  padding: 5px;
+  border-bottom: 1px solid var(--line);
+}
+.eng-panel {
+  background: var(--bg);
+  color: var(--text);
+}
+.eng-panel h3 {
+  font-size: 18px;
+  color: var(--ink);
+}
+.eng-panel h3 small {
+  color: var(--muted);
+  opacity: 1;
+}
+.eng-panel input:not([type='checkbox']),
+.eng-panel select,
+.eng-panel textarea {
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+@media (max-width: 760px) {
+  .eng-panel nav {
+    flex-basis: 138px;
+  }
+  .eng-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.eng-panel :is(th, td) {
+  font-size: 12px;
+  border-color: var(--line);
+}
+.eng-panel th {
+  background: var(--bg);
+  color: var(--text);
+}
+.dialog.wide:has(.eng-panel) {
+  width: min(96vw, 1180px);
+}
+
+.eng-panel .eng-info {
+  background: var(--selection);
+  color: var(--blue);
+  padding: 10px 14px;
+  border-radius: 8px;
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.eng-plot {
+  margin: 0;
+  background:
+    radial-gradient(circle, #304564 0.75px, transparent 1px) 0 0 / 20px 20px,
+    #101c2c;
+  color: #e5f0ff;
+  border-radius: 10px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.eng-plot canvas,
+.eng-plot svg {
+  width: 100%;
+  height: clamp(160px, 23vh, 310px);
+  display: block;
+}
+.eng-plot svg text {
+  font-size: 12px;
+  fill: currentColor;
+  text-anchor: middle;
+}
+.eng-plot figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 8px 14px;
+  color: #c6d3e6;
+  border-top: 1px solid #445268;
+  font-size: 12px;
+}
+.eng-plot button {
+  color: #d9e6f7;
+  border-color: #435a76;
+  background: #20314a;
+}
+.eng-plot button:hover:enabled {
+  background: #354d70;
+}
+.eng-panel section > * {
+  flex-shrink: 0;
+}
+.eng-panel section {
+  scroll-padding-block: 14px 68px;
+}
+
+/* Engineering tools share one scrollable navigation and a fixed action row. */
+.dialog:has(> .eng-panel .eng-copper) {
+  width: min(1160px, 96vw);
+}
+.dialog:has(.eng-title) .dialog-head {
+  height: 63px;
+  padding: 0 22px;
+}
+.eng-title,
+.eng-title span {
+  min-width: 0;
+  white-space: nowrap;
+}
+.eng-title {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  font-size: 18px;
+}
+.eng-title span {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 400;
+  margin-left: 24px;
+  border-left: 1px solid var(--line);
+  padding-left: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.eng-panel nav button { gap: 10px }
+.eng-panel nav button:is(:nth-child(3), :nth-child(6), :nth-child(9)) {
+  margin-top: 18px;
+  position: relative;
+}
+.eng-panel nav button:is(:nth-child(3), :nth-child(6), :nth-child(9))::before {
+  content: '';
+  position: absolute;
+  inset: -11px 10px auto;
+  border-top: 1px solid var(--line);
+}
+.eng-panel:has(.eng-copper) {
+  min-height: 0;
+  height: min(689px, 95dvh - 66px);
+}
+.eng-panel:has(.eng-copper) nav {
+  flex-basis: 211px;
+  background: var(--bg);
+  padding: 14px 10px;
+  gap: 7px;
+}
+.eng-panel:has(.eng-copper) nav button { min-height: 36px }
+.eng-panel .eng-copper {
+  display: grid;
+  grid-template-columns: minmax(0, 410fr) minmax(0, 461fr);
+  grid-template-rows: auto auto 1fr auto;
+  gap: 14px 28px;
+  padding: 20px 24px 0;
+  background: var(--panel);
+}
+.eng-copper > :is(h3,p,footer) { grid-column: 1 / -1 }
+.eng-copper h3 {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.eng-copper h4 {
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 26px;
+  margin: 0;
+}
+.eng-copper fieldset,
+.eng-candidate {
+  min-width: 0;
+  margin: 0;
+  display: grid;
+  gap: 16px;
+  padding-top: 6px;
+  align-content: start;
+}
+.eng-copper .eng-fields:empty { display: none }
+.eng-panel .eng-copper :is(select,input) {
+  background: var(--bg);
+  height: 36px;
+  font: inherit;
+  padding: 6px 10px;
+}
+.eng-panel .eng-copper label { font-size: 13px; gap: 6px; margin: 0 }
+.eng-unit { min-width: 0; position: relative }
+.eng-unit::after {
+  content: attr(data-unit);
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: 12px;
+  pointer-events: none;
+}
+.eng-panel .eng-unit input[type=number] { padding-right: 40px }
+.eng-copper .eng-fields { gap: 14px 16px; align-items: end }
+.eng-copper.eng-stitch .eng-fields { grid-template-columns: repeat(6, minmax(0, 1fr)) }
+.eng-stitch .eng-fields label { grid-column: span 3 }
+.eng-stitch .eng-fields .eng-size { grid-column: span 2 }
+.eng-stitch .eng-fields h4 {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  margin-top: 6px;
+}
+.eng-candidate > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.eng-candidate > div > span {
+  background: var(--selection);
+  color: var(--blue);
+  font-weight: 600;
+  font-size: 12px;
+  border-radius: 5px;
+  padding: 4px 12px;
+  overflow-wrap: anywhere;
+}
+.eng-candidate .eng-info { flex-wrap: nowrap; align-items: center; padding: 8px 13px }
+.eng-candidate canvas { height: clamp(155px, 26vh, 260px) }
+.eng-candidate :is(strong, p) { overflow-wrap: anywhere }
+.eng-targets { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px }
+.eng-targets button { flex: auto; font-weight: 500; min-height: 36px; border-radius: 6px }
+.eng-targets button[aria-pressed=true] {
+  background: var(--selection);
+  color: var(--blue);
+  border-color: currentColor;
+  font-weight: 600;
+}
+.eng-targets button:last-child,
+.eng-remove strong { color: var(--warn) }
+.eng-targets button:last-child[aria-pressed=true],
+.eng-remove { background: color-mix(in srgb,var(--warn) 12%,var(--panel)) }
+.eng-remove { padding: 18px 16px; border-radius: 8px }
+.eng-copper strong { display: flex; align-items: center; gap: 8px }
+.eng-copper strong[role=status],
+.eng-drop-summary strong { color: var(--good) }
+.eng-remove p,
+.eng-drop-summary :is(p,h4) { margin-top: 14px }
+.eng-copper .eng-hint,
+.eng-copper footer span { color: var(--muted); font-size: 12px }
+.eng-copper .eng-hint { margin-top: -10px }
+.eng-drop-summary { border-top: 1px solid var(--line); padding-top: 22px; margin-top: 14px }
+.eng-panel .eng-copper footer {
+  align-items: center;
+  margin: 0 -24px;
+  padding: 12px 24px;
+  background: var(--panel);
+  z-index: 1;
+}
+.eng-copper footer span { margin-right: auto }
+.eng-copper footer button { min-width: 100px; min-height: 34px; border-radius: 6px }
+@media (max-width: 1080px) {
+  .eng-panel:has(.eng-copper) nav { flex-basis: 175px }
+  .eng-panel .eng-copper { gap: 12px 18px; padding: 16px 16px 0 }
+  .eng-panel .eng-copper footer { margin: 0 -16px; padding: 12px 16px }
+  .eng-copper .eng-fields { gap: 12px }
+  .eng-targets button { flex: 1 1 42% }
+}
+@media (max-width: 935px) {
+  .eng-panel .eng-copper {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto 1fr auto;
+  }
+  .eng-copper footer span { display: none }
+  .eng-panel .eng-teardrops .eng-fields { grid-template-columns: repeat(2,minmax(0,1fr)) }
+}
+@media (max-width: 760px) {
+  .eng-panel:has(nav) { flex-direction: column; height: min(689px, 95dvh - 66px); min-height: 0 }
+  .eng-panel:has(nav) > nav, .eng-panel:has(.eng-copper) > nav {
+    flex: none;
+    flex-direction: row;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 6px;
+    gap: 4px;
+  }
+  .eng-panel nav button:is(:nth-child(3), :nth-child(6), :nth-child(9)),
+  .eng-panel:has(nav) nav button {
+    flex: none;
+    white-space: nowrap;
+    padding: 6px 10px;
+    margin: 0;
+  }
+  .eng-panel nav button::before { display: none }
+  .eng-panel .eng-copper { padding: 12px 12px 0 }
+  .eng-panel .eng-copper footer { margin: 0 -12px; padding: 10px 12px }
+  .eng-copper footer button { min-width: 0; white-space: normal }
+}
+@media (max-width: 500px) {
+  .eng-title span { display: none }
+  .eng-copper.eng-stitch .eng-fields { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .eng-stitch .eng-fields label,
+  .eng-stitch .eng-fields .eng-size { grid-column: auto }
+  .eng-copper footer button .icon { display: none }
+}

@@ -1,0 +1,13 @@
+{
+  "format": "pcbcraft.requirements/1",
+  "items": {
+    "function": { "state": "required", "nets": ["GND", "3V3", "USB_DP", "USB_DM"] },
+    "mechanical": { "state": "required", "width_mm": 65, "height_mm": 40, "thickness_mm": 1.6 },
+    "electrical": { "state": "required", "max_drop_mv": 30 },
+    "manufacturing": { "state": "required", "layer_count": 4, "min_via_mm": 0.3 },
+    "cost": { "state": "preference", "currency": "CNY", "quantity": 10, "total": 180 },
+    "environment": { "state": "missing" },
+    "appearance": { "state": "preference", "min_score": 75 },
+    "acceptance": { "state": "unrestricted" }
+  }
+}

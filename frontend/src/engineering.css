@@ -1,0 +1,74 @@
+.exchange-content {
+  padding: 16px 20px;
+  display: grid;
+  gap: 12px;
+  max-height: 67vh;
+  overflow: auto;
+}
+.exchange-content label {
+  display: grid;
+  gap: 5px;
+  color: var(--text);
+  font-size: 12px;
+}
+.exchange-content input,
+.exchange-content select {
+  padding: 5px 7px;
+  min-height: 28px;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--panel);
+}
+.exchange-content table {
+  width: 100%;
+  text-align: left;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.exchange-content td,
+.exchange-content th {
+  padding: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.exchange-content pre,
+.exchange-content p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+  line-height: 1.6;
+}
+.exchange-content .exchange-row {
+  display: flex;
+  gap: 12px;
+}
+.exchange-content .dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.proposal-plots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0;
+}
+.proposal-plots figure {
+  margin: 0;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+.proposal-plots figcaption {
+  padding: 4px 8px;
+  font-size: 11px;
+  background: var(--bg);
+}
+.proposal-plots svg {
+  display: block;
+  width: 100%;
+  height: 100px;
+  color: var(--blue);
+}
+.proposal-plots figure:last-child svg {
+  color: var(--good);
+}

@@ -1,0 +1,257 @@
+.part-library-setup,
+.part-library-confirm {
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.part-library-setup h3 {
+  margin: 0 0 6px;
+}
+.part-library-setup ol {
+  padding-left: 22px;
+}
+.part-library-setup li {
+  margin-top: 16px;
+}
+.part-library-setup li::marker {
+  color: var(--blue);
+  font-weight: 700;
+}
+.part-library-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 7px;
+}
+.part-library-actions button {
+  max-width: 100%;
+  white-space: normal;
+}
+.part-library-confirm dl {
+  padding: 10px 14px;
+  background: var(--bg);
+  border-radius: 7px;
+}
+.part-library-confirm dl > div {
+  display: grid;
+  grid-template-columns: minmax(100px, 25%) minmax(0, 1fr);
+  gap: 10px;
+  padding: 4px 0;
+}
+.part-library-confirm dt {
+  color: var(--muted);
+}
+.part-library-confirm dd {
+  color: var(--ink);
+  margin: 0;
+}
+.part-library-warning {
+  color: var(--warn);
+}
+.part-library-label {
+  color: var(--blue);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.part-library-remote {
+  padding: 10px 12px;
+  background: var(--bg);
+  border-radius: 7px;
+  margin: 8px 0 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.part-library-remote > div {
+  display: grid;
+  gap: 3px 8px;
+  grid-template-columns: auto minmax(0, 1fr);
+  font-size: 11px;
+  min-width: 0;
+  flex: 1 1 260px;
+  color: var(--muted);
+}
+.part-library-remote code {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.part-library-candidate {
+  line-height: 1.6;
+  margin: 4px 0 12px;
+}
+.part-library-candidate p {
+  margin: 4px 0;
+}
+.part-library-candidate strong {
+  color: var(--blue);
+}
+.part-library-candidate [role='alert'] {
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+
+/* Shared chrome for the picker, candidate builder and source browser. */
+.dialog.dialog-parts.wide {
+  width: min(1224px, 100vw - 32px);
+  height: min(772px, 100dvh - 32px);
+  max-height: none;
+  overflow: hidden;
+  font-size: 13px;
+}
+.dialog-parts[open] {
+  display: flex;
+  flex-direction: column;
+}
+.dialog-parts .dialog-head,
+.dialog-parts > footer {
+  flex: none;
+  align-items: center;
+  gap: 11px;
+  min-height: 60px;
+  background: var(--panel);
+}
+.dialog-parts .dialog-head h2 {
+  flex: 1;
+  color: var(--ink);
+  font-size: 16px;
+  margin: 0;
+}
+.parts-symbol {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 7px;
+  background: var(--selection);
+  width: 34px;
+  height: 34px;
+}
+.parts-badge {
+  color: var(--muted);
+  font-size: 12px;
+  max-width: 48%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dialog-parts > .dialog-body {
+  max-height: none;
+  flex: 1;
+  min-height: 0;
+}
+.dialog-parts > footer {
+  flex-wrap: wrap;
+}
+.dialog-parts > footer button,
+.dialog-parts .part-library-remote button,
+.dialog-parts .part-library-actions button {
+  min-height: 34px;
+  padding-inline: 15px;
+}
+.dialog-parts > .part-library-remote {
+  margin: 0;
+  border-radius: 0;
+  min-height: 63px;
+  padding: 9px 19px;
+  border-bottom: 1px solid var(--line);
+}
+.part-library-remote > strong {
+  font-weight: 500;
+  color: var(--good);
+}
+.dialog-parts .part-library-setup {
+  padding: clamp(20px, 4vw, 56px);
+}
+.part-library-setup h3 {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 15px;
+  color: var(--ink);
+}
+.part-library-setup p.part-library-tip {
+  border-radius: 6px;
+  background: var(--selection);
+  color: var(--blue);
+  padding: 10px 15px;
+  margin: 18px 0 32px;
+}
+.part-library-setup ol {
+  padding: 0;
+  counter-reset: step;
+}
+.part-library-setup li {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: 32px 1fr auto;
+  gap: 16px;
+  padding: 20px 0;
+  margin: 0;
+  align-items: center;
+  border-top: 1px solid var(--line);
+}
+.part-library-setup li::before {
+  content: counter(step);
+  color: var(--blue);
+  padding: 4px;
+  text-align: center;
+  background: var(--selection);
+  border-radius: 6px;
+}
+.part-library-setup li b {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--ink);
+}
+.part-library-setup .part-library-actions {
+  margin: 0;
+  justify-content: flex-end;
+  max-width: 430px;
+}
+.part-library-candidate {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+}
+.parts-loading {
+  margin: auto;
+  text-align: center;
+  padding: 20px;
+}
+.parts-loading progress {
+  width: min(440px, 70vw);
+  height: 8px;
+  margin-top: 22px;
+}
+@media (max-width: 1030px), (max-height: 690px) {
+  .dialog-parts .dialog-head,
+  .dialog-parts > footer {
+    min-height: 50px;
+    padding: 7px 14px;
+    gap: 8px;
+  }
+  .dialog-parts > .part-library-remote {
+    min-height: 54px;
+    padding: 7px 14px;
+  }
+  .dialog-parts .part-library-remote button {
+    padding-inline: 9px;
+  }
+  .dialog.dialog-parts.wide {
+    font-size: 12px;
+  }
+}
+@media (max-width: 820px) {
+  .part-library-setup li {
+    grid-template-columns: 28px 1fr;
+  }
+  .part-library-setup .part-library-actions {
+    grid-column: 2;
+    justify-content: start;
+  }
+  .parts-badge {
+    max-width: 36%;
+  }
+}

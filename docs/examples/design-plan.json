@@ -1,0 +1,47 @@
+{
+  "objective": "四层接口板，核对 USB 和主电源",
+  "layer_count": 4,
+  "required_nets": ["GND", "3V3", "USB_DP", "USB_DM"],
+  "required_pins": {"U1-6":"USB_DP","U1-7":"USB_DM","J1-1":"GND"},
+  "routing_rules": {
+    "clearance": 150000,
+    "min_track_width": 150000,
+    "min_drill": 200000,
+    "min_via_diameter": 450000,
+    "routing_style": {
+      "severity": "warning",
+      "octilinear": true,
+      "overrides": [{"nets":["USB_DP","USB_DM"],"severity":"error","uniform_width":true}]
+    },
+    "differential_pairs": [
+      {"name":"USB","positive":"USB_DP","negative":"USB_DM","min_gap":150000,"max_gap":250000,"max_skew":250000,"max_uncoupled":3000000,"reference_net":"GND"}
+    ]
+  },
+  "policy": {
+    "goal": "sufficient",
+    "max_iterations": 12,
+    "copper_pour": {
+      "required": true,
+      "layers": {
+        "F.Cu":{"net":"GND","min_coverage":0.60},
+        "In1.Cu":{"net":"GND","min_coverage":0.85},
+        "In2.Cu":{"net":"GND","min_coverage":0.70},
+        "B.Cu":{"net":"GND","min_coverage":0.60}
+      },
+      "remove_islands": true,
+      "max_floating_islands": 0,
+      "require_ground_stitching": true,
+      "require_reference_continuity": true,
+      "refill_after_routing": true
+    },
+    "differential_pairs": [
+      {"name":"USB","positive":"USB_DP","negative":"USB_DM","reference_net":"GND","min_gap":120000,"max_gap":280000,"max_uncoupled":3000000,"max_skew":400000}
+    ],
+    "simulations": [
+      {"name":"USB receiver","params":{"mode":"si","signal_net":"USB_DP","from_pad":"U1-6","to_pad":"J1-2","negative_net":"USB_DM","negative_from_pad":"U1-7","negative_to_pad":"J1-3","max_skew_ps":20,"max_overshoot_pct":10}},
+      {"name":"3V3 DC","params":{"mode":"pi","net":"3V3","source":"U2-1","loads":[{"pad":"U1-2","current_a":0.15}],"max_drop_mv":50}},
+      {"name":"USB near field","params":{"mode":"emc","signal_net":"USB_DP","from_pad":"U1-6","to_pad":"J1-2","negative_net":"USB_DM","negative_from_pad":"U1-7","negative_to_pad":"J1-3","probe_mm":2,"signal_current_ma":10,"max_field_ut":1}},
+      {"name":"Ambient 30 C","params":{"mode":"thermal","ambient_c":30,"heat_sources":[{"reference":"U1","watts":0.2},{"reference":"U2","watts":0.06}],"max_temp_c":70}}
+    ]
+  }
+}

@@ -1,0 +1,832 @@
+{
+  "objective": "S31NRV16 bare QFN80 + quad NOR · wired 3V3 bench target, UART0, GPIO, USB HS probe. No RF.",
+  "layer_count": 4,
+  "required_nets": [
+    "3V3",
+    "BOOT",
+    "CLK_SRC",
+    "DL_SEL",
+    "D_SRC",
+    "FLASH_3V3",
+    "FLASH_CLK",
+    "FLASH_CS",
+    "FLASH_D",
+    "FLASH_HD",
+    "FLASH_Q",
+    "FLASH_WP",
+    "GND",
+    "GPIO10",
+    "GPIO11",
+    "GPIO8",
+    "GPIO9",
+    "HD_SRC",
+    "Q_SRC",
+    "RESET",
+    "RXD",
+    "TXD",
+    "TX_SRC",
+    "USB_DM",
+    "USB_DP",
+    "VDDA_RF",
+    "VDD_PSRAM",
+    "VDD_SPI",
+    "WP_SRC",
+    "XT_IN",
+    "XT_L",
+    "XT_OUT"
+  ],
+  "required_pins": {
+    "U1-2": "VDDA_RF",
+    "U1-3": "VDDA_RF",
+    "U1-4": "RESET",
+    "U1-11": "3V3",
+    "U1-14": "GPIO8",
+    "U1-15": "GPIO9",
+    "U1-16": "GPIO10",
+    "U1-17": "GPIO11",
+    "U1-30": "VDD_PSRAM",
+    "U1-34": "VDD_PSRAM",
+    "U1-35": "VDD_PSRAM",
+    "U1-36": "FLASH_CS",
+    "U1-37": "Q_SRC",
+    "U1-38": "WP_SRC",
+    "U1-39": "VDD_SPI",
+    "U1-40": "HD_SRC",
+    "U1-41": "CLK_SRC",
+    "U1-42": "D_SRC",
+    "U1-43": "3V3",
+    "U1-44": "USB_DP",
+    "U1-45": "USB_DM",
+    "U1-49": "FLASH_3V3",
+    "U1-54": "3V3",
+    "U1-64": "3V3",
+    "U1-73": "TX_SRC",
+    "U1-74": "RXD",
+    "U1-75": "DL_SEL",
+    "U1-76": "BOOT",
+    "U1-77": "3V3",
+    "U1-78": "XT_IN",
+    "U1-79": "XT_OUT",
+    "U1-80": "3V3",
+    "U1-81": "GND",
+    "U2-1": "FLASH_CS",
+    "U2-2": "FLASH_Q",
+    "U2-3": "FLASH_WP",
+    "U2-4": "GND",
+    "U2-5": "FLASH_D",
+    "U2-6": "FLASH_CLK",
+    "U2-7": "FLASH_HD",
+    "U2-8": "VDD_SPI",
+    "J1-1": "3V3",
+    "J1-2": "GND",
+    "J1-3": "RESET",
+    "J1-4": "BOOT",
+    "J1-5": "RXD",
+    "J1-6": "TXD",
+    "J1-7": "GND",
+    "J2-1": "GND",
+    "J2-2": "GPIO8",
+    "J2-3": "GPIO9",
+    "J2-4": "GPIO10",
+    "J2-5": "GPIO11",
+    "J2-6": "GND",
+    "J3-1": "GND",
+    "J3-2": "USB_DM",
+    "J3-3": "USB_DP",
+    "J3-4": "GND",
+    "Y1-1": "XT_L",
+    "Y1-2": "GND",
+    "Y1-3": "XT_IN",
+    "Y1-4": "GND",
+    "L1-1": "XT_OUT",
+    "L1-2": "XT_L",
+    "L2-1": "3V3",
+    "L2-2": "VDDA_RF",
+    "D1-1": "3V3",
+    "D1-2": "GND",
+    "R1-1": "Q_SRC",
+    "R1-2": "FLASH_Q",
+    "R2-1": "WP_SRC",
+    "R2-2": "FLASH_WP",
+    "R3-1": "HD_SRC",
+    "R3-2": "FLASH_HD",
+    "R4-1": "CLK_SRC",
+    "R4-2": "FLASH_CLK",
+    "R5-1": "D_SRC",
+    "R5-2": "FLASH_D",
+    "R6-1": "TX_SRC",
+    "R6-2": "TXD",
+    "R7-1": "RESET",
+    "R7-2": "3V3",
+    "R8-1": "BOOT",
+    "R8-2": "3V3",
+    "R9-1": "DL_SEL",
+    "R9-2": "3V3",
+    "R10-1": "FLASH_3V3",
+    "R10-2": "3V3",
+    "C1-1": "XT_L",
+    "C1-2": "GND",
+    "C2-1": "XT_IN",
+    "C2-2": "GND",
+    "C3-1": "3V3",
+    "C3-2": "GND",
+    "C4-1": "3V3",
+    "C4-2": "GND",
+    "C5-1": "3V3",
+    "C5-2": "GND",
+    "C6-1": "3V3",
+    "C6-2": "GND",
+    "C7-1": "3V3",
+    "C7-2": "GND",
+    "C8-1": "3V3",
+    "C8-2": "GND",
+    "C9-1": "3V3",
+    "C9-2": "GND",
+    "C10-1": "3V3",
+    "C10-2": "GND",
+    "C11-1": "3V3",
+    "C11-2": "GND",
+    "C12-1": "3V3",
+    "C12-2": "GND",
+    "C13-1": "3V3",
+    "C13-2": "GND",
+    "C14-1": "3V3",
+    "C14-2": "GND",
+    "C15-1": "VDDA_RF",
+    "C15-2": "GND",
+    "C16-1": "VDDA_RF",
+    "C16-2": "GND",
+    "C17-1": "VDD_PSRAM",
+    "C17-2": "GND",
+    "C18-1": "VDD_PSRAM",
+    "C18-2": "GND",
+    "C19-1": "VDD_PSRAM",
+    "C19-2": "GND",
+    "C20-1": "VDD_PSRAM",
+    "C20-2": "GND",
+    "C21-1": "VDD_SPI",
+    "C21-2": "GND",
+    "C22-1": "VDD_SPI",
+    "C22-2": "GND",
+    "C23-1": "VDD_SPI",
+    "C23-2": "GND",
+    "C24-1": "VDD_SPI",
+    "C24-2": "GND",
+    "C25-1": "RESET",
+    "C25-2": "GND"
+  },
+  "routing_rules": {
+    "min_track_width": 125000,
+    "preferred_track_width": 150000,
+    "clearance": 125000,
+    "min_drill": 200000,
+    "min_via_diameter": 425000,
+    "min_annular_ring": 100000,
+    "board_edge_clearance": 300000,
+    "hole_clearance": 240000,
+    "avoid_acute_angles": true,
+    "avoid_right_angles": true,
+    "pair_channel_protection": true,
+    "pair_channel_clearance": 300000,
+    "min_segment_length": 100000,
+    "clock_nets": [
+      "CLK_SRC",
+      "FLASH_CLK",
+      "XT_OUT",
+      "XT_IN",
+      "XT_L"
+    ],
+    "net_classes": [
+      {
+        "name": "POWER",
+        "nets": [
+          "3V3",
+          "VDD_SPI",
+          "VDD_PSRAM",
+          "VDDA_RF"
+        ],
+        "min_track_width": 180000,
+        "preferred_track_width": 300000
+      },
+      {
+        "name": "GND",
+        "nets": [
+          "GND"
+        ],
+        "min_track_width": 220000,
+        "preferred_track_width": 300000
+      },
+      {
+        "name": "USB",
+        "nets": [
+          "USB_DP",
+          "USB_DM"
+        ],
+        "min_track_width": 180000,
+        "max_track_width": 180000,
+        "preferred_track_width": 180000,
+        "max_vias": 0,
+        "allowed_layers": [
+          "F.Cu"
+        ]
+      },
+      {
+        "name": "XTAL",
+        "nets": [
+          "XT_OUT",
+          "XT_IN",
+          "XT_L"
+        ],
+        "min_track_width": 150000,
+        "preferred_track_width": 150000,
+        "max_vias": 0,
+        "allowed_layers": [
+          "F.Cu"
+        ]
+      },
+      {
+        "name": "IO",
+        "nets": [
+          "GPIO8",
+          "GPIO9",
+          "GPIO10",
+          "GPIO11"
+        ],
+        "max_vias": 0,
+        "allowed_layers": [
+          "F.Cu"
+        ]
+      }
+    ],
+    "differential_pairs": [
+      {
+        "name": "USB 2.0 HS OTG",
+        "positive": "USB_DP",
+        "negative": "USB_DM",
+        "min_gap": 140000,
+        "max_gap": 240000,
+        "max_uncoupled": 2550000,
+        "max_skew": 200000,
+        "reference_net": "GND"
+      }
+    ],
+    "decoupling": [
+      {
+        "pad": "U1-11",
+        "capacitor": "C4",
+        "return_pad": "U1-81",
+        "max_loop_nm": 12500000,
+        "max_feed_nm": 3000000,
+        "min_farads": 9.9e-08
+      },
+      {
+        "pad": "U1-43",
+        "capacitor": "C5",
+        "return_pad": "U1-81",
+        "max_loop_nm": 12500000,
+        "max_feed_nm": 3000000,
+        "min_farads": 9.9e-08
+      },
+      {
+        "pad": "U1-54",
+        "capacitor": "C6",
+        "return_pad": "U1-81",
+        "max_loop_nm": 12500000,
+        "max_feed_nm": 3000000,
+        "min_farads": 9.9e-08
+      },
+      {
+        "pad": "U1-64",
+        "capacitor": "C7",
+        "return_pad": "U1-81",
+        "max_loop_nm": 12500000,
+        "max_feed_nm": 3000000,
+        "min_farads": 9.9e-08
+      }
+    ],
+    "routing_style": {
+      "octilinear": true,
+      "severity": "error",
+      "overrides": [
+        {
+          "nets": [
+            "GPIO8",
+            "GPIO9",
+            "GPIO10",
+            "GPIO11",
+            "USB_DP",
+            "USB_DM",
+            "FLASH_CS",
+            "FLASH_Q",
+            "FLASH_WP",
+            "FLASH_HD",
+            "FLASH_CLK",
+            "FLASH_D"
+          ],
+          "uniform_width": true
+        }
+      ]
+    },
+    "routing_groups": [
+      {
+        "name": "GPIO",
+        "nets": [
+          "GPIO8",
+          "GPIO9",
+          "GPIO10",
+          "GPIO11"
+        ],
+        "layer": "F.Cu",
+        "min_gap": 150000,
+        "max_skew_nm": 4000000,
+        "max_delay_ps": 28,
+        "corridor_nm": [
+          -17500000,
+          -10000000,
+          -3500000,
+          1000000
+        ]
+      }
+    ]
+  },
+  "policy": {
+    "goal": "sufficient",
+    "max_iterations": 32,
+    "aesthetic_target": 78,
+    "differential_pairs": [
+      {
+        "name": "USB 2.0 HS OTG",
+        "positive": "USB_DP",
+        "negative": "USB_DM",
+        "min_gap": 140000,
+        "max_gap": 240000,
+        "max_uncoupled": 2550000,
+        "max_skew": 200000,
+        "reference_net": "GND"
+      }
+    ],
+    "simulations": [
+      {
+        "name": "HS pair · external 45 ohm termination",
+        "params": {
+          "mode": "si",
+          "backend": "cpu",
+          "signal_net": "USB_DP",
+          "from_pad": "U1-44",
+          "to_pad": "J3-3",
+          "negative_net": "USB_DM",
+          "negative_from_pad": "U1-45",
+          "negative_to_pad": "J3-2",
+          "max_skew_ps": 8,
+          "max_overshoot_pct": 10,
+          "source_ohm": 45,
+          "load_ohm": 45,
+          "step_v": 0.8,
+          "rise_ns": 0.5,
+          "load_pf": 2
+        }
+      },
+      {
+        "name": "HS magnetic near field · 2 mm",
+        "params": {
+          "mode": "emc",
+          "backend": "cpu",
+          "signal_net": "USB_DP",
+          "from_pad": "U1-44",
+          "to_pad": "J3-3",
+          "negative_net": "USB_DM",
+          "negative_from_pad": "U1-45",
+          "negative_to_pad": "J3-2",
+          "signal_current_ma": 18,
+          "probe_mm": 2,
+          "probe_samples": 33,
+          "max_field_ut": 1
+        }
+      },
+      {
+        "name": "FLASH_CS · 3.3V port",
+        "params": {
+          "mode": "si",
+          "backend": "cpu",
+          "signal_net": "FLASH_CS",
+          "from_pad": "U1-36",
+          "to_pad": "U2-1",
+          "max_overshoot_pct": 10,
+          "source_ohm": 36,
+          "load_ohm": 100000,
+          "load_pf": 6,
+          "step_v": 3.3,
+          "rise_ns": 1.2
+        }
+      },
+      {
+        "name": "FLASH_CLK · 3.3V port",
+        "params": {
+          "mode": "si",
+          "backend": "cpu",
+          "signal_net": "FLASH_CLK",
+          "from_pad": "R4-2",
+          "to_pad": "U2-6",
+          "max_overshoot_pct": 10,
+          "source_ohm": 36,
+          "load_ohm": 100000,
+          "load_pf": 6,
+          "step_v": 3.3,
+          "rise_ns": 1.2
+        }
+      },
+      {
+        "name": "FLASH_D · 3.3V port",
+        "params": {
+          "mode": "si",
+          "backend": "cpu",
+          "signal_net": "FLASH_D",
+          "from_pad": "R5-2",
+          "to_pad": "U2-5",
+          "max_overshoot_pct": 10,
+          "source_ohm": 36,
+          "load_ohm": 100000,
+          "load_pf": 6,
+          "step_v": 3.3,
+          "rise_ns": 1.2
+        }
+      },
+      {
+        "name": "FLASH_Q · 3.3V port",
+        "params": {
+          "mode": "si",
+          "backend": "cpu",
+          "signal_net": "FLASH_Q",
+          "from_pad": "U2-2",
+          "to_pad": "R1-2",
+          "max_overshoot_pct": 10,
+          "source_ohm": 36,
+          "load_ohm": 100000,
+          "load_pf": 6,
+          "step_v": 3.3,
+          "rise_ns": 1.2
+        }
+      },
+      {
+        "name": "FLASH_WP · 3.3V port",
+        "params": {
+          "mode": "si",
+          "backend": "cpu",
+          "signal_net": "FLASH_WP",
+          "from_pad": "R2-2",
+          "to_pad": "U2-3",
+          "max_overshoot_pct": 10,
+          "source_ohm": 36,
+          "load_ohm": 100000,
+          "load_pf": 6,
+          "step_v": 3.3,
+          "rise_ns": 1.2
+        }
+      },
+      {
+        "name": "FLASH_HD · 3.3V port",
+        "params": {
+          "mode": "si",
+          "backend": "cpu",
+          "signal_net": "FLASH_HD",
+          "from_pad": "R3-2",
+          "to_pad": "U2-7",
+          "max_overshoot_pct": 10,
+          "source_ohm": 36,
+          "load_ohm": 100000,
+          "load_pf": 6,
+          "step_v": 3.3,
+          "rise_ns": 1.2
+        }
+      },
+      {
+        "name": "Flash SCK magnetic near field · 2 mm",
+        "params": {
+          "mode": "emc",
+          "backend": "cpu",
+          "signal_net": "FLASH_CLK",
+          "from_pad": "R4-2",
+          "to_pad": "U2-6",
+          "signal_current_ma": 20,
+          "probe_mm": 2,
+          "probe_samples": 33,
+          "max_field_ut": 1
+        }
+      },
+      {
+        "name": "3V3 · copper DC",
+        "params": {
+          "mode": "pi",
+          "backend": "cpu",
+          "net": "3V3",
+          "source": "J1-1",
+          "loads": [
+            {
+              "pad": "L2-1",
+              "current_a": 0.24
+            },
+            {
+              "pad": "U1-11",
+              "current_a": 0.04
+            },
+            {
+              "pad": "U1-43",
+              "current_a": 0.08
+            },
+            {
+              "pad": "U1-54",
+              "current_a": 0.09
+            },
+            {
+              "pad": "U1-64",
+              "current_a": 0.08
+            },
+            {
+              "pad": "U1-77",
+              "current_a": 0.035
+            },
+            {
+              "pad": "U1-80",
+              "current_a": 0.035
+            }
+          ],
+          "copper_temp_c": 60,
+          "max_drop_mv": 30
+        }
+      },
+      {
+        "name": "VDDA_RF · copper DC",
+        "params": {
+          "mode": "pi",
+          "backend": "cpu",
+          "net": "VDDA_RF",
+          "source": "L2-2",
+          "loads": [
+            {
+              "pad": "U1-2",
+              "current_a": 0.12
+            },
+            {
+              "pad": "U1-3",
+              "current_a": 0.12
+            }
+          ],
+          "copper_temp_c": 60,
+          "max_drop_mv": 10
+        }
+      },
+      {
+        "name": "VDD_SPI · copper DC",
+        "params": {
+          "mode": "pi",
+          "backend": "cpu",
+          "net": "VDD_SPI",
+          "source": "U1-39",
+          "loads": [
+            {
+              "pad": "U2-8",
+              "current_a": 0.03
+            }
+          ],
+          "copper_temp_c": 60,
+          "max_drop_mv": 12
+        }
+      },
+      {
+        "name": "VDD_PSRAM · copper DC",
+        "params": {
+          "mode": "pi",
+          "backend": "cpu",
+          "net": "VDD_PSRAM",
+          "source": "U1-35",
+          "loads": [
+            {
+              "pad": "U1-30",
+              "current_a": 0.04
+            },
+            {
+              "pad": "U1-34",
+              "current_a": 0.04
+            }
+          ],
+          "copper_temp_c": 60,
+          "max_drop_mv": 10
+        }
+      },
+      {
+        "name": "Steady wired development · 30 C",
+        "params": {
+          "mode": "thermal",
+          "backend": "cpu",
+          "ambient_c": 30,
+          "convection_w_m2k": 10,
+          "max_temp_c": 75,
+          "heat_sources": [
+            {
+              "reference": "U1",
+              "watts": 0.46
+            },
+            {
+              "reference": "U2",
+              "watts": 0.06
+            },
+            {
+              "reference": "J1",
+              "watts": 0.002
+            },
+            {
+              "reference": "J2",
+              "watts": 0
+            },
+            {
+              "reference": "J3",
+              "watts": 0
+            },
+            {
+              "reference": "Y1",
+              "watts": 0.0001
+            },
+            {
+              "reference": "L1",
+              "watts": 0.0001
+            },
+            {
+              "reference": "L2",
+              "watts": 0.004
+            },
+            {
+              "reference": "D1",
+              "watts": 0.0001
+            },
+            {
+              "reference": "R1",
+              "watts": 0.001
+            },
+            {
+              "reference": "R2",
+              "watts": 0.001
+            },
+            {
+              "reference": "R3",
+              "watts": 0.001
+            },
+            {
+              "reference": "R4",
+              "watts": 0.001
+            },
+            {
+              "reference": "R5",
+              "watts": 0.001
+            },
+            {
+              "reference": "R6",
+              "watts": 0.001
+            },
+            {
+              "reference": "R7",
+              "watts": 0.001
+            },
+            {
+              "reference": "R8",
+              "watts": 0.001
+            },
+            {
+              "reference": "R9",
+              "watts": 0.001
+            },
+            {
+              "reference": "R10",
+              "watts": 0.001
+            },
+            {
+              "reference": "C1",
+              "watts": 0.0001
+            },
+            {
+              "reference": "C2",
+              "watts": 0.0001
+            },
+            {
+              "reference": "C3",
+              "watts": 0.0001
+            },
+            {
+              "reference": "C4",
+              "watts": 0.0001
+            },
+            {
+              "reference": "C5",
+              "watts": 0.0001
+            },
+            {
+              "reference": "C6",
+              "watts": 0.0001
+            },
+            {
+              "reference": "C7",
+              "watts": 0.0001
+            },
+            {
+              "reference": "C8",
+              "watts": 0.0001
+            },
+            {
+              "reference": "C9",
+              "watts": 0.0001
+            },
+            {
+              "reference": "C10",
+              "watts": 0.0001
+            },
+            {
+              "reference": "C11",
+              "watts": 0.0001
+            },
+            {
+              "reference": "C12",
+              "watts": 0.0001
+            },
+            {
+              "reference": "C13",
+              "watts": 0.0001
+            },
+            {
+              "reference": "C14",
+              "watts": 0.0001
+            },
+            {
+              "reference": "C15",
+              "watts": 0.0001
+            },
+            {
+              "reference": "C16",
+              "watts": 0.0001
+            },
+            {
+              "reference": "C17",
+              "watts": 0.0001
+            },
+            {
+              "reference": "C18",
+              "watts": 0.0001
+            },
+            {
+              "reference": "C19",
+              "watts": 0.0001
+            },
+            {
+              "reference": "C20",
+              "watts": 0.0001
+            },
+            {
+              "reference": "C21",
+              "watts": 0.0001
+            },
+            {
+              "reference": "C22",
+              "watts": 0.0001
+            },
+            {
+              "reference": "C23",
+              "watts": 0.0001
+            },
+            {
+              "reference": "C24",
+              "watts": 0.0001
+            },
+            {
+              "reference": "C25",
+              "watts": 0.0001
+            }
+          ]
+        }
+      }
+    ],
+    "copper_pour": {
+      "required": true,
+      "remove_islands": true,
+      "max_floating_islands": 0,
+      "require_ground_stitching": true,
+      "require_reference_continuity": true,
+      "refill_after_routing": true,
+      "layers": {
+        "F.Cu": {
+          "net": "GND",
+          "min_coverage": 0.55
+        },
+        "In1.Cu": {
+          "net": "GND",
+          "min_coverage": 0.85
+        },
+        "In2.Cu": {
+          "net": "GND",
+          "min_coverage": 0.7
+        },
+        "B.Cu": {
+          "net": "GND",
+          "min_coverage": 0.8
+        }
+      }
+    }
+  }
+}

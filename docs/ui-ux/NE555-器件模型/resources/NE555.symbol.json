@@ -1,0 +1,121 @@
+{
+  "format": "pcbcraft.symbol/1",
+  "symbol_id": "NE555",
+  "unit": "mm",
+  "frame": "+X right, +Y up, symbol view",
+  "body": {
+    "shape": "rectangle",
+    "bounds_xy": [
+      -4,
+      -4,
+      4,
+      4
+    ]
+  },
+  "pins": [
+    {
+      "id": "1",
+      "name": "GND",
+      "electrical_type": "power_input",
+      "connection_xy": [
+        6,
+        -3
+      ],
+      "body_xy": [
+        4,
+        -3
+      ]
+    },
+    {
+      "id": "2",
+      "name": "TRIG",
+      "electrical_type": "input",
+      "connection_xy": [
+        -6,
+        3
+      ],
+      "body_xy": [
+        -4,
+        3
+      ]
+    },
+    {
+      "id": "3",
+      "name": "OUT",
+      "electrical_type": "output",
+      "connection_xy": [
+        6,
+        -1
+      ],
+      "body_xy": [
+        4,
+        -1
+      ]
+    },
+    {
+      "id": "4",
+      "name": "RESET",
+      "electrical_type": "input",
+      "connection_xy": [
+        -6,
+        1
+      ],
+      "body_xy": [
+        -4,
+        1
+      ]
+    },
+    {
+      "id": "5",
+      "name": "CONT",
+      "electrical_type": "input",
+      "connection_xy": [
+        -6,
+        -3
+      ],
+      "body_xy": [
+        -4,
+        -3
+      ]
+    },
+    {
+      "id": "6",
+      "name": "THRES",
+      "electrical_type": "input",
+      "connection_xy": [
+        -6,
+        -1
+      ],
+      "body_xy": [
+        -4,
+        -1
+      ]
+    },
+    {
+      "id": "7",
+      "name": "DISCH",
+      "electrical_type": "open_collector",
+      "connection_xy": [
+        6,
+        1
+      ],
+      "body_xy": [
+        4,
+        1
+      ]
+    },
+    {
+      "id": "8",
+      "name": "VCC",
+      "electrical_type": "power_input",
+      "connection_xy": [
+        6,
+        3
+      ],
+      "body_xy": [
+        4,
+        3
+      ]
+    }
+  ]
+}

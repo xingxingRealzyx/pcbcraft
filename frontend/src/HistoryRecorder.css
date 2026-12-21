@@ -1,0 +1,166 @@
+.history-dialog {
+  width: min(1080px, 95vw);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 0;
+  color: inherit;
+  box-shadow: 0 18px 60px #0618284a;
+}
+.history-dialog::backdrop {
+  background: #0a222e70;
+}
+.history-dialog > header,
+.history-dialog > footer,
+.history-player,
+.history-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+}
+.history-dialog > header {
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.history-dialog > header strong {
+  font-size: 14px;
+  white-space: nowrap;
+}
+.history-dialog > header > span {
+  flex: 1;
+  min-width: 0;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.history-dialog > header b {
+  color: var(--good);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.history-dialog > header b::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 5px;
+  background: currentColor;
+}
+.history-dialog > header b.paused {
+  color: var(--warn);
+}
+.history-dialog > section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 212px;
+  height: clamp(250px, 56vh, 610px);
+}
+.history-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #111d25;
+  color: #b3c4ce;
+  min-height: 0;
+}
+.history-stage img {
+  object-fit: contain;
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+}
+.history-meta {
+  width: 100%;
+  border-top: 1px solid #33434f;
+}
+.history-meta b {
+  color: #7fdbc5;
+}
+.history-meta span:last-child {
+  margin-left: auto;
+}
+.history-list {
+  overflow: auto;
+  font-variant-numeric: tabular-nums;
+}
+.history-list button {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  align-items: center;
+  text-align: left;
+  gap: 4px;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 0;
+  background: var(--panel);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+}
+.history-list button:disabled {
+  opacity: 1;
+}
+.history-list button[aria-current='step'] {
+  color: var(--blue);
+  background: var(--selection);
+  box-shadow: inset 3px 0 var(--blue);
+}
+.history-list button span {
+  color: var(--muted);
+  font-size: 11px;
+  grid-row: span 2;
+}
+.history-list button strong {
+  white-space: normal;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.history-list time {
+  font-size: 11px;
+  color: var(--muted);
+}
+.history-player {
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.history-player input {
+  flex: 1;
+  min-width: 36px;
+  accent-color: var(--blue);
+}
+.history-player select {
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  color: inherit;
+  background: var(--panel);
+}
+.history-status {
+  color: var(--muted);
+  padding: 2px 14px 12px;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.history-dialog > footer {
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.history-dialog > footer > span {
+  flex: 1;
+}
+@media (max-width: 680px) {
+  .history-dialog > section {
+    grid-template-columns: minmax(0, 1fr) 125px;
+  }
+  .history-list button {
+    grid-template-columns: 1fr;
+    padding: 7px 10px;
+  }
+  .history-player {
+    gap: 5px;
+  }
+}

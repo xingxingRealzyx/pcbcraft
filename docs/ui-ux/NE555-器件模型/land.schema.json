@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PCBCraft footprint v1",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "pcbcraft.land/1"
+    },
+    "footprint_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "unit": {
+      "const": "mm"
+    },
+    "frame": {
+      "type": "string",
+      "minLength": 1
+    },
+    "outline_size_mm": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "exclusiveMinimum": 0
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "pin1_pad": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.+-]+$"
+    },
+    "pitch_mm": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "column_distance_mm": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "pads": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.+-]+$"
+          },
+          "shape": {
+            "const": "rect"
+          },
+          "mount": {
+            "const": "smd"
+          },
+          "layer": {
+            "const": "top_copper"
+          },
+          "xy_mm": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "size_mm": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "required": [
+          "id",
+          "shape",
+          "mount",
+          "layer",
+          "xy_mm",
+          "size_mm"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    }
+  },
+  "required": [
+    "format",
+    "footprint_id",
+    "unit",
+    "frame",
+    "outline_size_mm",
+    "pin1_pad",
+    "pitch_mm",
+    "column_distance_mm",
+    "pads"
+  ],
+  "additionalProperties": false
+}

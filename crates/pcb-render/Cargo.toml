@@ -1,0 +1,15 @@
+[package]
+name = "pcb-render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[dependencies]
+pcb-ir.workspace = true
+pcb-geom.workspace = true
+tiny-skia.workspace = true
+
+[lints]
+workspace = true

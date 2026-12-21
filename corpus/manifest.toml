@@ -1,0 +1,54 @@
+# corpus 清单
+#
+# 只记录来源与校验值，板子本体不入库（见 README）。
+# sha256 用于确认拉到的确实是同一份文件；上游一改，校验就会失败，
+# 那时需要人工确认是「格式变化」还是「只是 demo 更新」。
+
+[[board]]
+name = "pic_programmer"
+url = "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/pic_programmer/pic_programmer.kicad_pcb"
+sha256 = "1ca70b620506818eb0227e2863bbd573d1fec1672072dc43d0dbe8475e69c8fb"
+format = "kicad-20260206"
+license = "GPL-3.0（KiCad 源码仓库 demo，仅本地校验，不随本仓库分发）"
+why = "新格式代表：无顶层 net 表、net 按名字引用、uuid；2 层小板，含 zone 与板框"
+
+[[board]]
+name = "video"
+url = "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/video/video.kicad_pcb"
+sha256 = "f620675158ddd5c61e5ce9e15f4c92b230ae1df1cbcec6c502b8ce266e4007ea"
+format = "legacy（顶层 net 表）"
+license = "GPL-3.0（KiCad 源码仓库 demo，仅本地校验，不随本仓库分发）"
+why = "旧格式代表：顶层 net 表 + net code 引用 + tstamp；5.7MB / 8000 条走线，压性能"
+
+[[board]]
+name = "microwave"
+url = "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/microwave/microwave.kicad_pcb"
+sha256 = "7f17191488b51f8782efc0a3b9ce7b5748a4e771ff0babb34ec0369ffcf43be5"
+format = "kicad-20241229"
+license = "GPL-3.0（KiCad 源码仓库 demo，仅本地校验，不随本仓库分发）"
+why = "极简反例：整块板只有图形没有走线（0 net / 0 segment）。用来确认「空是正常」而不是解析丢了数据"
+
+[[board]]
+name = "complex_hierarchy"
+url = "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/complex_hierarchy/complex_hierarchy.kicad_pcb"
+sha256 = "d5f4162d4c766448832723d139f9e0fcb88a17c82340f10f6f6dc6c2042f0d69"
+format = "kicad-20241229"
+license = "GPL-3.0（KiCad 源码仓库 demo，仅本地校验，不随本仓库分发）"
+why = "层次设计 + 166 个 zone，覆铜密集；导线与过孔都少，压 zone 解析"
+
+[[board]]
+name = "StickHub"
+url = "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/stickhub/StickHub.kicad_pcb"
+sha256 = "cee5a90f8803791cc55498d2576ed1f3416060d37701a02d4ec2937073c76051"
+project_sha256 = "6aab11fbfb87800e24865f043716eb881e06b7ba6f20aac97192098e6afbd1b7"
+format = "kicad-20250907"
+license = "GPL-3.0（KiCad 源码仓库 demo，仅本地校验，不随本仓库分发）"
+why = "密集细间距 USB Hub：1113 条走线、87 个过孔，另有 180 个导线圆弧待支持"
+
+[[board]]
+name = "tinytapeout-demo"
+url = "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/tiny_tapeout/tinytapeout-demo.kicad_pcb"
+sha256 = "0d26bf9b6d561e32cf610d428541d6433e60b45e1838f34f73467e25b9144814"
+format = "kicad-20241229"
+license = "GPL-3.0（KiCad 源码仓库 demo，仅本地校验，不随本仓库分发）"
+why = "31 层、309 个元件的现代设计；含大量 gr_line/gr_arc/gr_rect，以及 130 个共用隐藏位号的缝合孔"

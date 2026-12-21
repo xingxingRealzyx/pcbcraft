@@ -1,0 +1,73 @@
+.cs-noise-rms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.cs-noise-rms button {
+  --accent: var(--blue);
+  display: block;
+  text-align: left;
+  white-space: normal;
+  padding: 8px 13px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.cs-noise-rms button:last-child {
+  --accent: var(--good);
+}
+.cs-noise-rms button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--selection);
+  color: var(--accent);
+}
+.cs-noise-rms b {
+  display: block;
+  font-size: 16px;
+  color: var(--ink);
+  margin-top: 3px;
+}
+.cs-noise-source {
+  display: grid;
+  grid-template-columns: minmax(45px, 0.6fr) 1.4fr 2fr 0.8fr 1fr;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 0;
+  font-size: 12px;
+}
+.cs-noise-source button {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.cs-noise-source b,
+.cs-noise-source span:last-of-type {
+  text-align: right;
+}
+.cs-noise-bar {
+  background: var(--line);
+  border-radius: 5px;
+}
+.cs-noise-bar div {
+  height: 7px;
+  background: var(--blue);
+  border-radius: inherit;
+}
+@media (max-width: 900px) {
+  .cs-noise-source {
+    grid-template-columns: minmax(35px, 0.6fr) 1.4fr 0.85fr 1fr;
+  }
+  .cs-noise-bar {
+    display: none;
+  }
+}
+@media (max-width: 490px) {
+  .cs-noise-rms button {
+    padding: 6px;
+  }
+  .cs-noise-rms b {
+    font-size: 14px;
+  }
+  .cs-noise-source {
+    gap: 4px;
+  }
+}

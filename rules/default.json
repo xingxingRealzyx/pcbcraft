@@ -1,0 +1,36 @@
+{
+  "format": "pcbcraft-rules",
+  "version": 1,
+  "name": "PCBCraft 通用 PCB 默认规则（1 oz）",
+  "description": "面向常规 FR-4 双层或四层、1 oz 铜厚的设计起点，尺寸单位为纳米；电源载流、绝缘安全间距、阻抗和具体工艺须另行确定。",
+  "sources": [
+    {
+      "title": "嘉立创 PCB 加工能力",
+      "url": "https://www.jlc.com/portal/vtechnology.html",
+      "note": "加工极限取决于层数和铜厚；本规则采用有余量的设计值，不是厂家认证。"
+    },
+    {
+      "title": "JLCPCB 设计加工能力与建议值",
+      "url": "https://jlcpcb.com/blog/odb-files-pcb-manufacturing",
+      "note": "参考 1 oz 时 0.15 mm 线宽和线距、0.30/0.50 mm 过孔的建议设计值。"
+    },
+    {
+      "title": "Q/DKBA-Y004-1999 印制电路板设计规范（公开转载的历史版本）",
+      "url": "https://hz-rm-bbs-web-prod.oss-cn-hangzhou.aliyuncs.com/attachment/pre/v1/201812/23/090728v796y5tq77tquqpt.attach/%E5%8D%8E%E4%B8%BA%E7%9A%84%E7%BB%8F%E5%85%B8PCB%E6%95%99%E7%A8%8B.pdf",
+      "note": "参考其中避免锐角和直角的设计建议；并非经核验的现行华为标准。"
+    }
+  ],
+  "rules": {
+    "min_track_width": 150000,
+    "preferred_track_width": 250000,
+    "clearance": 150000,
+    "min_drill": 300000,
+    "min_via_diameter": 500000,
+    "min_annular_ring": 100000,
+    "board_edge_clearance": 250000,
+    "avoid_acute_angles": true,
+    "avoid_right_angles": true,
+    "pair_channel_protection": true,
+    "pair_channel_clearance": 300000
+  }
+}

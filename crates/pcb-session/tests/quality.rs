@@ -1,0 +1,160 @@
+#![cfg(not(target_arch = "wasm32"))]
+use pcb_session::design::DesignSession;
+use serde_json::{Value, json};
+
+fn call(s: &mut DesignSession, m: &str, args: Value) -> Value {
+    s.request(m, args).unwrap_or_else(|e| panic!("{m} {e}"))
+}
+
+fn board(objects: &[Value]) -> DesignSession {
+    let mut s = DesignSession::default();
+    call(&mut s, "document.new", json!({"kind":"pcb"}));
+    call(
+        &mut s,
+        "board.outline",
+        json!({"w":20_000_000,"h":20_000_000}),
+    );
+    call(&mut s, "object.add_many", json!({"objects":objects}));
+    s
+}
+fn trace(id: &str, start: [i64; 2], end: [i64; 2]) -> Value {
+    json!({"id":id,"type":"track","layer":"Top Layer","net":"BUS","x":start[0],"y":start[1],"x2":end[0],"y2":end[1],"width":200_000})
+}
+fn via(id: &str, x: i64) -> Value {
+    json!({"id":id,"type":"via","net":"BUS","layer":"Top Layer","end_layer":"Bottom Layer","x":x,"y":0,"diameter":450_000,"drill":200_000})
+}
+fn diagnostics(v: &Value, code: &str) -> usize {
+    v["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|d| d["code"] == code)
+        .count()
+}
+
+#[test]
+fn reversed_coverage_lengths_and_transactional_cleanup() {
+    let mut bottom = trace("bottom", [500_000, 0], [0, 0]);
+    bottom["layer"] = json!("Bottom Layer");
+    let mut s = board(&[
+        trace("a", [0, 0], [1_000_000, 0]),
+        trace("b", [2_000_000, 0], [500_000, 0]),
+        bottom,
+    ]);
+    let before = call(&mut s, "document.get", json!({}));
+    assert_eq!(
+        call(&mut s, "board.analysis", json!({}))["nets"][0]["length_nm"],
+        2_500_000.0
+    );
+    let preview = call(&mut s, "board.cleanup", json!({"preview":true}));
+    assert_eq!(preview["committed"], false);
+    assert_eq!(preview["removed_tracks"], 1);
+    assert_eq!(preview["merged_tracks"], 1);
+    assert_eq!(preview["before_diagnostics"][0]["code"], "TRACK_OVERLAP");
+    assert_eq!(preview["before_diagnostics"][0]["actual_nm"], 500_000);
+    assert_eq!(
+        preview["before_diagnostics"][0]["object_ids"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    assert_eq!(call(&mut s, "document.get", json!({})), before);
+    for ns in [json!([]), json!(["OTHER"])] {
+        assert_eq!(
+            call(&mut s, "board.cleanup", json!({"nets":ns}))["committed"],
+            false
+        );
+    }
+    assert!(s.request("board.cleanup", json!({"nets":"BUS"})).is_err());
+    let result = call(&mut s, "board.cleanup", json!({"nets":["BUS"]}));
+    assert_eq!(result["changed_ids"], json!(["a"]));
+    assert_eq!(result["removed_ids"], preview["removed_ids"]);
+    assert_eq!(result["diagnostics"], json!([]));
+    assert_eq!(call(&mut s, "board.cleanup", json!({}))["committed"], false);
+    call(&mut s, "document.undo", json!({}));
+    assert_eq!(
+        call(&mut s, "document.get", json!({}))["data"],
+        before["data"]
+    );
+}
+
+#[test]
+fn optional_spacing_and_angle_reports_exclude_touching_and_cross_layer_tracks() {
+    let mut bottom = trace("bottom", [0, 280_000], [2_000_000, 2_280_000]);
+    bottom["layer"] = json!("Bottom Layer");
+    let mut s = board(&[
+        trace("a", [0, 0], [2_000_000, 2_000_000]),
+        trace("b", [0, 300_000], [2_000_000, 2_300_000]),
+        trace("c", [0, 0], [80_000, 0]),
+        bottom,
+    ]);
+    assert_eq!(
+        diagnostics(&call(&mut s, "board.drc", json!({})), "SAME_NET_CLEARANCE"),
+        0
+    );
+    call(
+        &mut s,
+        "document.rules",
+        json!({"rules":{"same_net_clearance":127_000,"min_segment_length":100_000,"avoid_acute_angles":true}}),
+    );
+    let d = call(&mut s, "board.drc", json!({}));
+    for code in ["SHORT_SEGMENT", "SAME_NET_CLEARANCE", "ACUTE_ANGLE"] {
+        assert_eq!(diagnostics(&d, code), 1, "{d}");
+    }
+    assert!(
+        d["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v["actual_nm"] == 12_132)
+    );
+    assert_eq!(call(&mut s, "board.cleanup", json!({}))["committed"], false);
+}
+
+#[test]
+fn protect_locked_geometry_and_junctions() {
+    let mut fixed = trace("fixed", [0, 0], [1_000_000, 0]);
+    fixed["locked"] = json!(true);
+    let mut s = board(&[
+        fixed.clone(),
+        trace("b", [1_000_000, 0], [0, 0]),
+        trace("c", [1_000_000, 0], [2_000_000, 0]),
+        trace("d", [2_000_000, 0], [3_000_000, 0]),
+        trace("branch", [2_000_000, 0], [2_000_000, 1_000_000]),
+    ]);
+    let report = call(&mut s, "board.cleanup", json!({}));
+    assert_eq!(report["removed_ids"], json!(["b"]));
+    assert_eq!(report["changed_ids"], json!([]));
+    let state = call(&mut s, "document.get", json!({}));
+    assert!(
+        state["data"]["objects"]
+            .as_array()
+            .unwrap()
+            .contains(&fixed)
+    );
+}
+
+#[test]
+fn redundant_via_pair_preserves_the_useful_return() {
+    let mut bottom = trace("bottom", [0, 0], [2_000_000, 0]);
+    bottom["layer"] = json!("Bottom Layer");
+    let mut s = board(&[
+        trace("lead", [-1_000_000, 0], [0, 0]),
+        trace("extra", [0, 0], [600_000, 0]),
+        bottom,
+        via("useful", 0),
+        via("spare", 600_000),
+    ]);
+    assert_eq!(
+        diagnostics(&call(&mut s, "board.drc", json!({})), "VIA_LOOP"),
+        1
+    );
+    let result = call(&mut s, "board.cleanup", json!({}));
+    assert_eq!(result["removed_vias"], 1, "{result}");
+    assert_eq!(result["removed_ids"], json!(["extra", "spare"]));
+    assert_eq!(
+        call(&mut s, "board.connectivity", json!({}))["fully_connected"],
+        true
+    );
+}

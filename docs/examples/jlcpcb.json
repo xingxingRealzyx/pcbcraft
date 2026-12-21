@@ -1,0 +1,14 @@
+{
+  "profile": "jlcpcb",
+  "process": {
+    "finish": "enig",
+    "mask": "green",
+    "via_fill": "none",
+    "impedance": []
+  },
+  "assembly": {
+    "require_lcsc": false,
+    "exclude": [],
+    "overrides": {}
+  }
+}

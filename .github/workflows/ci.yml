@@ -1,0 +1,61 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    # 不用 ubuntu-latest：2026-10-19 起会迁到 Ubuntu 26，钉住避免漂移
+    runs-on: ubuntu-24.04
+    # 每个集成测试独立链接工作区依赖。省去调试符号以免填满运行机磁盘。
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@1.92.0
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: 格式
+        run: cargo fmt --all --check
+
+      - name: clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: 测试
+        run: cargo test --workspace
+
+      # 架构约束必须可执行，不能只写在文档里
+      - name: 依赖方向
+        run: cargo run -q -p xtask -- check-deps
+
+
+  desktop:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.92.0
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --prefix frontend
+      - run: ../../frontend/node_modules/.bin/tauri build --features desktop --bundles app --ci
+        working-directory: crates/pcb-app
+      - run: npx --no-install playwright install chromium
+        working-directory: frontend
+      - run: node --test --test-concurrency=1 scripts/*.test.mjs
+        working-directory: frontend

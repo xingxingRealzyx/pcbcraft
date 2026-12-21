@@ -1,0 +1,275 @@
+{
+  "schema_version": "1.0",
+  "id": "timingparts.ne555",
+  "revision": "r1",
+  "name": "NE555",
+  "facets": {
+    "symbol": {
+      "status": "ready",
+      "source": {
+        "path": "resources/NE555.symbol.json",
+        "sha256": "c89d099073ed5bca77de057832db14e072cd412364380b12831b2f00c30b2576",
+        "format": "pcbcraft.symbol/1",
+        "provenance": "Original PCBCraft symbol geometry for this example.",
+        "design_document": "Timers.SchLib"
+      },
+      "symbol_id": "NE555"
+    },
+    "land": {
+      "status": "ready",
+      "source": {
+        "path": "resources/SOIC-8.land.json",
+        "sha256": "d2a33e7993a55fe1324d6e2db9a16f65c628571f5f4d59fb58897318f77a3761",
+        "format": "pcbcraft.land/1",
+        "provenance": "Original eight-pad example footprint. Dimensions are illustrative.",
+        "design_document": "SOIC.PcbLib"
+      },
+      "footprint_id": "SOIC-8_3.9x4.9_P1.27",
+      "pin_pad_map": [
+        {
+          "symbol_pin": "1",
+          "land_pad": "1"
+        },
+        {
+          "symbol_pin": "2",
+          "land_pad": "2"
+        },
+        {
+          "symbol_pin": "3",
+          "land_pad": "3"
+        },
+        {
+          "symbol_pin": "4",
+          "land_pad": "4"
+        },
+        {
+          "symbol_pin": "5",
+          "land_pad": "5"
+        },
+        {
+          "symbol_pin": "6",
+          "land_pad": "6"
+        },
+        {
+          "symbol_pin": "7",
+          "land_pad": "7"
+        },
+        {
+          "symbol_pin": "8",
+          "land_pad": "8"
+        }
+      ]
+    },
+    "body": {
+      "status": "ready",
+      "source": {
+        "path": "resources/SOIC-8.step",
+        "sha256": "89b01b2042dcc53c043bd7098cf516e946f42aa85715080bcfbff7b3a2f9b94d",
+        "format": "ISO 10303-21 STEP",
+        "provenance": "Original simplified B-rep with 1 moulded body and 8 gull-wing terminals.",
+        "design_document": "SOIC.PcbLib"
+      },
+      "footprint_id": "SOIC-8_3.9x4.9_P1.27",
+      "coordinate_unit": "mm",
+      "rotation_unit": "deg",
+      "frame": "footprint origin, +X right, +Y up in top view, +Z above PCB",
+      "translation_xyz": [
+        0,
+        0,
+        0
+      ],
+      "rotation_xyz": [
+        0,
+        0,
+        0
+      ],
+      "rotation_order": "XYZ",
+      "mount_side": "top",
+      "pin1_orientation": "upper left (-X,+Y), body index dimple next to pad 1",
+      "contact_anchors": [
+        {
+          "pad_id": "1",
+          "xyz_mm": [
+            -2.7,
+            1.905,
+            0
+          ]
+        },
+        {
+          "pad_id": "2",
+          "xyz_mm": [
+            -2.7,
+            0.635,
+            0
+          ]
+        },
+        {
+          "pad_id": "3",
+          "xyz_mm": [
+            -2.7,
+            -0.635,
+            0
+          ]
+        },
+        {
+          "pad_id": "4",
+          "xyz_mm": [
+            -2.7,
+            -1.905,
+            0
+          ]
+        },
+        {
+          "pad_id": "5",
+          "xyz_mm": [
+            2.7,
+            -1.905,
+            0
+          ]
+        },
+        {
+          "pad_id": "6",
+          "xyz_mm": [
+            2.7,
+            -0.635,
+            0
+          ]
+        },
+        {
+          "pad_id": "7",
+          "xyz_mm": [
+            2.7,
+            0.635,
+            0
+          ]
+        },
+        {
+          "pad_id": "8",
+          "xyz_mm": [
+            2.7,
+            1.905,
+            0
+          ]
+        }
+      ],
+      "registration_tolerance_mm": 0.05,
+      "quality": "illustrative mechanical envelope; dimensions are not production-qualified"
+    },
+    "time": {
+      "status": "ready",
+      "source": {
+        "path": "resources/NE555-transient.csv",
+        "sha256": "da5b7a91d48fc7be16054c39b9ecbcc2df2aa5901614948b413e0c8a8897d974",
+        "format": "text/csv",
+        "provenance": "Analytic ideal monostable: pulse width R*C*ln(3); trigger starts at 0.20 ms and ends at 0.35 ms.",
+        "design_document": "Timers.SchLib"
+      },
+      "dataset_id": "ne555.monostable.ideal",
+      "data_class": "illustrative",
+      "test_setup": "Ideal monostable model, RESET held high, TRIG falling pulse, output measured at OUT relative to GND.",
+      "conditions": [
+        {
+          "quantity": "supply_voltage",
+          "value": 5,
+          "unit": "V"
+        },
+        {
+          "quantity": "timing_resistance",
+          "value": 10,
+          "unit": "kOhm"
+        },
+        {
+          "quantity": "timing_capacitance",
+          "value": 100,
+          "unit": "nF"
+        }
+      ],
+      "axis": {
+        "key": "time_ms",
+        "quantity": "time",
+        "unit": "ms"
+      },
+      "channels": [
+        {
+          "key": "trig_v",
+          "quantity": "TRIG voltage",
+          "unit": "V",
+          "signal_pin": "2",
+          "reference_pin": "1"
+        },
+        {
+          "key": "out_v",
+          "quantity": "OUT voltage",
+          "unit": "V",
+          "signal_pin": "3",
+          "reference_pin": "1"
+        }
+      ],
+      "domain_range": [
+        0,
+        2
+      ],
+      "axis_scale": "linear",
+      "interpolation": "left_step_with_ordered_edges",
+      "applicability": "Illustrative ideal timing response. Duplicate time stamps retain left-limit then right-limit samples at each edge. Excludes load, propagation delay and device tolerances."
+    },
+    "freq": {
+      "status": "ready",
+      "source": {
+        "path": "resources/NE555-zout.csv",
+        "sha256": "8a554e82115e3450ccc9333c78c29baaf11d64b130701568d94b1d9223ca7022",
+        "format": "text/csv",
+        "provenance": "Analytic illustrative series R-L output impedance, Z(f) = R + j*2*pi*f*L; 24 samples per decade.",
+        "design_document": "Timers.SchLib"
+      },
+      "dataset_id": "ne555.zout.high.example",
+      "data_class": "illustrative",
+      "test_setup": "Small-signal output impedance around a fixed HIGH output, measured between OUT and GND.",
+      "conditions": [
+        {
+          "quantity": "supply_voltage",
+          "value": 5,
+          "unit": "V"
+        },
+        {
+          "quantity": "equivalent_resistance",
+          "value": 20,
+          "unit": "Ohm"
+        },
+        {
+          "quantity": "equivalent_inductance",
+          "value": 1,
+          "unit": "uH"
+        }
+      ],
+      "axis": {
+        "key": "frequency_hz",
+        "quantity": "frequency",
+        "unit": "Hz"
+      },
+      "channels": [
+        {
+          "key": "magnitude_ohm",
+          "quantity": "impedance magnitude",
+          "unit": "Ohm",
+          "signal_pin": "3",
+          "reference_pin": "1"
+        },
+        {
+          "key": "phase_deg",
+          "quantity": "impedance phase",
+          "unit": "deg",
+          "signal_pin": "3",
+          "reference_pin": "1"
+        }
+      ],
+      "domain_range": [
+        1000.0,
+        10000000.0
+      ],
+      "axis_scale": "log10",
+      "interpolation": "log_frequency_linear_values",
+      "applicability": "Illustrative linearized HIGH-state equivalent over the specified span; excludes switching, LOW state and output saturation."
+    }
+  }
+}

@@ -1,0 +1,10 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, copyFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const metadata = JSON.parse(execFileSync('cargo', ['metadata','--format-version','1','--no-deps'], { cwd:root }));
+execFileSync('cargo',['build','--release','--target','wasm32-unknown-unknown','-p','pcb-wasm'],{cwd:root,stdio:'inherit'});
+const dest = path.join(root,'frontend/public/wasm');
+mkdirSync(dest,{recursive:true});
+copyFileSync(path.join(metadata.target_directory,'wasm32-unknown-unknown/release/pcb_wasm.wasm'),path.join(dest,'geometry.wasm'));

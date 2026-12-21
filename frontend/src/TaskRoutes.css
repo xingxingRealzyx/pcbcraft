@@ -1,0 +1,386 @@
+.dt-routes,
+.dt-pair-report {
+  min-width: 0;
+  container-type: inline-size;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.dt-route-head,
+.dt-preview-scope,
+.dt-pair-controls,
+.dt-pair-key,
+.dt-pair-issue {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.dt-route-head {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  min-height: 29px;
+  margin-bottom: 16px;
+  color: var(--muted);
+}
+.dt-preview-scope {
+  font-size: 15px;
+  color: var(--ink);
+}
+.dt-preview-scope strong {
+  font-weight: 600;
+}
+.dt-preview-scope .icon,
+.dt-pair-issue .icon {
+  flex: none;
+}
+:root[data-theme] .dt-preview-scope .icon {
+  filter: brightness(0) saturate(100%) invert(36%) sepia(80%) saturate(4068%) hue-rotate(218deg);
+}
+:root[data-theme='dark'] .dt-preview-scope .icon {
+  filter: brightness(0) saturate(100%) invert(75%) sepia(44%) saturate(2367%) hue-rotate(193deg);
+}
+.dialog .dt-route-head select,
+.dt-pair-controls button {
+  max-width: min(260px, 48cqi);
+  field-sizing: content;
+  min-width: 0;
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: var(--panel);
+  font-size: inherit;
+  color: inherit;
+  font-weight: 500;
+  padding: 2px 3px;
+  min-height: 27px;
+  text-overflow: ellipsis;
+}
+.dt-pair-controls {
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.dt-pair-controls > span:first-child::after {
+  content: '/';
+  margin-left: 12px;
+}
+.dialog .dt-preview-scope select {
+  margin-left: -4px;
+  font-weight: 600;
+}
+.dialog .dt-route-head select:hover,
+.dt-pair-controls button:hover:enabled {
+  border-color: var(--line);
+  color: var(--blue);
+  background: var(--hover);
+}
+.dt-pair-controls button {
+  color: var(--blue);
+}
+.dt-pair-controls button > span {
+  font-size: 14px;
+}
+.dt-routes .proposal-plots {
+  --plot-bg: #101c2b;
+  margin: 0;
+}
+:root[data-theme='dark'] .dt-routes .proposal-plots {
+  --plot-bg: #0b1523;
+}
+.dt-routes .proposal-plots figure {
+  overflow: hidden;
+  border-radius: 8px;
+  border: none;
+  background: var(--plot-bg);
+  min-width: 0;
+}
+.dt-routes .proposal-plots figcaption {
+  padding: 12px 18px 9px;
+  color: #bdcde3;
+  background: transparent;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-weight: 500;
+  font-size: 13px;
+}
+.dt-routes .proposal-plots figcaption strong {
+  color: #f4f7ff;
+  font-weight: 600;
+}
+.dt-routes .proposal-plots figcaption span {
+  text-align: right;
+}
+.dt-routes .dt-skew-met {
+  color: #5be0ca;
+}
+.dt-routes .proposal-plots svg {
+  height: 233px;
+  background: radial-gradient(circle, #2e435d 0.8px, transparent 0.9px) center/21px 21px;
+  color: #66adff;
+}
+.dt-routes .proposal-plots figure:last-child svg,
+.dt-routes .proposal-plots [data-leg='1'] {
+  color: #5be0ca;
+}
+.dt-routes .proposal-plots [data-leg='0'] {
+  color: #66adff;
+}
+.dt-routes .proposal-plots[data-layout] svg {
+  height: auto;
+  min-height: 170px;
+  max-height: min(42vh, 560px);
+}
+.dt-pair-preview :is(line, circle, rect) {
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  fill: none;
+}
+.dt-pair-preview circle {
+  fill: var(--plot-bg);
+  stroke-width: 2;
+}
+.dt-pair-preview .dt-via-center {
+  fill: currentColor;
+  stroke: none;
+}
+.dt-pair-preview .dt-land {
+  color: #b2c3d9;
+  stroke-width: 1;
+}
+.dt-pair-preview .dt-uncoupled {
+  color: #ffca80;
+  stroke-dasharray: 4 4;
+  stroke-width: 3;
+}
+.dt-pair-preview .dt-gap {
+  color: #ff929b;
+  stroke-width: 5;
+}
+.dt-pair-preview [data-bridge='bridged'],
+.dt-pair-preview [data-bridge='shared_plane'] {
+  color: #c7abff;
+}
+.dt-pair-preview [data-bridge='unbridged'] {
+  color: #ff929b;
+}
+.dt-pair-preview [data-bridge='unknown'] {
+  color: #ffca80;
+}
+.dt-pair-preview [data-bridge] line {
+  stroke-dasharray: 4 4;
+}
+.dt-pair-preview [data-bridge] circle {
+  stroke-width: 3;
+}
+.dt-pair-key {
+  min-height: 44px;
+  padding-top: 8px;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  color: var(--ink);
+}
+.dt-pair-key b {
+  font-weight: 600;
+}
+.dt-pair-key :is(b, span)::before {
+  content: '';
+  display: inline-block;
+  vertical-align: middle;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin: 0 8px 1px 2px;
+  background: var(--blue);
+}
+.dt-pair-key b[data-leg='0']::before {
+  background: #66adff;
+}
+.dt-pair-key b[data-leg='1']::before {
+  background: var(--good);
+}
+.dt-pair-key span {
+  font-size: 12px;
+}
+.dt-pair-key span.dt-uncoupled,
+.dt-pair-key span[data-bridge='unknown'] {
+  color: var(--warn);
+}
+.dt-pair-key span.dt-gap,
+.dt-pair-key span[data-bridge='unbridged'] {
+  color: var(--danger);
+}
+.dt-pair-key span[data-bridge='bridged'],
+.dt-pair-key span[data-bridge='shared_plane'] {
+  color: var(--blue);
+}
+.dt-pair-key span::before {
+  width: 15px;
+  height: 0;
+  background: none;
+  border-radius: 0;
+  border-top: 2px dashed currentColor;
+}
+.dt-pair-key .dt-gap::before {
+  border-top-style: solid;
+}
+.dt-pair-key small {
+  margin-left: auto;
+  color: var(--text);
+}
+.dt-route-note,
+.dt-pair-note {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 18px;
+}
+.dt-pair-table {
+  overflow: auto;
+}
+.dt-pair-table table {
+  table-layout: fixed;
+  min-width: 595px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+}
+.dt-pair-table :is(th, td) {
+  border: none;
+  padding: 4px 12px;
+  text-align: left;
+  white-space: nowrap;
+}
+.dt-pair-table th:first-child {
+  width: 22%;
+  white-space: normal;
+}
+.dt-pair-table thead th {
+  height: 32px;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.dt-pair-table thead th:first-child {
+  border-radius: 6px 0 0 6px;
+}
+.dt-pair-table thead th:last-child {
+  border-radius: 0 6px 6px 0;
+}
+.dt-pair-table tbody th {
+  color: var(--ink);
+  background: transparent;
+  font-weight: 600;
+}
+.dt-pair-table tbody :is(th, td) {
+  height: 38px;
+  border-bottom: 1px solid var(--line);
+}
+.dt-pair-note {
+  margin: 24px 0 18px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.dt-return-head {
+  margin-bottom: 13px;
+}
+.dt-pair-issue {
+  margin-top: 32px;
+  min-height: 38px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  background: #fff3de;
+}
+:root[data-theme='dark'] .dt-pair-issue {
+  background: #49341f;
+}
+.dt-pair-issue,
+.dt-pair-table .dt-concern {
+  color: var(--warn);
+  font-weight: 550;
+}
+.dt-pairs {
+  margin: 18px 0 12px;
+  font-variant-numeric: tabular-nums;
+}
+.dt-pairs p {
+  margin: 7px 0;
+}
+.dt-pairs .table-scroll {
+  max-height: 28vh;
+  margin-bottom: 5px;
+}
+.dt-pairs table {
+  min-width: 640px;
+}
+.dt-pairs :is(td, thead th:nth-child(n + 3)) {
+  white-space: nowrap;
+  text-align: right;
+}
+.dt-pairs tbody th {
+  min-width: 7em;
+  background: var(--panel);
+}
+.dt-pairs th small {
+  display: block;
+}
+.dt-pairs .dt-up {
+  color: var(--warn);
+  font-weight: 600;
+}
+.dt-pairs .dt-down {
+  color: var(--good);
+  font-weight: 600;
+}
+@container (max-width: 760px) {
+  .dt-route-head {
+    margin-bottom: 8px;
+  }
+  .dt-preview-scope {
+    font-size: 14px;
+  }
+  .dt-pair-controls {
+    gap: 4px;
+  }
+  .dt-routes .proposal-plots figcaption {
+    padding: 9px 12px;
+    min-height: 35px;
+    font-size: 12px;
+  }
+  .dt-routes .proposal-plots svg {
+    height: 176px;
+  }
+  .dt-pair-key {
+    min-height: 36px;
+    gap: 6px 12px;
+  }
+  .dt-pair-table table {
+    font-size: 12px;
+  }
+  .dt-pair-table :is(th, td) {
+    padding-inline: 7px;
+  }
+  .dt-pair-table tbody :is(th, td) {
+    height: 30px;
+  }
+  .dt-pair-note {
+    margin: 10px 0;
+    padding-bottom: 10px;
+  }
+  .dt-pair-issue {
+    margin-top: 12px;
+  }
+}
+@container (max-width: 525px) {
+  .dt-routes .proposal-plots {
+    grid-template-columns: 1fr;
+  }
+  .dt-preview-scope {
+    flex-wrap: wrap;
+  }
+}

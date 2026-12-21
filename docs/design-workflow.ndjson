@@ -1,0 +1,13 @@
+{"method":"document.recover_copy","params":{"kind":"pcb","name":"Legacy-workflow","data":{"objects":[{"id":"tp","name":"TP1","type":"footprint","layer":"F.Cu","x":4000000,"y":0,"w":800000,"h":800000},{"id":"in","type":"pad","net":"IO","layer":"F.Cu","x":-4000000,"y":0,"w":600000,"h":600000},{"id":"out","parent":"tp","type":"pad","net":"IO","layer":"F.Cu","x":4000000,"y":0,"w":600000,"h":600000}],"rules":{"min_track_width":150000,"preferred_track_width":250000,"clearance":150000,"min_drill":300000,"min_via_diameter":500000,"min_annular_ring":100000,"board_edge_clearance":250000,"avoid_acute_angles":true,"avoid_right_angles":true,"pair_channel_protection":true,"pair_channel_clearance":300000}}}}
+{"method":"board.outline","params":{"w":20000000,"h":20000000}}
+{"method":"object.add_many","params":{"objects":[{"id":"a","type":"track","layer":"F.Cu","net":"IO","x":-4000000,"y":0,"x2":-2000000,"y2":2000000,"width":200000},{"id":"b","type":"track","layer":"F.Cu","net":"IO","x":-2000000,"y":2000000,"x2":2000000,"y2":2000000,"width":200000},{"id":"c","type":"track","layer":"F.Cu","net":"IO","x":2000000,"y":2000000,"x2":4000000,"y2":0,"width":200000}]}}
+{"method":"document.summary","as":"base"}
+{"method":"task.create","params":{"objective":"缩短 IO 走线","policy":{"movable":["TP1"],"nets":["IO"]}},"bind":{"expected_revision":"base#/revision"},"as":"task"}
+{"method":"task.next","expect":{"/guidance/action":"try_routing"}}
+{"method":"task.trial","bind":{"task_id":"task#/task_id"},"params":{"name":"保留测试点位置","remove_ids":["a","b","c"],"add":[{"id":"direct","type":"track","layer":"F.Cu","net":"IO","x":-4000000,"y":0,"x2":4000000,"y2":0,"width":200000}]},"expect":{"/guidance/action":"try_layout","/valid_candidates":1}}
+{"method":"task.trial","bind":{"task_id":"task#/task_id"},"params":{"name":"测试点内移 1 mm","updates":[{"id":"tp","changes":{"x":3000000}}],"remove_ids":["a","b","c"],"add":[{"id":"moved","type":"track","layer":"F.Cu","net":"IO","x":-4000000,"y":0,"x2":3000000,"y2":0,"width":200000}]},"expect":{"/stage":"review","/valid_candidates":2}}
+{"method":"task.review","bind":{"task_id":"task#/task_id"},"as":"review","expect":{"/stage":"ready","/recommended_id":"C2"}}
+{"method":"task.adopt","bind":{"task_id":"task#/task_id","candidate_id":"review#/recommended_id","expected_revision":"base#/revision","expected_fingerprint":"review#/review_fingerprint"},"expect":{"/committed":true,"/candidate/evaluation/metrics/track_length_nm":7000000}}
+{"method":"board.drc","expect":{"/valid":true,"/unconnected_count":0}}
+{"method":"document.undo"}
+{"method":"object.get","params":{"id":"tp"}}

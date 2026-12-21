@@ -1,0 +1,10 @@
+[
+ {"id":"general","zh":"通用双层板","en":"General two-layer","style":{"octilinear":true,"min_bend_deg":120,"max_detour_ratio":2,"min_segment_nm":80000}},
+ {"id":"mcu","zh":"四层 MCU","en":"Four-layer MCU","style":{"octilinear":true,"min_bend_deg":135,"max_detour_ratio":1.6,"min_segment_nm":100000,"min_layer_run_nm":300000}},
+ {"id":"digital","zh":"高速数字","en":"High-speed digital","style":{"octilinear":true,"min_bend_deg":135,"uniform_width":true,"max_detour_ratio":1.4,"parallel_gap_widths":2,"parallel_min_overlap_nm":3000000}},
+ {"id":"ddr","zh":"DDR 高密度","en":"Dense DDR","style":{"octilinear":true,"min_bend_deg":135,"uniform_width":true,"neck_max_nm":200000,"min_layer_run_nm":250000}},
+ {"id":"rf","zh":"射频无线","en":"RF wireless","style":{"uniform_width":true,"max_detour_ratio":1.25,"parallel_gap_widths":3,"parallel_min_overlap_nm":1000000}},
+ {"id":"power","zh":"大电流电源","en":"High current","style":{"min_bend_deg":120,"max_detour_ratio":1.5,"min_segment_nm":200000}},
+ {"id":"analog","zh":"精密模拟","en":"Precision analog","style":{"min_bend_deg":120,"parallel_gap_widths":3,"parallel_min_overlap_nm":2000000}},
+ {"id":"mixed","zh":"混合信号","en":"Mixed signal","style":{"octilinear":true,"min_bend_deg":120,"parallel_gap_widths":2,"parallel_min_overlap_nm":2000000,"max_detour_ratio":1.8}}
+]

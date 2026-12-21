@@ -1,0 +1,39 @@
+[package]
+name = "pcb-session"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[dependencies]
+pcb-ir.workspace = true
+pcb-geom.workspace = true
+pcb-core.workspace = true
+pcb-render.workspace = true
+thiserror.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+rusqlite = { version = "0.32.1", features = ["bundled"] }
+pcb-route.workspace = true
+serde.workspace = true
+serde_json = "1"
+uuid.workspace = true
+pcb-io.workspace = true
+sha2 = "0.10"
+tempfile = "3"
+fs2 = "0.4"
+clipper2-rust = "2.0.2"
+pdf-writer = "0.12.1"
+svg2pdf = { version = "0.13", default-features = false, features = ["text"] }
+num-bigint = "0.4"
+zip = { version = "4.6.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[lints]
+workspace = true
+
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+rustix = { version = "1", features = ["fs"] }
+
+[features]
+library-sandbox = []

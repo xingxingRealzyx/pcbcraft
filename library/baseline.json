@@ -1,0 +1,264 @@
+{
+  "format": "pcbcraft.parts-baseline/1",
+  "library_id": "pcbcraft-native",
+  "revision": "1",
+  "items": [
+    {
+      "part_id": "AP2112K-3.3",
+      "model_key": "cab79ced8fe6c4e36d87c95c2bc9a1cfc5efe14b49667d369c5ce0deaea1dc58",
+      "revision": "1",
+      "definition": "crates/pcb-session/src/design/parts/catalog.rs#sot",
+      "status": "unreviewed",
+      "notes": "按 SOT-23-5 参数生成。复核 4 脚 NC 及封装方向。"
+    },
+    {
+      "part_id": "B5819W",
+      "model_key": "9d413335189645f2fa4ee14645bd598bc75bc1b48e802190816cfc3e9e1a061f",
+      "revision": "1",
+      "definition": "crates/pcb-session/src/design/parts/catalog.rs#all",
+      "status": "unreviewed",
+      "notes": "按 SOD-123 参数生成。复核 1 脚 K、2 脚 A 与实物标记。"
+    },
+    {
+      "part_id": "BMI270",
+      "model_key": "21a3f973115610faab16df2681dcaf285af0488a60038d761ad6abb0ca88b803",
+      "revision": "1",
+      "definition": "crates/pcb-session/src/design/parts/catalog.rs#imu",
+      "status": "unreviewed",
+      "manufacturer": "Bosch",
+      "mpn": "BMI270",
+      "evidence": "源码注释原文（未核对原件） Bosch BST-BMI270-DS000, 14 lands in a 4/3/4/3 arrangement.",
+      "notes": "复核 LGA 焊盘编号、方向和 4/3/4/3 排列。"
+    },
+    {
+      "part_id": "C_0402",
+      "model_key": "4fc804c89651f990871c34d35d0ede4fb062fdfaf03688b4b1c2e4b3ca3888d7",
+      "revision": "1",
+      "definition": "crates/pcb-session/src/design/parts/catalog.rs#passives",
+      "status": "unreviewed",
+      "notes": "通用尺寸模板。复核所选器件推荐焊盘和本体尺寸。"
+    },
+    {
+      "part_id": "C_0603",
+      "model_key": "133e5ef982a7bb244613d160d7b8b721b33a8b8973aeaa54a3acb971c44ec97c",
+      "revision": "1",
+      "definition": "crates/pcb-session/src/design/parts/catalog.rs#passives",
+      "status": "unreviewed",
+      "notes": "通用尺寸模板。复核所选器件推荐焊盘和本体尺寸。"
+    },
+    {
+      "part_id": "C_0805",
+      "model_key": "e705fa1784560845d6a8142d838ff2cc24036a8ac0931bdcf29d8c9edd1dad0a",
+      "revision": "1",
+      "definition": "crates/pcb-session/src/design/parts/catalog.rs#passives",
+      "status": "unreviewed",
+      "notes": "通用尺寸模板。复核所选器件推荐焊盘和本体尺寸。"
+    },
+    {
+      "part_id": "C_1206",
+      "model_key": "9198066cdb840705b035f278131ef34d3d7beba77eede0bef80f6b0329c8b308",
+      "revision": "1",
+      "definition": "crates/pcb-session/src/design/parts/catalog.rs#passives",
+      "status": "unreviewed",
+      "notes": "通用尺寸模板。复核所选器件推荐焊盘和本体尺寸。"
+    },
+    {
+      "part_id": "JST_SH_02",
+      "model_key": "59a153d9a7e480a1a983392068b6a35b83dd600c5740f7e527dd31e844227493",
+      "revision": "1",
+      "definition": "crates/pcb-session/src/design/parts/catalog.rs#jst",
+      "status": "unreviewed",
+      "notes": "两个固定焊盘映射到同一 MP 引脚。复核固定脚连接和插接方向。"
+    },
+    {
+      "part_id": "JST_SH_03",
+      "model_key": "f5226885cba615317e8d4297698b020caecaeaf3a763997e331d52b66b51ab2e",
+      "revision": "1",
+      "definition": "crates/pcb-session/src/design/parts/catalog.rs#jst",
+      "status": "unreviewed",
+      "notes": "两个固定焊盘映射到同一 MP 引脚。复核固定脚连接和插接方向。"
+    },
+    {
+      "part_id": "JST_SH_04",
+      "model_key": "0ea4387f2adb779fc5c79c141f5c5eb48725b4548ee0204f13bcdb93c4309643",
+      "revision": "1",
+      "definition": "crates/pcb-session/src/design/parts/catalog.rs#jst",
+      "status": "unreviewed",
+      "notes": "两个固定焊盘映射到同一 MP 引脚。复核固定脚连接和插接方向。"
+    },
+    {
+      "part_id": "JST_SH_05",
+      "model_key": "300e58c195b262ff520d17726c15fab211e068ca2e1e0703084a55f7f60e3b49",
+      "revision": "1",
+      "definition": "crates/pcb-session/src/design/parts/catalog.rs#jst",
+      "status": "unreviewed",
+      "notes": "两个固定焊盘映射到同一 MP 引脚。复核固定脚连接和插接方向。"
+    },
+    {
+      "part_id": "JST_SH_06",
+      "model_key": "fe7f0cd768f25aa0ffc82829a4f13fb04fa33820394bc44b0097a7513f130c03",
+      "revision": "1",
+      "definition": "crates/pcb-session/src/design/parts/catalog.rs#jst",
+      "status": "unreviewed",
+      "notes": "两个固定焊盘映射到同一 MP 引脚。复核固定脚连接和插接方向。"
+    },
+    {
+      "part_id": "JST_SH_07",
+      "model_key": "6366eebdffa602531161f55375c298ecc94a2b1c66cd26092a448ad6f75207dc",
+      "revision": "1",
+      "definition": "crates/pcb-session/src/design/parts/catalog.rs#jst",
+      "status": "unreviewed",
+      "notes": "两个固定焊盘映射到同一 MP 引脚。复核固定脚连接和插接方向。"
+    },
+    {
+      "part_id": "JST_SH_08",
+      "model_key": "c714c89ca2a2c6a191590a0def7b7f18fb8ba23d5896bf6b15c93a01b9939543",
+      "revision": "1",
+      "definition": "crates/pcb-session/src/design/parts/catalog.rs#jst",
+      "status": "unreviewed",
+      "notes": "两个固定焊盘映射到同一 MP 引脚。复核固定脚连接和插接方向。"
+    },
+    {
+      "part_id": "LED_0402",
+      "model_key": "b9cae2b29ffc49760565a3d9cab269b6cf564060bc05a70f66cf5c6876275541",
+      "revision": "1",
+      "definition": "crates/pcb-session/src/design/parts/catalog.rs#passives",
+      "status": "unreviewed",
+      "notes": "通用尺寸模板。复核所选器件推荐焊盘和极性标记。"
+    },
+    {
+      "part_id": "LED_0603",
+      "model_key": "ba782badffe5b34a54d880006c9797764674c4469077b9db01e64982885b2a87",
+      "revision": "1",
+      "definition": "crates/pcb-session/src/design/parts/catalog.rs#passives",
+      "status": "unreviewed",
+      "notes": "通用尺寸模板。复核所选器件推荐焊盘和极性标记。"
+    },
+    {
+      "part_id": "LED_0805",
+      "model_key": "744f0d44888e703cf224955ca49adb4a37326382497e37a9989a0862cfbff005",
+      "revision": "1",
+      "definition": "crates/pcb-session/src/design/parts/catalog.rs#passives",
+      "status": "unreviewed",
+      "notes": "通用尺寸模板。复核所选器件推荐焊盘和极性标记。"
+    },
+    {
+      "part_id": "LED_1206",
+      "model_key": "e00ef0e198e18e7183b38244f5e65d30dc6fa196594c758dcbbf9132d37d8984",
+      "revision": "1",
+      "definition": "crates/pcb-session/src/design/parts/catalog.rs#passives",
+      "status": "unreviewed",
+      "notes": "通用尺寸模板。复核所选器件推荐焊盘和极性标记。"
+    },
+    {
+      "part_id": "L_0402",
+      "model_key": "7d96cd8ad4ca34a51cef0933285ac3c40ac09ccf6d58c49d0283bb26eabb2101",
+      "revision": "1",
+      "definition": "crates/pcb-session/src/design/parts/catalog.rs#passives",
+      "status": "unreviewed",
+      "notes": "通用尺寸模板。复核所选器件推荐焊盘和本体尺寸。"
+    },
+    {
+      "part_id": "L_0603",
+      "model_key": "86b2b963d9091ae2f9891a72f70948ecb5e1a19b84bd69413972ee36ac6c4812",
+      "revision": "1",
+      "definition": "crates/pcb-session/src/design/parts/catalog.rs#passives",
+      "status": "unreviewed",
+      "notes": "通用尺寸模板。复核所选器件推荐焊盘和本体尺寸。"
+    },
+    {
+      "part_id": "L_0805",
+      "model_key": "ca61a4fad9af22010d3cd3ea50b407645256ccb440338c85c21938ace1659d43",
+      "revision": "1",
+      "definition": "crates/pcb-session/src/design/parts/catalog.rs#passives",
+      "status": "unreviewed",
+      "notes": "通用尺寸模板。复核所选器件推荐焊盘和本体尺寸。"
+    },
+    {
+      "part_id": "L_1206",
+      "model_key": "73318b98d340de11767108054d40a8f299d164219fad21d1f77ce486d9d322b1",
+      "revision": "1",
+      "definition": "crates/pcb-session/src/design/parts/catalog.rs#passives",
+      "status": "unreviewed",
+      "notes": "通用尺寸模板。复核所选器件推荐焊盘和本体尺寸。"
+    },
+    {
+      "part_id": "R_0402",
+      "model_key": "f1531159489e4b6bd2d103b1bcd8032d285c59e4fbf72904eadd84d239c53bac",
+      "revision": "1",
+      "definition": "crates/pcb-session/src/design/parts/catalog.rs#passives",
+      "status": "unreviewed",
+      "notes": "通用尺寸模板。复核所选器件推荐焊盘和本体尺寸。"
+    },
+    {
+      "part_id": "R_0603",
+      "model_key": "59e159a9ff441eb59eadb8cbcd23515d68a159cf3e108ed567d22e131bbc41a8",
+      "revision": "1",
+      "definition": "crates/pcb-session/src/design/parts/catalog.rs#passives",
+      "status": "unreviewed",
+      "notes": "通用尺寸模板。复核所选器件推荐焊盘和本体尺寸。"
+    },
+    {
+      "part_id": "R_0805",
+      "model_key": "369bca8c9c8dc6f575fdd83cf32e0be43368fe7bf49f1db391449db3ed572086",
+      "revision": "1",
+      "definition": "crates/pcb-session/src/design/parts/catalog.rs#passives",
+      "status": "unreviewed",
+      "notes": "通用尺寸模板。复核所选器件推荐焊盘和本体尺寸。"
+    },
+    {
+      "part_id": "R_1206",
+      "model_key": "7f2c455b8a9d8b962b6a92ef75b352e48e7660411f6738b1bc687bf2419481ae",
+      "revision": "1",
+      "definition": "crates/pcb-session/src/design/parts/catalog.rs#passives",
+      "status": "unreviewed",
+      "notes": "通用尺寸模板。复核所选器件推荐焊盘和本体尺寸。"
+    },
+    {
+      "part_id": "STM32F405RGT6",
+      "model_key": "cf8b20801207daeeb41cf1a8d8797acdbdc7b8e40d0e103adad87fdbbaccd82a",
+      "revision": "1",
+      "definition": "crates/pcb-session/src/design/parts/catalog.rs#mcu",
+      "status": "unreviewed",
+      "manufacturer": "ST",
+      "mpn": "STM32F405RGT6",
+      "evidence": "源码注释原文（未核对原件） ST DS8626, LQFP64 top view. Counter-clockwise from upper left.",
+      "notes": "复核 LQFP64 视图与 1 脚方向、各电源引脚和 VCAP 引脚属性。"
+    },
+    {
+      "part_id": "SW_KMR2",
+      "model_key": "7a35af6fa34b7f53cf5761af42e542b80ef8e645006c46761bbf3cb422eb6482",
+      "revision": "1",
+      "definition": "crates/pcb-session/src/design/parts/catalog.rs#all",
+      "status": "unreviewed",
+      "notes": "每个逻辑端子各映射两个物理焊盘。复核实际开关内部连接。"
+    },
+    {
+      "part_id": "USB4105-GF-A",
+      "model_key": "754aac66d2d5bff6e942442b1e68de5b4208d0a1bf32f0276446e65b88e6fdc8",
+      "revision": "1",
+      "definition": "crates/pcb-session/src/design/parts/catalog.rs#usb",
+      "status": "unreviewed",
+      "manufacturer": "GCT",
+      "mpn": "USB4105-GF-A",
+      "evidence": "源码注释原文（未核对原件） GCT USB4105 connector drawing, nominal board edge at y = -3.1.",
+      "notes": "复核板边定位、重复触点、4 个屏蔽槽孔和 2 个非金属化定位孔。"
+    },
+    {
+      "part_id": "USBLC6-2SC6",
+      "model_key": "4fd251129384b36d051df7d9d4b3a1bcbc74d055072df161d58a4b15bf7b8db5",
+      "revision": "1",
+      "definition": "crates/pcb-session/src/design/parts/catalog.rs#sot",
+      "status": "unreviewed",
+      "notes": "按 SOT-23-6 参数生成。复核 IO1 和 IO2 的两组对应引脚。"
+    },
+    {
+      "part_id": "XTAL_3225",
+      "model_key": "ef2bcfe799a11de726082ddbcda3dbb93c31ff130891340764550325d0251947",
+      "revision": "1",
+      "definition": "crates/pcb-session/src/design/parts/catalog.rs#all",
+      "status": "unreviewed",
+      "notes": "通用四焊盘模板。复核 X1、X2 及 2 脚和 4 脚的外壳连接。"
+    }
+  ]
+}

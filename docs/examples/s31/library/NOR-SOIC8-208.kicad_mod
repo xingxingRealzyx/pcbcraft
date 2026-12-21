@@ -1,0 +1,10 @@
+(footprint "NOR-SOIC8-208"
+ (pad "1" smd rect (at -3.40000 -1.90500) (size 1.65 0.62) (layers "F.Cu" "F.Mask" "F.Paste"))
+ (pad "2" smd rect (at -3.40000 -0.63500) (size 1.65 0.62) (layers "F.Cu" "F.Mask" "F.Paste"))
+ (pad "3" smd rect (at -3.40000 0.63500) (size 1.65 0.62) (layers "F.Cu" "F.Mask" "F.Paste"))
+ (pad "4" smd rect (at -3.40000 1.90500) (size 1.65 0.62) (layers "F.Cu" "F.Mask" "F.Paste"))
+ (pad "5" smd rect (at 3.40000 1.90500) (size 1.65 0.62) (layers "F.Cu" "F.Mask" "F.Paste"))
+ (pad "6" smd rect (at 3.40000 0.63500) (size 1.65 0.62) (layers "F.Cu" "F.Mask" "F.Paste"))
+ (pad "7" smd rect (at 3.40000 -0.63500) (size 1.65 0.62) (layers "F.Cu" "F.Mask" "F.Paste"))
+ (pad "8" smd rect (at 3.40000 -1.90500) (size 1.65 0.62) (layers "F.Cu" "F.Mask" "F.Paste"))
+)

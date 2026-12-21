@@ -1,0 +1,127 @@
+{
+  "format": "pcbcraft.land/1",
+  "footprint_id": "SOIC-8_3.9x4.9_P1.27",
+  "unit": "mm",
+  "frame": "top view, +X right, +Y up; package centre at (0,0)",
+  "outline_size_mm": [
+    3.9,
+    4.9
+  ],
+  "pin1_pad": "1",
+  "pitch_mm": 1.27,
+  "column_distance_mm": 5.4,
+  "pads": [
+    {
+      "id": "1",
+      "shape": "rect",
+      "mount": "smd",
+      "layer": "top_copper",
+      "xy_mm": [
+        -2.7,
+        1.905
+      ],
+      "size_mm": [
+        1.85,
+        0.64
+      ]
+    },
+    {
+      "id": "2",
+      "shape": "rect",
+      "mount": "smd",
+      "layer": "top_copper",
+      "xy_mm": [
+        -2.7,
+        0.635
+      ],
+      "size_mm": [
+        1.85,
+        0.64
+      ]
+    },
+    {
+      "id": "3",
+      "shape": "rect",
+      "mount": "smd",
+      "layer": "top_copper",
+      "xy_mm": [
+        -2.7,
+        -0.635
+      ],
+      "size_mm": [
+        1.85,
+        0.64
+      ]
+    },
+    {
+      "id": "4",
+      "shape": "rect",
+      "mount": "smd",
+      "layer": "top_copper",
+      "xy_mm": [
+        -2.7,
+        -1.905
+      ],
+      "size_mm": [
+        1.85,
+        0.64
+      ]
+    },
+    {
+      "id": "5",
+      "shape": "rect",
+      "mount": "smd",
+      "layer": "top_copper",
+      "xy_mm": [
+        2.7,
+        -1.905
+      ],
+      "size_mm": [
+        1.85,
+        0.64
+      ]
+    },
+    {
+      "id": "6",
+      "shape": "rect",
+      "mount": "smd",
+      "layer": "top_copper",
+      "xy_mm": [
+        2.7,
+        -0.635
+      ],
+      "size_mm": [
+        1.85,
+        0.64
+      ]
+    },
+    {
+      "id": "7",
+      "shape": "rect",
+      "mount": "smd",
+      "layer": "top_copper",
+      "xy_mm": [
+        2.7,
+        0.635
+      ],
+      "size_mm": [
+        1.85,
+        0.64
+      ]
+    },
+    {
+      "id": "8",
+      "shape": "rect",
+      "mount": "smd",
+      "layer": "top_copper",
+      "xy_mm": [
+        2.7,
+        1.905
+      ],
+      "size_mm": [
+        1.85,
+        0.64
+      ]
+    }
+  ]
+}

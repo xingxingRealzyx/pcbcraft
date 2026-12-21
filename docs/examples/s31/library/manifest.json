@@ -1,0 +1,139 @@
+{
+  "library_id": "s31-wired",
+  "revision": "1",
+  "kind": "generated",
+  "review_status": "unreviewed",
+  "seed_commit": "51bb43bac57092a1a71a465cb89f2aa285bb8224",
+  "parts": {
+    "S31-QFN80-8x8-P035-EP65": {
+      "references": [
+        "U1"
+      ],
+      "symbol_sha256": "9624476daaab59d328b33051163c0814dc743caab906b5bd231b1438b27de42d",
+      "footprint_sha256": "1bf51a1f687da2959453d750e58801a4ddbca82a219b5d9fa5d7581c59599248",
+      "manufacturer": "Espressif Systems",
+      "mpn": "ESP32-S31NRV16",
+      "evidence": "Espressif ESP32-S31 Series Datasheet pre-release v0.6, figures 2-1 and 7-1, table 2-13. https://documentation.espressif.com/esp32-s31_datasheet_en.pdf",
+      "notes": "自绘待审。依据顶视引脚和封装尺寸建模。按本板用途简化引脚类型，未收录复用表。外圈 0.70 × 0.19 mm 焊盘、各排中心线距封装中心 3.90 mm 及 6.50 mm 方形 EP 铜箔为项目取值。须复核阻焊、钢网分窗与盘中孔。"
+    },
+    "NOR-SOIC8-208": {
+      "references": [
+        "U2"
+      ],
+      "symbol_sha256": "2a4be2367094474c247c5a0706ea23ad7457527e1439910c75c676611a33346c",
+      "footprint_sha256": "9923eb3f9f6b5106c8cd7cd54745c4c1f62471b91665c4ddb5048685b4c2cc0b",
+      "manufacturer": "Winbond",
+      "mpn": "W25Q64JVSSIQ",
+      "evidence": "Winbond W25Q64JV rev. K, figure 1a and section 10.1 (SS). https://media.digikey.com/pdf/Data%20Sheets/Winbond%20PDFs/W25Q64JV_RevK_3-10-21.pdf",
+      "notes": "自绘待审。按 SS 封装顶视引脚表和 1.27 mm 节距，信号名简化为 Quad SPI 用途。焊盘 1.65 × 0.62 mm、列距 6.80 mm 为项目取值。须复核焊盘外伸量、封装本体和启动兼容性。"
+    },
+    "UART-1x7": {
+      "references": [
+        "J1"
+      ],
+      "symbol_sha256": "733490da83c2411f21e896f70a42185cb3ee561e9d27730648694bd5ea43b4f9",
+      "footprint_sha256": "fa3da1b6c5989f47f3d5ac0cdb4f87615fe7e13dcb41d8eaf2339ecf380c5c15",
+      "evidence": "S31 Wired A1, J1. See library/README.md.",
+      "notes": "自绘待审。2.54 mm 单排直插接口，1.00 mm 孔，1.62 mm 焊盘。脚 1 作为外部 3.3 V 供电入口。未选定排针料号。"
+    },
+    "GPIO-1x6": {
+      "references": [
+        "J2"
+      ],
+      "symbol_sha256": "5fef60d36b2161d63c9e19c497d141376821bafd116a291df83bb44857d2794e",
+      "footprint_sha256": "c0f75a945ba9819c76b0a121d2b64e36884ce6b6a59a08636a682a86dff1f4aa",
+      "evidence": "S31 Wired A1, J2. See library/README.md.",
+      "notes": "自绘待审。2.54 mm 单排直插接口，1.00 mm 孔，1.62 mm 焊盘。未选定排针料号。"
+    },
+    "USB-HS-TEST": {
+      "references": [
+        "J3"
+      ],
+      "symbol_sha256": "ed3643a22cdd00e53115560a1c41a9eb2407f9d55a72b3750d29fbfd0c9f521c",
+      "footprint_sha256": "09c2d55e5b4ba81571c3da11d4ac96a81ffd5196670c858b346bd056826e1ac6",
+      "evidence": "S31 Wired A1, J3. See library/README.md.",
+      "notes": "自绘待审。1 mm 间距的四个探针铜焊盘，无锡膏层，无实装连接器。须复核探针夹具。"
+    },
+    "XTAL-2520": {
+      "references": [
+        "Y1"
+      ],
+      "symbol_sha256": "76f984a79a712004dfed02dd43923c23e4eed7628e4c4735c794bfe928549511",
+      "footprint_sha256": "a0d01110f34c8c33b7bca9fa63f56026458ace227915a3ea1dee689c05b91968",
+      "evidence": "Espressif ESP32-S31 Schematic Checklist, Clock Source. https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32s31/schematic-checklist.html",
+      "notes": "自绘待审。40 MHz 时钟。假定 2520 四脚晶体，脚 1、3 接晶体，脚 2、4 接壳地。引脚分配、负载和焊盘均待实选料号核实。"
+    },
+    "R_0201": {
+      "references": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5"
+      ],
+      "symbol_sha256": "9c73c8afc8dc134b0819faba381817e745f74d3b9990f7ed87a5c0dd346d902a",
+      "footprint_sha256": "a23d92353a9e7eabe43b01b43f13158d0bfc79c8fa959b799aa1068c3e08b2ee",
+      "evidence": "S31 Wired A1, Flash series links. See library/README.md.",
+      "notes": "自绘待审。Flash 信号串联 0 Ω 电阻，假定英制 0201。焊盘 0.30 × 0.32 mm，中心距 0.50 mm。未选定料号。"
+    },
+    "L_0201": {
+      "references": [
+        "L1"
+      ],
+      "symbol_sha256": "207c230e862997eec898da8b47667f781791ffe7afd9ddd2636e258d0445b430",
+      "footprint_sha256": "c103a3d7919bc55a5c81ed9085d83e9354d695b4a4dcaf749d6259be44357ba7",
+      "evidence": "Espressif ESP32-S31 Schematic Checklist, Clock Source. https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32s31/schematic-checklist.html",
+      "notes": "自绘待审。XTAL_P 串联 24 nH 为初值。焊盘按英制 0201 估算，待核实料号、寄生参数和起振裕量。"
+    },
+    "ESD-0402": {
+      "references": [
+        "D1"
+      ],
+      "symbol_sha256": "7a9c52d0ecd277a1c21fe414810ce1c680d446d58692b1b2371f21c9d8f798ab",
+      "footprint_sha256": "7fa3cd0f27f256f777a183286085a3f69781860f989eb9fd35ce2553cc10aa9e",
+      "evidence": "S31 Wired A1, input protection. See library/README.md.",
+      "notes": "自绘待审。3.3 V 入口保护，假定单向二极管，脚 1 阴极、脚 2 阳极。英制 0402 焊盘及极性须按实选料号核实。"
+    }
+  },
+  "templates": {
+    "C_0402": [
+      "C1",
+      "C2",
+      "C4",
+      "C5",
+      "C6",
+      "C7",
+      "C8",
+      "C9",
+      "C10",
+      "C11",
+      "C13",
+      "C14",
+      "C15",
+      "C17",
+      "C18",
+      "C19",
+      "C20",
+      "C21",
+      "C22",
+      "C23",
+      "C24",
+      "C25"
+    ],
+    "C_0603": [
+      "C3",
+      "C12",
+      "C16"
+    ],
+    "R_0402": [
+      "R6",
+      "R7",
+      "R8",
+      "R9",
+      "R10"
+    ],
+    "L_0402": [
+      "L2"
+    ]
+  }
+}

@@ -1,0 +1,101 @@
+.pair-details {
+  margin: 9px 0;
+  font-variant-numeric: tabular-nums;
+}
+.pair-details summary {
+  color: var(--blue);
+  cursor: pointer;
+}
+.pair-details p {
+  margin: 6px 0;
+}
+.pair-details strong,
+.pair-details [data-bridge='unknown'],
+.pair-details [data-bridge='unbridged'] {
+  color: var(--warn);
+}
+.pair-details .table-scroll {
+  max-height: 26vh;
+  margin: 5px 0;
+}
+.pair-details table {
+  width: 100%;
+  white-space: nowrap;
+}
+.pair-details th small {
+  display: block;
+  font-weight: normal;
+  color: var(--muted);
+}
+.pair-details tr > :nth-child(n + 3) {
+  text-align: right;
+}
+
+.pair-bridge-name {
+  display: block;
+  color: var(--muted);
+  max-width: 18em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pair-details .pair-changed {
+  color: var(--blue);
+  font-weight: 600;
+}
+
+.pair-transitions { margin: 10px 0 5px; font-size: 13px; color: var(--ink) }
+.rule-manager .pair-lookup { justify-content: flex-start; flex-wrap: wrap }
+.rule-manager .pair-lookup button { color: var(--blue); background: var(--selection); border: 0 }
+.rules-measurement { min-width: 0; scroll-margin-top: 16px; font-variant-numeric: tabular-nums }
+.rules-measurement h3 {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0 8px;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+.rules-measurement h3 small { font-weight: 500; font-size: 13px }
+.rule-manager .rules-measurement :is(small,p) {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.rules-measurement .pair-details summary {
+  margin-bottom: 5px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.rules-measurement .pair-details { margin: 13px 0 0 }
+.rules-measurement .table-scroll { max-width: 100%; max-height: none }
+.rule-manager .rules-measurement table {
+  width: 100%;
+  table-layout: auto;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.rule-manager .rules-body .rules-measurement :is(td,th) {
+  padding: 4px 6px;
+  border-width: 0 0 1px;
+  text-align: left;
+}
+.rule-manager .rules-body .rules-measurement thead th { font-weight: 500; font-size: 12px }
+.rule-manager .rules-body .rules-measurement > .table-scroll tr > :not(:first-child),
+.rule-manager .rules-body .rules-measurement .pair-details > .table-scroll:first-of-type tr > :nth-child(n+3),
+.rule-manager .rules-body .rules-measurement .pair-details > .table-scroll:last-of-type tr > :last-child { text-align: right }
+.rules-measurement [data-bridge=bridged] { color: var(--good) }
+
+.pair-reference { float: right; font-weight: 500; color: var(--muted); overflow-wrap: anywhere }
+.rule-manager .rules-measurement tbody th {
+  font-weight: 500;
+  background: var(--panel);
+  color: var(--ink);
+}
+.rule-manager .rules-body section:has(.pair-lookup) { background: var(--panel) }
+.rule-manager .rules-body fieldset:has(.pair-lookup) { padding: 0; border: 0 }
+@media (max-width: 620px) {
+  .pair-reference { float: none; margin-left: 10px }
+}
