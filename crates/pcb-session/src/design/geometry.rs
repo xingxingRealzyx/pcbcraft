@@ -3,7 +3,9 @@ mod clearance;
 mod diagnostics;
 mod placement;
 use super::{DesignFile, text};
-pub(super) use clearance::{blockers as route_blockers, covers, measure_clearance, route_check};
+pub(super) use clearance::{
+    blockers as route_blockers, covers, measure_clearance, route_check, route_check_with_edge,
+};
 pub(super) use clearance::{check as check_copper, check_changes, connectivity_contacts, rotate};
 pub(super) use clearance::{pad_overlaps_polygon, projected_gaps};
 pub(super) use diagnostics::locate as locate_diagnostics;

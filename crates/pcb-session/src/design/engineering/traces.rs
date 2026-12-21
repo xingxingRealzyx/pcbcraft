@@ -356,7 +356,13 @@ pub(super) fn pair(data: &mut Value, p: &Value) -> Result<Value> {
         pts.push(stop);
         paths.extend(pts.windows(2).map(|s| track(s[0], s[1], net, &raw, width)));
     }
-    accept(data, &paths, &HashSet::new())?;
+    // A legal centreline can still fail the clearance matrix or channel
+    // protection. Keep the original board for the fanout/detour fallback.
+    let scene = copper(data);
+    let mut candidate = scene.clone();
+    accept(&mut candidate, &paths, &HashSet::new())?;
+    super::guard_route(&scene, &candidate)?;
+    items(data)?.extend_from_slice(&paths);
     Ok(json!({"segments":paths,"skew_nm":0,"gap":gap}))
 }
 

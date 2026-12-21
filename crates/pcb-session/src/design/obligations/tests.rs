@@ -385,3 +385,42 @@ fn timing_intent_survives_omitted_cases_and_a_new_terminal_in_the_layout() {
     assert_eq!(task(&r, id)["status"], "COVERED");
     assert_eq!(task(&r, id)["shunts"], json!(["D"]));
 }
+
+#[test]
+fn board_only_branch_loads_require_an_intact_native_passive_symbol() {
+    use crate::library::{new_bundle, set_bundle_resource};
+    let mut bundle = new_bundle("part", "Part");
+    let symbol = json!({"format":"pcbcraft.symbol/1","kind":"capacitor",
+        "pins":[{"id":"1","electrical_type":"passive"},{"id":"2","electrical_type":"passive"}]});
+    set_bundle_resource(
+        &mut bundle,
+        "symbol",
+        "resources/symbol.json",
+        &symbol.to_string(),
+        json!({"status":"ready","source":{"format":"pcbcraft.symbol/1"}}),
+    )
+    .unwrap();
+    let key = crate::design::parts::digest(&bundle);
+    let board = json!({"objects":[
+        {"type":"pad","name":"A","net":"line_7","id":"source"},
+        {"type":"pad","name":"B","net":"line_7","id":"sink"},
+        {"type":"footprint","id":"body","name":"Device7","model_key":key},
+        {"type":"pad","name":"P","net":"line_7","parent":"body","id":"signal"},
+        {"type":"pad","name":"Q","net":"GND","parent":"body","id":"rail"}
+    ],"models":{(key.clone()):bundle}});
+    let plan =
+        json!({"routing_rules":{"clock_nets":["line_7"]},"policy":{"simulations":[path("A","B")]}});
+    let check = |data: &Value| task(&infer(&plan, None, Some(data)), "si:branches:line_7").clone();
+    let pass = check(&board);
+    assert_eq!(pass["status"], "COVERED");
+    assert_eq!(pass["shunts"], json!(["P"]));
+    let mut series = board.clone();
+    series["objects"][4]["net"] = json!("other_signal");
+    assert_eq!(check(&series)["status"], "MISSING");
+    let mut invalid = board.clone();
+    invalid["models"][&key]["resources"]["resources/symbol.json"] = json!("{}");
+    assert_eq!(check(&invalid)["status"], "MISSING");
+    let mut stale = board;
+    stale["models"][&key]["manifest"]["revision"] = json!("changed");
+    assert_eq!(check(&stale)["status"], "MISSING");
+}

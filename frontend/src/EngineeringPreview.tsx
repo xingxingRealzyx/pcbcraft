@@ -73,18 +73,23 @@ export function GeometryPreview({
   parts,
   ids,
   gap,
+  pair = false,
   removal,
 }: {
   doc: Doc;
   parts: Obj[];
   ids: string[];
   gap?: number;
+  pair?: boolean;
   removal?: Obj[];
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [whole, setWhole] = useState(false);
   const lengths = new Map<string, number>();
   const widths = new Set<number>();
+  // The paired router emits the complete positive leg before the negative leg.
+  const positive = pair ? parts[0]?.net : undefined;
+  const negative = pair ? parts[parts.length - 1]?.net : undefined;
   for (const o of parts) {
     if (o.type !== 'track' || !o.net) continue;
     lengths.set(
@@ -141,7 +146,11 @@ export function GeometryPreview({
         const color = candidate
           ? o.type === 'via'
             ? '#ffd87f'
-            : previewColor(o.layer)
+            : positive && o.net === positive
+              ? '#ff9983'
+              : negative && o.net === negative
+                ? '#75d8f4'
+                : previewColor(o.layer)
           : selected.has(o.id)
             ? '#ffd87f'
             : '#768fae';
@@ -187,7 +196,7 @@ export function GeometryPreview({
     const observer = new ResizeObserver(draw);
     observer.observe(c);
     return () => observer.disconnect();
-  }, [doc, parts, ids, whole, removal]);
+  }, [doc, parts, ids, whole, removal, positive, negative]);
   return (
     <figure className="eng-plot">
       <canvas ref={ref} aria-label={t('候选几何预览', 'Candidate geometry')} />
@@ -198,8 +207,8 @@ export function GeometryPreview({
         {Array.from(
           new Set(parts.flatMap((o) => (o.layer && isCopper(o.layer) ? [copperKey(o.layer)] : []))),
         ).map((l) => (
-          <span key={l} style={{ color: previewColor(l) }}>
-            ● {l}
+          <span key={l} style={{ color: pair ? undefined : previewColor(l) }}>
+            {pair ? l : '● ' + l}
           </span>
         ))}
         {removal ? (
@@ -219,7 +228,11 @@ export function GeometryPreview({
       {(lengths.size > 0 || gap !== undefined) && (
         <figcaption>
           {[...lengths].slice(0, 6).map(([net, n]) => (
-            <span key={net}>
+            <span
+              key={net}
+              style={{ color: net === positive ? '#ff9983' : net === negative ? '#75d8f4' : undefined }}
+            >
+              {net === positive ? '+ ' : net === negative ? '− ' : ''}
               {net}　{n.toFixed(3)} mm
             </span>
           ))}
@@ -230,7 +243,7 @@ export function GeometryPreview({
           )}
           {gap !== undefined && (
             <span>
-              {t('间距', 'Gap')} {gap / MM} mm
+              {pair ? t('目标间距', 'Target gap') : t('间距', 'Gap')} {gap / MM} mm
             </span>
           )}
         </figcaption>

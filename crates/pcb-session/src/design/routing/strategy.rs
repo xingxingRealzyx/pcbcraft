@@ -80,7 +80,7 @@ pub(super) fn track_gap(rules: &Value, track: &Value, obstacle: &Value) -> i64 {
 
 /// Attach the spacing required by the incoming net(s) to the private
 /// obstacle snapshot, so both the detour search and shove see the matrix.
-pub(super) fn set_obstacle_gaps(board: &mut Value, tracks: &[Value]) {
+pub(in crate::design) fn set_obstacle_gaps(board: &mut Value, tracks: &[Value]) {
     let rules = board["rules"].clone();
     if rules.is_null() {
         return;
@@ -205,7 +205,7 @@ impl Route<'_> {
     }
 }
 
-fn expanded_bounds(o: &Value, margin: i128) -> Option<walkaround::Bounds> {
+pub(in crate::design) fn expanded_bounds(o: &Value, margin: i128) -> Option<walkaround::Bounds> {
     let mut points = Vec::new();
     for key in ["pts", "points"] {
         for p in o[key].as_array().into_iter().flatten() {

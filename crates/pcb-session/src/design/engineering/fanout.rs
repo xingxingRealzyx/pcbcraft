@@ -8,7 +8,7 @@ fn length(path: &[P]) -> f64 {
         .map(|s| (s[1][0].abs_diff(s[0][0]) as f64).hypot(s[1][1].abs_diff(s[0][1]) as f64))
         .sum()
 }
-fn extent(p: &Value, axis: usize) -> i64 {
+pub(super) fn extent(p: &Value, axis: usize) -> i64 {
     let swap = usize::from(n(p, "rotation", 0).rem_euclid(180) == 90);
     n(p, ["w", "h"][swap ^ axis], 0) / 2
 }
@@ -117,10 +117,28 @@ pub(super) fn route(data: &mut Value, p: &Value) -> Result<Value> {
     }
     choices.sort_by_key(|c| c.0);
     let raw = routing::actual_layer(data, &face);
-    let scene = traces::copper(data);
+    let scene = super::detours::scene(data, nets, &face);
     let ignore = HashSet::new();
-    let clear = geometry::route_check(&scene, &ignore, 0);
-    for (_, skew, lines) in choices {
+    let clear = super::detours::check(&scene, &ignore, 0);
+    // Preserve established direct/fanout routes when possible. Defer
+    // the cost of the obstacle graph until all single lanes have failed.
+    let detour = std::iter::once_with(|| {
+        let lines = super::detours::paths(
+            &scene,
+            [[pads[0], pads[1]], [pads[2], pads[3]]],
+            &face,
+            width,
+            gap,
+            &ignore,
+        )?;
+        let skew = (length(&lines[0]) - length(&lines[1])).abs();
+        Some(("coupled_detour", skew, lines))
+    })
+    .flatten();
+    let lanes = choices
+        .into_iter()
+        .map(|(_, skew, lines)| ("coupled_fanout", skew, lines));
+    for (strategy, skew, lines) in lanes.chain(detour) {
         let mut segments = vec![];
         for (path, net) in lines.iter().zip(nets) {
             segments.extend(
@@ -131,6 +149,13 @@ pub(super) fn route(data: &mut Value, p: &Value) -> Result<Value> {
         if !clear(&segments) {
             continue;
         }
+        // The static scene does not contain either of the new legs.
+        // Check the requested gap between every pair of segments, including
+        // transitions between the diagonal and the horizontal sections.
+        let (first, second) = segments.split_at(lines[0].len() - 1);
+        if !geometry::route_check(&json!({"objects":first}), &ignore, gap)(second) {
+            continue;
+        }
         let mut candidate = scene.clone();
         candidate["rules"] = data["rules"].clone();
         items(&mut candidate)?.extend(segments.iter().cloned());
@@ -139,8 +164,8 @@ pub(super) fn route(data: &mut Value, p: &Value) -> Result<Value> {
         }
         items(data)?.extend(segments.iter().cloned());
         return Ok(
-            json!({"segments":segments,"skew_nm":skew.round() as i64,"gap":gap,"strategy":"coupled_fanout"}),
+            json!({"segments":segments,"skew_nm":skew.round() as i64,"gap":gap,"strategy":strategy}),
         );
     }
-    Err("没有满足间距的公共差分通道，请调整焊盘位置、间距或周边走线".into())
+    Err("未找到可用的成对通道。请调整端点或周边铜线后重试。".into())
 }

@@ -199,7 +199,7 @@ impl Part {
     }
 }
 
-fn digest(v: &Value) -> String {
+pub(super) fn digest(v: &Value) -> String {
     format!("{:x}", Sha256::digest(v.to_string()))
 }
 fn isolated(s: &DesignSession) -> Fallible<Option<std::path::PathBuf>> {

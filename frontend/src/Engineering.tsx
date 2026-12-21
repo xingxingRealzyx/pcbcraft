@@ -107,8 +107,8 @@ const getActions = () => ({
     t('差分对', 'Differential pair'),
     'width gap',
     t(
-      '同层、两端对齐的平行焊盘对。端部以 45° 扇出。',
-      'Use two parallel pairs of aligned pads on one layer, with 45° fanout.',
+      '同层选择两排端点，依次尝试直连、扇出和成对绕障。',
+      'Use two rows of pads on one layer. Preview tries direct routes, fanout and coupled detours.',
     ),
   ],
   tune: [
@@ -226,14 +226,15 @@ function summary(r: Report) {
       Number(r.length_nm) / MM +
       ' mm'
     );
-  if (r.skew_nm != null)
-    return (
-      t('共 ', 'Total') +
-      r.segments?.length +
-      t(' 段，线长差 ', 'segments · skew') +
-      r.skew_nm / MM +
-      ' mm'
-    );
+  if (r.skew_nm != null) {
+    const strategy =
+      r.strategy === 'coupled_detour'
+        ? t('成对绕障', 'Coupled detour')
+        : r.strategy === 'coupled_fanout'
+          ? t('耦合扇出', 'Coupled fanout')
+          : t('直连', 'Direct');
+    return `${strategy} · ${r.segments?.length} ${t('段', 'segments')} · ${t('线长差', 'skew')} ${r.skew_nm / MM} mm`;
+  }
   if (r.single_ohm != null)
     return (
       t('单端 ', 'Single-ended') +
@@ -592,7 +593,7 @@ function Form({ doc, selected, mode, close, refresh, notify }: Props & { mode: M
       await refresh();
       close();
     } catch (e) {
-      setError(String(e));
+      setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
@@ -1207,7 +1208,13 @@ function Form({ doc, selected, mode, close, refresh, notify }: Props & { mode: M
           )}
           {report.single_ohm !== undefined && <StackPreview stack={report} />}
           {!!geometry.length && (
-            <GeometryPreview doc={doc} parts={geometry} ids={ids} gap={report.gap} />
+            <GeometryPreview
+              doc={doc}
+              parts={geometry}
+              ids={ids}
+              gap={report.gap}
+              pair={report.skew_nm != null}
+            />
           )}
           {report.triangles !== undefined && (
             <p>
@@ -1220,14 +1227,6 @@ function Form({ doc, selected, mode, close, refresh, notify }: Props & { mode: M
               {t(
                 '未生成新走线，请核对网络和飞线。',
                 'No new traces. Check the selected nets and airwires.',
-              )}
-            </p>
-          )}
-          {report.strategy === 'coupled_fanout' && (
-            <p>
-              {t(
-                '直连扇出不可用，已改用耦合扇出通道。',
-                'Direct fanout unavailable. Using coupled fanout.',
               )}
             </p>
           )}

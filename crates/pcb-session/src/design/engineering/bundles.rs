@@ -579,8 +579,7 @@ fn route_pair(data: &mut Value, mut q: Value, names: &[&str]) -> Result<Value> {
                 .any(|n| g["positive"] == *n || g["negative"] == *n)
         })
         .ok_or("缺少差分对约束")?;
-    let mut ids = vec![];
-    for key in ["positive", "negative"] {
+    let terminals = |key: &str| -> Result<[&Value; 2]> {
         let net = text(pair, key)?;
         let mut pads: Vec<_> = rows(data)
             .filter(|o| o["net"] == net && o["type"] == "pad")
@@ -589,9 +588,15 @@ fn route_pair(data: &mut Value, mut q: Value, names: &[&str]) -> Result<Value> {
             return Err("复杂差分对需要显式指定端点或先拆线".into());
         }
         pads.sort_by_key(|o| xy(o));
-        ids.extend(pads.iter().map(|o| o["id"].clone()));
-    }
-    q["ids"] = json!(ids);
+        Ok([pads[0], pads[1]])
+    };
+    let pins = super::detours::auto_order([terminals("positive")?, terminals("negative")?]);
+    q["ids"] = Value::Array(
+        pins.into_iter()
+            .flatten()
+            .map(|o| o["id"].clone())
+            .collect(),
+    );
     if q.get("target_ohm").is_some() {
         return super::impedance::pair(data, &q);
     }

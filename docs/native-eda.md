@@ -84,7 +84,7 @@ JSON
 | board.rules_report / cleanup | 查询指定网络和层的生效规则，预览和执行冗余线清理 |
 | board.route / reroute_track | 首选、继承、手动和智能缩颈布线。拖动受阻后可预览保留两端的[局部重布](rules.md#拖动受阻后的局部重布) |
 | board.width_review / width_trial | [复核走线宽度](rules.md#复核试算与提交)、连续路径及缩颈。可在副本上同时试算规则、批量调宽与折点补偿 |
-| board.route_pair / tune | 同层、两端成行或成列的差分对，支持不等距扇出，及水平或垂直单段的蛇形调长 |
+| board.route_pair / tune | 同层、两端成行或成列的差分对，支持不等距扇出与[成对绕障](routing-workbench.md#同层差分绕障)，及水平或垂直单段的蛇形调长 |
 | board.autoroute | grid 多层有界搜索或 walkaround 逐条绕障。没有全局拆线重布保证 |
 | board.analysis | 同层去重铜长、估计延时与裸微带阻抗。按连续参考面假设，忽略分支路径和过孔时延。公式参考 [NI Ultiboard User Guide，第 188 页](https://download.ni.com/support/manuals/374488a.pdf#page=188) |
 | board.connectivity / drc / export | 物理连接分组、规则检查与原生 Gerber X2、Excellon、贴片 CSV、SVG、机械 STEP。无贴装的面不生成空钢网层 |
@@ -99,6 +99,6 @@ JSON
 
 - 原生设计文档独立运行。KiCad 作为文件交换格式或显式选择的外部检查工具。直接编辑导入板时，完整项目规则、重铺和派生制造输出仍可调用 kicad-cli。指定 engine=pcbcraft 可以检查导入板的当前投影，报告会说明省略的外部规则。
 - 原生 STEP 输出供板框、孔槽和位置核对。器件使用外形包络，缺高度时用 1 mm 并报告警告。GLB 的参数化器件和 STEP 包络不能代替厂商公差数据。
-- 新建与网格布线回归覆盖 2 至 64 的全部偶数层数，另有高层数过孔、层间规则、制造与仿真样板。通用差分绕障和相位调节、层次化设计、三维场求解及板厂完整 DFM 仍待扩展。通过本地 DRC 后还需独立检查器件数据、制造工艺与样板。
+- 新建与网格布线回归覆盖 2 至 64 的全部偶数层数，另有高层数过孔、层间规则、制造与仿真样板。跨层差分绕障和相位调节、层次化设计、三维场求解及板厂完整 DFM 仍待扩展。通过本地 DRC 后还需独立检查器件数据、制造工艺与样板。
 
 运行 `cargo test -p pcb-session --test native_eda` 和 `npm --prefix frontend run test:ui` 可回归关键路径。UI 测试需要 Chromium，可用 PCBC_CHROMIUM 指定可执行文件。

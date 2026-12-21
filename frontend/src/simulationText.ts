@@ -3,6 +3,8 @@ import { t } from './i18n';
 // Preserve the native report verbatim for exports. Translate recognized
 // solver messages only when displaying them, retaining any unknown details.
 const notes: Record<string, string> = {
+  '未找到可用的成对通道。请调整端点或周边铜线后重试。':
+    'No paired route found. Adjust the endpoints or nearby copper and try again.',
   '缺少与发送焊盘绑定的器件、出处、测试条件和两组负载电压电流数据，驱动按估算处理':
     'The driver is estimated. The source pad needs a device, reference, test conditions and two voltage/current samples.',
   '工况沿用默认限值，需确认接收端预算': 'This case uses default limits. Check the receiver budget.',

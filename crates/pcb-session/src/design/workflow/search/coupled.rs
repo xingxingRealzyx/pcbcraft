@@ -450,7 +450,6 @@ pub(super) fn proposals(
     if limit == 0 || pairs.is_empty() {
         return vec![];
     }
-    let scene = engineering::routing_scene(data);
     let mut batches = vec![];
 
     for p in pairs {
@@ -458,7 +457,8 @@ pub(super) fn proposals(
             continue;
         };
         let omit = pair.remove.iter().map(|&s| s.to_owned()).collect();
-        let clear = geometry::route_check(&scene, &omit, pair.clearance);
+        let scene = engineering::detours::scene(data, pair.nets, &pair.face);
+        let clear = engineering::detours::check(&scene, &omit, pair.clearance);
         let mut found = vec![];
         let mut seen = BTreeSet::new();
         // Reserve a center-to-center alternative when possible. Several
@@ -491,6 +491,18 @@ pub(super) fn proposals(
             found.push(json!({"name":name,"updates":[],"remove_ids":pair.remove,"add":add}));
             if found.len() == budget && (centered || budget == 1) {
                 break;
+            }
+        }
+        if found.is_empty() {
+            // Existing paired candidates include inset landings and angled
+            // approaches. Only try the costlier multi-lane search when none fit.
+            let pads = engineering::detours::auto_order(pair.pads);
+            if let Some(paths) =
+                engineering::detours::paths(&scene, pads, &pair.face, pair.width, pair.gap, &omit)
+                && let Some(add) = pair.legal(&paths, &clear)
+            {
+                let name = format!("差分协同重布 · {} · 1", p["name"].as_str().unwrap_or(""));
+                found.push(json!({"name":name,"updates":[],"remove_ids":pair.remove,"add":add}));
             }
         }
         if !found.is_empty() {
@@ -598,6 +610,30 @@ mod tests {
                 .abs_diff(track["y2"].as_i64().unwrap());
             assert!(dx == 0 || dy == 0 || dx == dy);
         }
+    }
+
+    #[test]
+    fn staggered_obstacles_force_a_shared_detour_before_trial() {
+        let (mut data, pairs) = test_board(true, 0);
+        let objects = data["objects"].as_array_mut().unwrap();
+        // Both ends are unordered in the editor's object collection.
+        objects.swap(3, 4);
+        for (id, x, y) in [
+            ("left", -2_500_000, 6_000_000),
+            ("right", 2_500_000, -6_000_000),
+        ] {
+            objects.push(
+                json!({"id":id,"type":"pad","net":id,"layer":"B.Cu","x":x,"y":y,
+            "w":700_000,"h":13_000_000,"shape":"rect"}),
+            );
+        }
+        let patches = proposals(&data, &pairs, None, 1);
+        assert_eq!(patches.len(), 1);
+        check_connected(&data, &patches[0]);
+        assert_eq!(proposals(&data, &pairs, None, 1), patches);
+        assert!(patches[0]["remove_ids"].as_array().unwrap().is_empty());
+        assert!(rows(&patches[0]["add"]).any(|o| o["y"].as_i64().unwrap() > 500_000));
+        assert!(rows(&patches[0]["add"]).any(|o| o["y"].as_i64().unwrap() < -500_000));
     }
 
     #[test]

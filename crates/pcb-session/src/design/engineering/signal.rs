@@ -62,7 +62,18 @@ impl<'a> Trace<'a> {
         }
         let offset = sub(other.a, self.a);
         let distance = cross(offset, self.dir).abs() - (self.width + other.width) * 0.5;
-        if distance > gap + 1e-6 {
+        // On a 45° pair, parallel lines on the integer-nm lattice are
+        // spaced 1/√2 nm apart. Count the first representable offset at
+        // or above the requested limit, never the following one. This
+        // affects coupling coverage only, not the copper clearance check.
+        let limit = if (self.dir[0].abs() - self.dir[1].abs()).abs() < f64::EPSILON {
+            let radii = (self.width + other.width) * 0.5;
+            ((gap + radii) * std::f64::consts::SQRT_2).ceil() * std::f64::consts::FRAC_1_SQRT_2
+                - radii
+        } else {
+            gap
+        };
+        if distance > limit + 1e-6 {
             return None;
         }
         let x = dot(offset, self.dir);
@@ -631,4 +642,21 @@ pub(in crate::design) fn reference_gaps(
         }
     }
     gaps
+}
+
+#[cfg(test)]
+mod coupling_grid {
+    use super::*;
+
+    #[test]
+    fn only_first_representable_diagonal_spacing_counts() {
+        let copper = json!({"layer":"F.Cu","width":200_000});
+        let line = |offset: i64, d: i64| {
+            Trace::segment(&copper, [0, offset], [3_000_000, offset + d]).unwrap()
+        };
+        let a = line(0, 3_000_000);
+        assert!(a.coupled(&line(565_686, 3_000_000), 200_000.).is_some());
+        assert!(a.coupled(&line(565_687, 3_000_000), 200_000.).is_none());
+        assert!(line(0, 0).coupled(&line(400_001, 0), 200_000.).is_none());
+    }
 }

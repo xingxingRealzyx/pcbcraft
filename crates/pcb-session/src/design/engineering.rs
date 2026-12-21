@@ -4,6 +4,7 @@ pub(super) mod bundles;
 mod bypass;
 mod constraints;
 mod copper;
+pub(super) mod detours;
 pub(super) mod driver;
 mod fanout;
 mod grid;

@@ -918,23 +918,60 @@ pub(in crate::design) fn route_check<'a>(
     adopted: &'a std::collections::HashSet<String>,
     clearance_nm: i64,
 ) -> impl Fn(&[Value]) -> bool + 'a {
+    route_check_with_edge(board, adopted, clearance_nm, 0)
+}
+
+/// Check clearance to the board separately from spacing to other copper.
+/// Compile polygonal profiles once, even during a many-thousand-edge search.
+pub(in crate::design) fn route_check_with_edge<'a>(
+    board: &'a Value,
+    adopted: &'a std::collections::HashSet<String>,
+    clearance_nm: i64,
+    edge_nm: i64,
+) -> impl Fn(&[Value]) -> bool + 'a {
     let padding = 2 * i128::from(clearance_nm);
-    let obstacles: Vec<_> = obstacles(board, adopted).collect();
-    let cuts = board["edge_paths_nm"]
+    let margin = 2 * i128::from(edge_nm.max(0));
+    let mut copper = vec![];
+    let mut outlines = vec![];
+    let mut cuts: Vec<_> = board["edge_paths_nm"]
         .as_array()
-        .and_then(|paths| CutEdges::new(paths));
+        .and_then(|paths| CutEdges::new(paths))
+        .into_iter()
+        .collect();
+    let mut known = true;
+    for item in obstacles(board, adopted) {
+        match item {
+            Obstacle::Outline(o) => {
+                if let Some(edges) = profile(o) {
+                    cuts.push(edges);
+                } else {
+                    outlines.push(o);
+                }
+            }
+            Obstacle::Copper(o) => copper.push(o),
+            Obstacle::Unknown(_) => known = false,
+        }
+    }
     move |segments| {
         segments.iter().all(|segment| {
-            let Some(candidate) = Copper::from(segment) else {
+            let Some(mut candidate) = Copper::from(segment) else {
                 return false;
             };
+            if !known
+                || copper
+                    .iter()
+                    .any(|o| candidate.conflict(o, padding).is_some())
+            {
+                return false;
+            }
+            candidate.radius += margin;
+            candidate.left -= margin;
+            candidate.bottom -= margin;
+            candidate.right += margin;
+            candidate.top += margin;
             let one = std::slice::from_ref(&candidate);
-            cuts.as_ref().is_none_or(|cuts| cuts.outside(one).is_none())
-                && obstacles.iter().all(|item| match item {
-                    Obstacle::Outline(outline) => outside(outline, one).is_none(),
-                    Obstacle::Copper(obstacle) => candidate.conflict(obstacle, padding).is_none(),
-                    Obstacle::Unknown(_) => false,
-                })
+            cuts.iter().all(|cut| cut.outside(one).is_none())
+                && outlines.iter().all(|o| outside(o, one).is_none())
         })
     }
 }
@@ -1130,13 +1167,20 @@ impl CutEdges {
     }
 }
 
+fn profile(outline: &Value) -> Option<CutEdges> {
+    let mut points = outline["points"]
+        .as_array()
+        .filter(|p| p.len() >= 3)?
+        .clone();
+    if points.first() != points.last() {
+        points.push(points[0].clone());
+    }
+    CutEdges::new(&[Value::Array(points)])
+}
+
 fn outside(outline: &Value, candidates: &[Copper<'_>]) -> Option<Value> {
-    if let Some(vertices) = outline["points"].as_array().filter(|p| p.len() >= 3) {
-        let mut points = vertices.clone();
-        if points.first() != points.last() {
-            points.push(points[0].clone());
-        }
-        return CutEdges::new(&[Value::Array(points)])?.outside(candidates);
+    if outline["points"].as_array().is_some_and(|p| p.len() >= 3) {
+        return profile(outline)?.outside(candidates);
     }
     // A closed rectangular outline owns its interior. For an individual edge
     // segment, physical intersection with the edge is independently prohibited.

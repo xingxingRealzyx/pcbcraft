@@ -11,6 +11,7 @@ pub(super) mod drag;
 mod neck;
 mod simplify;
 mod strategy;
+pub(super) use strategy::{expanded_bounds, set_obstacle_gaps};
 #[cfg(test)]
 mod tests;
 use serde_json::{Value, json};

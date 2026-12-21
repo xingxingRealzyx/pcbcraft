@@ -4,6 +4,7 @@
 
 | 功能 | 可编辑源文件 | 预览 |
 | --- | --- | --- |
+| 差分预览与成对绕障 | [PCBCraft-PairDetours.figcraft](PCBCraft-PairDetours.figcraft) | [画板](PCBCraft-PairDetours.png) |
 | 制造预检 | [PCBCraft-Manufacturing.figcraft](PCBCraft-Manufacturing.figcraft) | [画板](PCBCraft-Manufacturing.png) |
 | 钻孔到贴片开窗 | [PCBCraft-ViaMask.figcraft](PCBCraft-ViaMask.figcraft) | [画板](PCBCraft-ViaMask.png) |
 | 电路仿真 | [PCBCraft-Circuit.figcraft](PCBCraft-Circuit.figcraft) | [画板](PCBCraft-Circuit.png) |

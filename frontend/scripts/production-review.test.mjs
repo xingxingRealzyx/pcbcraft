@@ -397,6 +397,17 @@ test(
     assert.deepEqual(errors, []);
   },
 );
+async function checkPairColors(page) {
+  await page.waitForFunction(() => {
+    const c = document.querySelector('.eng-plot canvas');
+    if (!c) return false;
+    const pixels = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    return [[255, 153, 131], [117, 216, 244]].every(([r, g, b]) =>
+      pixels.some((v, i) => !(i % 4) && v === r && pixels[i + 1] === g && pixels[i + 2] === b),
+    );
+  });
+}
+
 test(
   'engineering preview uses the native tuned traces, differential geometry, copper fill, autoroute and stackup',
   { timeout: 90000 },
@@ -444,8 +455,8 @@ test(
     }))
       await labelled(key).selectOption(value);
     await preview.click();
-    await checkPlot();
     await page.getByText(/线长差/).waitFor();
+    await checkPairColors(page);
     await click('整板');
     await shot('engineering-pair');
     await click('自动布线');
@@ -616,4 +627,65 @@ test('JLCPCB drill-to-mask review tracks exact limits, language and edits', { ti
   assert.equal(await page.getByText(/below limit/).count(), 0);
   assert.deepEqual(errors, []);
   assert.deepEqual(readdirSync(dir), []);
+});
+
+test('paired detour is a preview of both legal legs, or no edit at all', { timeout: 90000 }, async (t) => {
+  const { page, open, click, doc, request, errors, shot } = await harness(t, async (send) => {
+    await send('document.new', { kind: 'pcb' });
+    await send('board.outline', { w: 32000000, h: 24000000 });
+    const pad = (id, net, x, y, w = 250000, h = 240000) => ({
+      type: 'pad', id, net, x, y, w, h, layer: 'Top Layer', shape: 'rect',
+    });
+    await send('object.add_many', {
+      objects: [
+        pad('p1', 'D+', -10000000, 200000),
+        pad('p2', 'D+', 10000000, 200000),
+        pad('n1', 'D-', -10000000, -200000),
+        pad('n2', 'D-', 10000000, -200000),
+        pad('obstacle', 'CLK', 0, 0, 4000000, 5000000),
+      ],
+    });
+    await send('document.rules', {
+      rules: { clearance: 120000, min_track_width: 150000, preferred_track_width: 200000 },
+    });
+  });
+  const pair = { initialMode: 'route_pair', selected: ['p1', 'p2', 'n1', 'n2'] };
+  await open('eng', pair);
+  const apply = page.getByRole('button', { name: '应用', exact: true });
+  assert(await apply.isDisabled());
+  await click('试算');
+  await page.getByRole('status').filter({ hasText: /成对绕障.*线长差 0 mm/ }).waitFor();
+  await page.getByText(/目标间距 0.2 mm/).waitFor();
+  await checkPairColors(page);
+  assert.deepEqual(await request('document.get'), doc);
+  await shot('paired-detour');
+  await page.getByLabel('线边间距', { exact: true }).fill('0.25');
+  assert(await apply.isDisabled());
+  assert.equal(await page.locator('.eng-plot').count(), 0);
+  await page.getByLabel('线边间距', { exact: true }).fill('0.2');
+  await click('试算');
+  await apply.click();
+  await page.locator('.eng-panel').waitFor({ state: 'hidden' });
+  assert.equal((await request('board.drc')).unconnected_count, 0);
+  await request('document.undo');
+  await page.evaluate(() => {
+    document.documentElement.lang = 'en';
+    document.documentElement.dataset.theme = 'dark';
+  });
+  await page.setViewportSize({ width: 850, height: 640 });
+  await open('eng', { ...pair, doc: await request('document.get') });
+  await click('Preview');
+  await page.getByText(/Coupled detour.*skew 0 mm/).waitFor();
+  await shot('paired-detour-compact');
+  await page.getByText('Close', { exact: true }).click();
+  await page.locator('.eng-panel').waitFor({ state: 'hidden' });
+  await request('object.update', { id: 'obstacle', changes: { h: 23000000 } });
+  const sealed = await request('document.get');
+  await open('eng', { ...pair, doc: sealed });
+  await click('Preview');
+  await page.getByRole('alert').filter({ hasText: /No paired route found/ }).waitFor();
+  assert(await page.getByRole('button', { name: 'Apply', exact: true }).isDisabled());
+  await shot('paired-detour-blocked');
+  assert.deepEqual(await request('document.get'), sealed);
+  assert.deepEqual(errors, []);
 });

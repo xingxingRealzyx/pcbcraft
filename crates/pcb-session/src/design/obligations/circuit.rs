@@ -67,9 +67,33 @@ fn usb_mate(name: &str) -> Option<String> {
 #[derive(Default)]
 struct Part {
     properties: String,
+    passive_symbol: bool,
     omitted: bool,
     nets: Names,
     pins: BTreeMap<String, String>,
+}
+
+// Board footprints carry a model key, not the schematic symbol kind.
+// Only infer a two-terminal passive from a matching, intact library symbol.
+// Never infer a load from a reference prefix, a value or the board name.
+fn passive_model(data: &Value, key: &str) -> bool {
+    let bundle = &data["models"][key];
+    let facet = &bundle["manifest"]["facets"]["symbol"];
+    if facet["status"] != "ready" || facet["source"]["format"] != crate::library::SYMBOL_FORMAT {
+        return false;
+    }
+    let Ok(symbol) = crate::library::bundle_geometry(bundle, "symbol") else {
+        return false;
+    };
+    let pins = rows(&symbol["pins"]);
+    symbol["format"] == crate::library::SYMBOL_FORMAT
+        && matches!(
+            symbol["kind"].as_str(),
+            Some("resistor" | "inductor" | "capacitor")
+        )
+        && pins.len() == 2
+        && pins.iter().all(|pin| pin["electrical_type"] == "passive")
+        && crate::design::parts::digest(bundle) == key
 }
 
 impl Part {
@@ -229,18 +253,19 @@ impl Circuit {
             }
         }
         self.antenna(reference, part, connector);
-        let passive = contains_any(
-            props,
-            &[
-                "RESISTOR",
-                "CAPACITOR",
-                "INDUCTOR",
-                "电阻",
-                "电感",
-                "电容",
-                "磁珠",
-            ],
-        );
+        let passive = part.passive_symbol
+            || contains_any(
+                props,
+                &[
+                    "RESISTOR",
+                    "CAPACITOR",
+                    "INDUCTOR",
+                    "电阻",
+                    "电感",
+                    "电容",
+                    "磁珠",
+                ],
+            );
         if passive && part.nets.len() == 2 {
             self.passive_nets
                 .insert(reference.into(), part.nets.clone());
@@ -309,6 +334,7 @@ impl Circuit {
         let sch = sheet.unwrap_or(&Value::Null);
         let mut parts = BTreeMap::<String, Part>::new();
         let mut owners = BTreeMap::new();
+        let mut passive_models = BTreeMap::new();
         circuit.nets.extend(
             rows(&plan["required_nets"])
                 .iter()
@@ -324,7 +350,16 @@ impl Circuit {
                 match text(o, "type") {
                     "component" | "footprint" => {
                         owners.insert(text(o, "id"), name);
-                        parts.entry(name.into()).or_default().observe(data, o);
+                        let part = parts.entry(name.into()).or_default();
+                        part.observe(data, o);
+                        if o["type"] == "footprint" && o.get("symbol_kind").is_none() {
+                            let key = text(o, "model_key");
+                            if !key.is_empty() {
+                                part.passive_symbol = *passive_models
+                                    .entry(key)
+                                    .or_insert_with(|| passive_model(data, key));
+                            }
+                        }
                     }
                     "track" if o.get("antenna_keepout_nm").is_some() => {
                         circuit

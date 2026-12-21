@@ -54,6 +54,8 @@ A fresh installation uses [OpenBasics R1](library/open/README.md) offline. Its 1
 
 The CLI speaks newline-delimited JSON. Standalone batches use an independent session. An attached client reads the editor's current state and submits edit proposals for the operator to review. Keep the desktop connection file private.
 
+The current source supports [single-layer differential detours](docs/routing-workbench.md#同层差分绕障). The two traces can move together around staggered obstacles. The preview shows both lengths, skew, width and target gap. The search requires two parallel rows of pads and does not add vias.
+
 ## Companion tools and limits
 
 - The public macOS preview includes the CircuitCraft solver. For source builds, follow the [solver setup instructions](docs/circuit-simulation.md#准备本机引擎) to add circuit simulation.

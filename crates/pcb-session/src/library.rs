@@ -21,8 +21,9 @@ use std::path::{Component, Path, PathBuf};
 
 pub(crate) type Fallible<T> = Result<T, String>;
 pub(crate) const FACETS: [&str; 5] = ["symbol", "land", "body", "time", "freq"];
+pub(crate) const SYMBOL_FORMAT: &str = "pcbcraft.symbol/1";
 const FORMATS: [&str; 5] = [
-    "pcbcraft.symbol/1",
+    SYMBOL_FORMAT,
     "pcbcraft.land/1",
     "ISO 10303-21 STEP",
     "text/csv",
