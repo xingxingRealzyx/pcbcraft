@@ -1,140 +1,55 @@
-# 贡献流程
+# Contributing to PCBCraft
 
-`main` 永远可构建。所有改动走短生命周期分支 + PR，不直接推。
+[简体中文](#中文贡献指南) · [Install](INSTALL.md) · [Open issues](https://github.com/xingxingRealzyx/pcbcraft-public/issues)
 
----
+Development happens on the public `main` branch. Anyone can reproduce the [first example](README.en.md) from a clean checkout. No separate supplier repository or private keys are required.
 
-## 分支
+## Report a problem
 
-Trunk-based，不搞 `develop`：
+Search for related issues first. Give the release or commit, OS and architecture, smallest reproducer, expected result and actual output. Link a public example or write a synthetic fixture. Remove personal information, tokens, internal projects, restricted vendor models and raw customer data. Avoid posting details of an unpatched security issue publicly.
 
-```
-main                     永远可构建，可发版
- └── feat/xxx            短生命周期，合并后删除
-```
+## Prepare a change
 
-命名 `<type>/<简短描述>`，type 与提交类型一致：
+1. Fork this repository. Branch from the latest `main` with a short name such as `fix/input-validation`, `feat/analysis` or `docs/example`.
+2. Keep one change per pull request. Add a regression for a bug and update the relevant examples or protocol notes for a new behavior.
+3. For any UI or UX change, **edit and render the FigCraft source before coding**. Cover affected states and window sizes, keep the editable source and previews, then compare the running application with the design. For workbench changes, follow [AGENTS.md](AGENTS.md) and update the [design index](docs/ui-ux/Workbench.md). Run the desktop checks on macOS and use the bundled examples for public bug reports.
+4. Use a Conventional Commit title such as `fix(cli): 修复输入校验`. Use a Chinese subject without a trailing period, following the existing commit convention. Describe why the change matters and flag any breaking change with a migration path.
 
-| 前缀 | 用途 | 例 |
-|---|---|---|
-| `feat/` | 新能力 | `feat/kicad-pcb-parser` |
-| `fix/` | 修 bug | `fix/nm-overflow` |
-| `refactor/` | 不改行为 | `refactor/split-ir-types` |
-| `perf/` | 性能 | `perf/spatial-index` |
-| `docs/` | 只改文档 | `docs/agent-tool-surface` |
-| `test/` | 只改测试 | `test/gerber-roundtrip` |
-| `chore/` | 杂项 | `chore/bump-uuid` |
-| `ci/` | CI 配置 | `ci/add-macos-job` |
+## Run checks
 
-分支活过一周通常是拆得不够小。
+Run these commands in the repository root.
 
----
-
-## 提交信息
-
-Conventional Commits：
-
-```
-<type>(<scope>): <subject>
-
-<body>
-
-<footer>
+```sh
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+cargo run --locked -p xtask -- check-deps
 ```
 
-- **type**：`feat` `fix` `refactor` `docs` `perf` `test` `chore` `ci` `build`
-- **scope**：crate 名或模块，如 `pcb-ir`、`io`、`ci`
-- **subject**：中文，不加句号，一句话说清做了什么
-- **body**：说明**为什么**和**取舍**，不复述 diff
-- 破坏性变更加 `BREAKING CHANGE:`，并同步版本
+Keep integer nanometer geometry, dependency direction and headless access intact. Register new crates in the dependency checks. Changes to `AGENT.md`, `FORMAT.md` or `ROADMAP.md` require a dedicated PR with a rationale and any migration plan.
 
-一个提交做一件事。混了格式化改动和逻辑改动的提交会被打回。
+The [CI workflow](.github/workflows/ci.yml) also builds the Mac app. With Node.js 24 and the toolchain described in [Install](INSTALL.md), run these checks from the repository root.
 
----
-
-## PR
-
-- 标题与提交信息同格式
-- 描述按模板填全，尤其「为什么」和「验证」
-- **CI 全绿才能合并**：`fmt` / `clippy -D warnings` / `test` / `check-deps`
-- 合并方式：**squash**，保持 `main` 线性、一 PR 一提交
-- 合并后自动删除分支
-
-小步提交比大 PR 好。能拆成两个 PR 的，就拆。
-
----
-
-## 强制手段：没有
-
-团队只有两个人，不设分支保护，不上钩子，不加拦截。全靠约定：
-
-1. 改动走分支 + PR，合并用 squash
-2. **不为绕过红色 CI 而合并**
-3. 不强推 `main`
-4. 合并前确认 CI 绿
-
-代价是这四条只能靠自觉。其中只有一条真正常被破坏：
-
-> 「先合了再说，我本地跑过了」
-
-这是 `main` 变红的头号原因。CI 在 PR 上跑一次也就 20 秒，等它绿再合，比事后查为什么红了便宜得多。
-
-**如果哪天人多起来**，按这个清单开真保护（GitHub Pro 或仓库转公开）：
-
-- Require a pull request before merging（0 approvals）
-- Require status checks to pass：`check`
-- Require branches to be up to date before merging
-- Block force pushes
-- Require conversation resolution before merging
-
----
-
-## 本地检查
-
-提交前跑这四条，与 CI 一致：
-
-```bash
-cargo fmt --all
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-cargo run -p xtask -- check-deps
+```sh
+rustup target add wasm32-unknown-unknown
+npm ci --prefix frontend
+cd frontend
+npx --no-install playwright install chromium
+npm run test:ui
 ```
 
----
+## Submit a pull request
 
-## 架构约束
+Open a PR against public `main` and complete the [template](.github/pull_request_template.md). Include commands, results and any skipped checks with the reason. Review CLI behavior, saved file compatibility and undo. Preserve attribution in [third-party notices](THIRD_PARTY_NOTICES.md) for dependency changes. Submit only material you have permission to distribute under the applicable terms.
 
-这些不是风格偏好，是 `ROADMAP.md` 里的不可逆决策，违反要重写：
+Maintainers review changes on short-lived branches, wait for applicable checks to pass and squash merge. Keep `main` buildable. Do not push directly or force-push to `main`.
 
-| 约束 | 由什么保证 |
-|---|---|
-| 依赖方向单向 | `cargo run -p xtask -- check-deps` |
-| 新 crate 必须登记在 `xtask` 的 `ALLOWED` 表 | 同上，未登记即报错 |
-| 整数纳米坐标，零浮点几何 | `pcb-ir::Nm` 是唯一长度类型 |
-| `pcb-core` 不依赖 UI / 渲染后端 | code review（待补自动检查） |
-| 每个能力有 headless query 面 | code review（ROADMAP L7） |
+## 中文贡献指南
 
----
+PCBCraft 在本公开仓库的 `main` 分支开发。[安装与示例](INSTALL.md)无需私有器件库或签名密钥。
 
-## 设计变更
-
-改这三个文件必须单独开 PR，并在描述里说明理由：
-
-| 文件 | 为什么特殊 |
-|---|---|
-| `ROADMAP.md` | 阶段划分与 Gate，改它等于改项目方向 |
-| `FORMAT.md` | 文件格式是永久兼容包袱，改它要写迁移方案 |
-| `AGENT.md` | agent 接口是契约，改它会影响所有下游 |
-
-顺手改在这些文件的 PR 里混进去，会被要求拆出来。
-
----
-
-## 暂不要求
-
-以下等有第二个人再加：
-
-- 强制人工 review（现在 0 approval，只有 CI 门槛）
-- CODEOWNERS
-- 发布流程与 CHANGELOG
-- 语义化版本
+1. **反馈问题。** 先查已有 Issue。注明版本或提交号、系统、芯片、复现步骤、预期与实际结果。优先使用自建最小示例。请移除个人信息、凭据、内部工程和受限资料，勿在公开帖中披露未修复漏洞的利用细节。
+2. **准备改动。** 从最新 `main` 建立 `feat/`、`fix/`、`docs/` 等短期分支，一次 PR 处理一个问题。修复缺陷时补回归测试，行为变化时同步文档和示例。
+3. **先设计再实现。** 涉及 UI 或 UX 时先在 FigCraft 更新各入口、状态与窗口尺寸，渲染复核后再改代码。保留可编辑源稿和预览，最后对照应用实测。工作台改动遵循 [AGENTS.md](AGENTS.md)，并更新[设计索引](docs/ui-ux/Workbench.md)。在 macOS 上复核桌面与浏览器行为，优先用仓库示例复现问题。
+4. **本地验证。** 从仓库根目录运行上方[检查命令](#run-checks)。保持整数纳米几何、单向依赖和无界面查询能力。新增 crate 要登记在依赖检查中。更改 `AGENT.md`、`FORMAT.md` 或 `ROADMAP.md` 时单独发起 PR，说明理由及迁移方案。
+5. **提交与合并。** 标题采用 Conventional Commits 格式，例如 `fix(cli): 修复输入校验`。主题用中文，末尾不加句号。说明动机、兼容性与迁移方案。依赖变更需复查[第三方声明](THIRD_PARTY_NOTICES.md)。按 [PR 模板](.github/pull_request_template.md)列明执行结果和未验证项。检查通过后以 squash 方式合并，禁止直接推送或强推 `main`。

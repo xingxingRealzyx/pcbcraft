@@ -1,27 +1,50 @@
 # PCBCraft
 
+[English](README.en.md) · [安装与校验](INSTALL.md) · [GitHub Releases](https://github.com/xingxingRealzyx/pcbcraft-public/releases) · [贡献指南](CONTRIBUTING.md)
+
 [GPL-3.0-only](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md) · [官网](https://pcbcraft.ai/) · [EMCraft](https://github.com/xingxingRealzyx/emcraft-public) · [CircuitCraft](https://github.com/xingxingRealzyx/circuitcraft) · [ArrayCraft](https://github.com/xingxingRealzyx/arraycraft)
 
 [![ci](https://github.com/xingxingRealzyx/pcbcraft-public/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xingxingRealzyx/pcbcraft-public/actions/workflows/ci.yml)
 
 PCBCraft 是基于 Rust 和 Tauri 的原生电子设计工具。从原理图、器件库、2～64 层偶数铜层 PCB 到规则检查、制造文件、整板三维和过程回放均可独立运行。KiCad 用于生态兼容和可选的外部复核。
 
-## 从源码试用
+## 从源码画第一块板
 
-运行原生布线示例需要 Rust 和 Cargo，依赖可从公开注册表获取。示例在独立会话中运行，不需要器件仓库权限。
+使用 Git、rustup 和平台编译工具，仓库会选择 Rust 1.92.0。本仓库的 `main` 是公开开发主线。首次构建会下载依赖，下面的示例无需访问私有器件库。Apple 芯片 Mac 可按[安装指南](INSTALL.md)使用公开预览包。
 
 ```sh
+git clone https://github.com/xingxingRealzyx/pcbcraft-public.git
+cd pcbcraft-public
 cargo build --locked -p pcb-cli
-target/debug/pcb design --batch --fail-fast < docs/examples/routing.ndjson
+root="$PWD"
+out=$(mktemp -d)
+(
+  cd "$out" || exit 1
+  "$root/target/debug/pcb" design --batch --fail-fast < "$root/docs/examples/routing.ndjson" > steps.jsonl
+)
+ls "$out/fabrication"
 ```
 
-公开源码包含自建 [TimingParts 示例](docs/ui-ux/NE555-器件模型/README.md)、[31 种建库模板](library/README.md)与 [S31 有线开发板演示](docs/examples/s31/README.md)。正式器件库、供应商模型和内部工程单独管理。可按[本地演示库](docs/parts-library.md#本地演示库)在隔离目录体验建库、选件和放置。
+[七步示例](docs/examples/routing.ndjson)在 30 × 20 mm 双层板上放置两个焊盘，布设一段宽 0.50 mm、长 10 mm 的走线。检查通过后，输出目录中应有 6 份教学 Gerber 和 1 份清单。请勿直接投产。
+
+## 离线选件
+
+首次使用时，桌面与 CLI 可直接读取 [OpenBasics R1](library/open/README.md) 的 124 项自建通用器件。已有自有库优先。以下命令用于查看内置库中的 0603 电阻。
+
+```sh
+target/debug/pcb parts list --query '0603 10k'
+target/debug/pcb parts inspect --part-id R_0603_10K
+```
+
+OpenBasics 涵盖电阻、电容、电感、LED、2.54 mm 排针和测试点，不含厂商订货号或实测模型。用于实物设计前请按实际器件核对尺寸、焊盘和极性。
+
+公开源码包含自建 [TimingParts 示例](docs/ui-ux/NE555-器件模型/README.md)、[31 种建库模板](library/README.md)与 [S31 有线开发板演示](docs/examples/s31/README.md)。私有器件库、供应商模型和内部工程单独管理。可按[本地演示库](docs/parts-library.md#本地演示库)在隔离目录体验建库、选件和放置。
 
 快速开始请看[原生多层板工作流](./docs/native-eda.md)，包括命令行示例、界面入口、验证范围和当前限制。
 
 ## 当前进展与后续计划
 
-**0.1.0 · 内测**（2026-12-18）。按[套件规划](https://pcbcraft.ai/)估计，面向正式版的功能完成度约 **80%**。具体工程能否投产取决于该工程的验收证据。
+**0.1.0 · 公开预览**。具体工程能否投产取决于该工程的验收证据。
 
 原理图与 PCB 同步、AI 布局布线、差分通道保护、DRC、板级信号与电源完整性筛查、热仿真、三维预览和制造文件导出均可用。工作台可调用 CircuitCraft 做电路分析，设计流程可用 EMCraft 复核天线，PCB 贴装数据可导入 ArrayCraft。
 
@@ -40,7 +63,7 @@ target/debug/pcb design --batch --fail-fast < docs/examples/routing.ndjson
 
 在新建 PCB、工程模板或原理图转板时选择 2、4、6 至 64 的偶数铜层。通过「设计 → 叠层管理」查看或编辑铜层用途、层高、铜厚和介电常数。详见[叠层与过孔](./docs/native-eda.md#叠层与过孔)。
 
-打开原生原理图，从「设计 → [原理图电路仿真](./docs/circuit-simulation.md)」核对器件和支路边界。安装本机 CircuitCraft 后，可运行直流工作点、直流扫描、交流扫频和瞬态分析，查看电压与电流波形。CircuitCraft 0.3.0 还支持[参数扫描、容差角点和蒙特卡洛](docs/circuit-simulation.md#参数研究)，可导出样本和标称波形。CircuitCraft 0.6.0 新增[噪声分析](docs/circuit-simulation.md#噪声分析)，可查看输出和输入等效频谱、带内有效值，按噪声贡献回到原理图定位器件。
+打开原生原理图，从「设计 → [原理图电路仿真](./docs/circuit-simulation.md)」核对器件和支路边界。公开 macOS 预览包已附带 CircuitCraft。源码构建可按[引擎准备说明](docs/circuit-simulation.md#准备本机引擎)单独安装。引擎可运行直流工作点、直流扫描、交流扫频和瞬态分析，查看电压与电流波形。CircuitCraft 0.3.0 还支持[参数扫描、容差角点和蒙特卡洛](docs/circuit-simulation.md#参数研究)，可导出样本和标称波形。CircuitCraft 0.6.0 新增[噪声分析](docs/circuit-simulation.md#噪声分析)，可查看输出和输入等效频谱、带内有效值，按噪声贡献回到原理图定位器件。
 
 打开原生 PCB 后，可在「设计」菜单中配置[设计规则和布线检查](./docs/rules.md)，或选择「信号、电源与热仿真」运行[板级仿真](./docs/simulation.md)。大板可用 WebGL2 加速铜层绘制，状态栏显示实际渲染后端。信号阶跃和直流压降由 CPU 求解，macOS 可用 Metal 加速磁近场和稳态热计算。结果适用于方案筛查和改线对比。
 
@@ -79,7 +102,7 @@ open ../../target/release/bundle/macos/PCBCraft.app
 
 ### 文档与器件
 
-[自有器件库](docs/parts-library.md) 支持从立创 EDA、KiCad 和原生文件制作候选器件。单件保存为 `.PcbPart`，发布库为 `.IntLib`。普通查询仅使用本地缓存，未安装时显示空清单。有读取权限的用户可显式同步正式库。可在原理图和 PCB 上按位号检查来源及五类模型。
+[自有器件库](docs/parts-library.md) 支持从立创 EDA、KiCad 和原生文件制作候选器件。单件保存为 `.PcbPart`，发布库为 `.IntLib`。普通查询优先使用已安装的自有库，新装使用内置基础库。可在原理图和 PCB 上按位号检查来源及五类模型。
 
 | 文档 | 可以完成的工作 |
 |---|---|

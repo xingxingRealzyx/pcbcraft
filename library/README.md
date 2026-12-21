@@ -1,4 +1,8 @@
-# PCBCraft 建库模板指纹
+# PCBCraft 器件库
+
+[OpenBasics](open/README.md) 是公开版可离线选用的基础库。它包含独立参数表、生成方法、原生 IntLib 和发布清单。已有其他授权库的安装继续使用原有渠道。
+
+## 建库模板指纹
 
 [baseline.json](baseline.json) 记录 `pcbcraft-native` 的版本和每种建库模板的模型包指纹。第 1 版共 31 项，全部为 `unreviewed`。用于复核添加来源信息前的模板内容。模板仅供制作候选库，不允许直接放置。正式选件只使用[自有器件库](../docs/parts-library.md)。引脚、焊盘、安装方向和选型仍待核对。图纸内的自定义模型及导入库不在这张清单中。
 

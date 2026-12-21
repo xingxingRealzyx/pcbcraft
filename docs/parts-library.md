@@ -1,6 +1,10 @@
 # 建立和使用自有器件库
 
-源码构建默认离线查询正式库。没有缓存和随包快照时，打开器件选择器或执行 `pcb parts list` 会得到空清单。程序不会自动连接私有仓库，也不会把未审核模板、示例库或旧图纸里的器件列为正式器件。
+公开版首次打开器件选择器或执行 `pcb parts list` 即可离线使用 [OpenBasics](../library/open/README.md)。首版提供 124 款通用器件，涵盖电阻、电容、电感、LED、排针及测试点。无需账号、Git 或手动安装。正常查询不会联网，不会覆盖已安装的授权库。建库模板、示例库或旧图纸里的器件仍需经过独立发布才能选用。
+
+公开版将原生 IntLib 和发布清单编入程序，首次读取时校验摘要、资源、几何和引脚映射。内嵌版本的 `commit` 为 null，可通过 `release_revision` 和 `library.sha256` 标识版本。通用器件没有厂商料号、原厂图纸复核或实物适配承诺，投产前请自行核对。
+
+仅点击「同步器件库」或运行 `pcb parts sync` 时才需 Git 和网络。公开渠道从 `xingxingRealzyx/pcbcraft-public` 的 `main` 读取 `library/open/`，缓存位于用户目录下的 `.pcbcraft/github/xingxingRealzyx/pcbcraft-public/`。显式同步拒绝降版、同版本更换内容或发布空清单。已同步的版本会保留到下次主动同步。同步失败保留原版本，已安装缓存损坏时会报错，不会静默改用另一套器件。
 
 ## 本地演示库
 
@@ -24,9 +28,9 @@ npm ci --prefix frontend
 
 退出演示后执行 `unset PCBCRAFT_LIBRARY_HOME PCB`。普通构建不读取隔离库环境变量。演示器件只供测试，生产前需要独立复核。
 
-## 已授权的正式库
+## 已安装的独立授权库
 
-正式库由维护者独立管理，不随本仓库分发。仅点击「同步器件库」或执行 `pcb parts sync` 时才从预设私有仓库 `xingxingRealzyx/pcbcraft-library` 的 `main` 分支获取发布清单。已授权的套件包也可带有固定快照，首次离线使用时会验证编译时锁定的版本、SHA-256 和原生器件。
+独立授权库由维护者另行管理，不随本仓库分发。若原有用户目录下已有 `.pcbcraft/github/xingxingRealzyx/pcbcraft-library/release.json`，或授权套件编译时锁定了私有快照，则沿用该渠道，优先读取已安装版本。仅点击「同步器件库」或执行 `pcb parts sync` 时才从 `xingxingRealzyx/pcbcraft-library` 的 `main` 分支获取发布清单。授权套件在没有缓存时会验证随包快照的版本、SHA-256 和原生器件。
 
 初次同步后，可离线使用上次核对过的版本。使用「同步器件库」或 `pcb parts sync` 获取更新。`parts.list` 返回仓库、提交、清单版本、库名、库摘要和可用器件。原理图、PCB 的实例来自内嵌的模型快照。更换正式库不会自动改图、换料或替换焊盘。
 
@@ -34,7 +38,7 @@ npm ci --prefix frontend
 
 同步使用本机 Git 的非交互 HTTPS 凭证。可以通过 `GIT_TERMINAL_PROMPT=0 git ls-remote https://github.com/xingxingRealzyx/pcbcraft-library.git refs/heads/main` 检查。返回提交号表示该终端可以读取仓库。若桌面与终端结果不同，检查启动环境能否访问同一 Git 和凭证助手。请勿把访问令牌写入工程或清单。
 
-## 正式库中的 STEP
+## 独立授权库中的 STEP
 
 若同步的正式器件已内嵌三维实体，桌面和 CLI 可直接放置和导出带 STEP 的原生单件，无需单独安装三维补充包。
 
@@ -59,13 +63,13 @@ pcb parts inspect --part-id C55601453
 
 ```sh
 pcb parts list --category "无源器件/贴片电阻" --query "0603 10k"
-pcb parts list --query "USB-C GCT"
-pcb parts inspect --part-id C25804
+pcb parts list --query "Pin header"
+pcb parts inspect --part-id R_0603_10K
 ```
 
 分类筛选包含该目录及全部子目录。查询词按空白拆分，允许在编号、名称、默认值、封装、符号类型、分类、厂商及型号等不同字段分别命中。各词须全部命中，英文字母不区分大小写。桌面选件器可直接输入 `电阻 0603 10k`。未分类的旧器件仍可从全库检索。
 
-正式库缺件时，在器件仓库的 `CATALOG.md` 或 `candidates/` 中查重，也可运行 `python3 tools/catalog.py find 电阻 0603 10k`。候选目录按器件类型与封装分层。单件的 `origin.category` 与它所在的相对目录一致，例如 `无源器件/贴片电阻/0603`。分类会随原生单件和集成库一起保存，移动分类后需核对新指纹。正式库仍按下文的完整快照发布。
+OpenBasics 缺件时，可按[复现与扩展说明](../library/open/README.md)准备候选版。独立授权库的维护者可以在对应仓库的 `CATALOG.md` 或 `candidates/` 中查重，也可运行 `python3 tools/catalog.py find 电阻 0603 10k`。候选目录按器件类型与封装分层。单件的 `origin.category` 与它所在的相对目录一致，例如 `无源器件/贴片电阻/0603`。分类会随原生单件和集成库一起保存，移动分类后需核对新指纹。正式库仍按下文的完整快照发布。
 
 ## 导入和建库
 
@@ -176,6 +180,8 @@ pcb parts import --format pcbcraft --part-id J-test --path Socket.PcbPart \
 `parts.inspect` 和 `parts.audit` 的每一个位号可读到 `land_review`。工程只依据随库发布、随实例保存的资料复核。候选目录新加的参考不会自动改变既有正式库和板图。发布复核通过的新版本后，按常规流程同步并重新绑定。
 
 ## 审核和发布
+
+公开版 OpenBasics 使用本仓库的[参数表和复现测试](../library/open/README.md)，发布路径是 `library/open/`，只接受完整的 IntLib。以下流程适用于独立授权库。
 
 1. 将有分发权的原始资料放入器件仓库的 `sources/`，待评审器件放入 `candidates/`。用料号和修订号区分版本。检查符号方向、引脚电气类型、一脚位置、同名焊盘、孔径与开槽、层面、阻焊与钢网余量。按资料核对外形和禁布区。逐项确认三维及仿真模型是否真实可用。
 2. 由维护者把已通过评审的器件编成完整的 `release/PCBCraft.IntLib`。每次发布都是完整快照。保留既有器件时将它们一起编入。原生单件可通过 `pcb parts export --part-id ID --path Part.PcbPart` 从活跃库导出。
