@@ -10,6 +10,8 @@ mod import;
 mod land_review;
 mod managed;
 mod native;
+#[cfg(test)]
+mod open;
 mod origin;
 pub(super) mod precision;
 mod provenance;

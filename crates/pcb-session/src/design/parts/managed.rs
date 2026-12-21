@@ -88,6 +88,9 @@ struct Snapshot {
 impl Snapshot {
     fn read(path: &Path, fallback: &str) -> Fallible<Self> {
         let (file, bytes) = storage::read_with_bytes(path)?;
+        Self::from_file(file, bytes, fallback)
+    }
+    fn from_file(file: storage::DesignFile, bytes: Vec<u8>, fallback: &str) -> Fallible<Self> {
         if file.kind != "intlib" {
             return Err("只能启用 PCBCraft 原生 IntLib 集成器件库".into());
         }
@@ -118,6 +121,17 @@ impl Snapshot {
         output["bundles"] = self.data["bundles"].take();
         Ok(output)
     }
+}
+
+// Apply the same document, pin map, origin and geometry checks to compiled-in
+// bytes as to any installed IntLib. Never write a fallback into a user's cache.
+pub(super) fn embedded(bytes: &[u8], expected: &str) -> Fallible<Value> {
+    if sha(bytes) != expected {
+        return Err("内嵌器件库与发布摘要不符".into());
+    }
+    let file: storage::DesignFile = serde_json::from_slice(bytes).map_err(disk)?;
+    file.check()?;
+    Snapshot::from_file(file, bytes.to_vec(), "")?.into_library()
 }
 
 // Keep only the last verified library. Cache no desktop/session metadata or

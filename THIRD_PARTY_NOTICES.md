@@ -1,9 +1,9 @@
 # Third-party notices
 
-This is a source release. Build tools obtain dependency sources separately.
+The build obtains dependencies separately. The macOS preview contains compiled dependencies. SOURCE.txt in that preview identifies the corresponding source revision and bundled solver.
 The table includes every external Cargo package in Cargo.lock (including test and target-specific dependencies) and production npm dependencies in frontend/package-lock.json. Each package retains its own license terms. Identical texts share a file. If the package did not ship a top-level license file, the index includes an upstream notice or an applicable standard license text. Review the corresponding upstream sources before distributing a compiled product.
 
-Bundled Newstroke glyphs are credited in [NEWSTROKE-LICENSE.txt](crates/pcb-render/assets/NEWSTROKE-LICENSE.txt). The optional STEP import uses [occt-import-js](https://github.com/kovacsv/occt-import-js) and [Open CASCADE Technology](https://dev.opencascade.org/resources/licensing). No compiled WASM library is shipped here.
+Bundled Newstroke glyphs are credited in [NEWSTROKE-LICENSE.txt](crates/pcb-render/assets/NEWSTROKE-LICENSE.txt). The optional STEP import uses [occt-import-js](https://github.com/kovacsv/occt-import-js) and [Open CASCADE Technology](https://dev.opencascade.org/resources/licensing). The macOS preview includes the WebAssembly build of occt-import-js 0.0.23. See [its build instructions and source](https://github.com/kovacsv/occt-import-js/tree/c2148e54b456b571238d35cac037d304053d64b2), [the pinned OCCT source](https://github.com/Open-Cascade-SAS/OCCT/tree/d2abb6d844231cb8f29be6894440874a4700e4a5), [LGPL-2.1](third-party/LICENSE_LGPL_21.txt) and the [OCCT exception](third-party/OCCT_LGPL_EXCEPTION.txt). To rebuild the app with a modified STEP reader, run npm ci in frontend, replace the generated JS and WASM under node_modules/occt-import-js/dist, then rebuild the desktop target using the source instructions.
 
 | Source | Package | Declared license | Texts |
 |---|---|---|---|
