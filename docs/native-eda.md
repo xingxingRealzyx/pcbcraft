@@ -32,7 +32,7 @@ pcb board analysis --open Core8.PcbDoc --layer In1.Cu --reference-layer In2.Cu -
 6. 可分网试算多层自动布线。网格越细，内存和时间开销越大。大板会先在飞线附近寻路，必要时扩大范围；单次窗口限制为 150 万格、总计 400 万次节点展开，单条最多 26 万次。端点范围超过网格预算时，可分段布线或调整网格。布线顺序按网络列表和端点距离确定，预览与提交使用相同几何规则。无法完成的网络保留飞线，可分批重试。
 7. 在指定铜层覆铜，必要时移除孤岛。重铺按板边、异网铜箔、孔和禁布区裁切。去孤岛判定每个铜片是否接触同网铜图元，仍应复查地回流路径。缝合过孔按阵列生成，须检查实际是否连通。
 8. 运行「设计 → 制造输出与规则检查」。原生 DRC 计算开放端点、短路、铜间距、孔间距、过孔环宽、最小线宽和板边界。制造导出默认勾选阻止有错误的板。输出到新文件或新目录。严格导出对重铺后的同一版几何执行检查并生成制板文件。
-9. 「设计 → 整板 3D 与渲染」导出 PNG、GLB、装配检查 JSON 和旋转视频。使用绑定的 STEP、内置参数化外形或显式占位模型。干涉检查基于包围盒。「工具 → 设计过程与回放」按文档记录二维画布修订，支持暂停、导入导出、视频。记录保存在内存，单文档最多 180 帧、24 MiB，关闭前请导出。
+9. 「设计 → 整板 3D 与渲染」导出 PNG、GLB、装配检查 JSON 和旋转视频。使用绑定的 STEP、内置参数化外形或显式占位模型。旋转包围盒初筛后，对具备 STEP 模型的候选对执行[网格接触与包含检查](cli-render.md#装配检查图片与模型)。「工具 → 设计过程与回放」按文档记录二维画布修订，支持暂停、导入导出、视频。记录保存在内存，单文档最多 180 帧、24 MiB，关闭前请导出。
 
 ### 整板预览选色
 
@@ -69,6 +69,10 @@ JSON
 
 | 命令 | 用途与边界 |
 |---|---|
+| document.compare | [图纸与工程评审](engineering-review.md)，支持已保存快照、另一张已打开图纸及本工程内已打开图纸 |
+| sheet.channels / sheet.variants | [更新子图通道和选择装配变体](sheet-channels.md)，预检通过后提交 |
+| sheet.model_coverage | [逐件检查](circuit-simulation.md#模型覆盖与实板工程复核)模型、端口映射与缺项 |
+| board.panel | [拼板与制造图](panelization.md)，核对工艺和预览指纹后导出到新目录 |
 | project.create | 使用 name、template 和可选 unit 建立工程。template 可选 sheet、two_layer、multi_layer 或 multi_sheet，unit 可选 mm 或 mil。多页模板建立主图、电源页、I/O 页和板图 |
 | project.link_board | 传入原理图 expected_revision、目标 board_id、board_revision 和 preview。先预检实例、位号及模型，再按相同修订更新来源关联 |
 | document.recover_copy | 传入 name、kind（sch 或 pcb）和原生文档的 data 对象。在新文档中恢复，分配独立标识并清除工程与原理图来源关联 |
@@ -84,7 +88,7 @@ JSON
 | board.rules_report / cleanup | 查询指定网络和层的生效规则，预览和执行冗余线清理 |
 | board.route / reroute_track | 首选、继承、手动和智能缩颈布线。拖动受阻后可预览保留两端的[局部重布](rules.md#拖动受阻后的局部重布) |
 | board.width_review / width_trial | [复核走线宽度](rules.md#复核试算与提交)、连续路径及缩颈。可在副本上同时试算规则、批量调宽与折点补偿 |
-| board.route_pair / tune | 同层、两端成行或成列的差分对，支持不等距扇出与[成对绕障](routing-workbench.md#同层差分绕障)，及水平或垂直单段的蛇形调长 |
+| board.route_pair / tune | 两端成行或成列的差分对，支持不等距扇出、[同层绕障](routing-workbench.md#同层差分绕障)、[成对换层](routing-workbench.md#跨层差分绕障)和水平或垂直单段的[交互式调长](routing-workbench.md#交互式蛇形调长) |
 | board.autoroute | grid 多层有界搜索或 walkaround 逐条绕障。没有全局拆线重布保证 |
 | board.analysis | 同层去重铜长、估计延时与裸微带阻抗。按连续参考面假设，忽略分支路径和过孔时延。公式参考 [NI Ultiboard User Guide，第 188 页](https://download.ni.com/support/manuals/374488a.pdf#page=188) |
 | board.connectivity / drc / export | 物理连接分组、规则检查与原生 Gerber X2、Excellon、贴片 CSV、SVG、机械 STEP。无贴装的面不生成空钢网层 |
@@ -99,6 +103,6 @@ JSON
 
 - 原生设计文档独立运行。KiCad 作为文件交换格式或显式选择的外部检查工具。直接编辑导入板时，完整项目规则、重铺和派生制造输出仍可调用 kicad-cli。指定 engine=pcbcraft 可以检查导入板的当前投影，报告会说明省略的外部规则。
 - 原生 STEP 输出供板框、孔槽和位置核对。器件使用外形包络，缺高度时用 1 mm 并报告警告。GLB 的参数化器件和 STEP 包络不能代替厂商公差数据。
-- 新建与网格布线回归覆盖 2 至 64 的全部偶数层数，另有高层数过孔、层间规则、制造与仿真样板。跨层差分绕障和相位调节、层次化设计、三维场求解及板厂完整 DFM 仍待扩展。通过本地 DRC 后还需独立检查器件数据、制造工艺与样板。
+- 新建与网格布线回归覆盖 2 至 64 的全部偶数层数，另有高层数过孔、层间规则、制造与仿真样板。任意多次换层和差分相位调节、替代料变体、三维场求解及板厂完整 DFM 仍待扩展。通过本地 DRC 后还需独立检查器件数据、制造工艺与样板。
 
 运行 `cargo test -p pcb-session --test native_eda` 和 `npm --prefix frontend run test:ui` 可回归关键路径。UI 测试需要 Chromium，可用 PCBC_CHROMIUM 指定可执行文件。

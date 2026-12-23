@@ -3,7 +3,9 @@ mod diagnostics;
 mod fabrication;
 mod native;
 mod release;
+pub(super) use fabrication::{panel_cam, profile_points as panel_outline};
 pub use release::validate_manufacturing;
+pub(super) use release::{panel_pack, panel_process};
 #[cfg(test)]
 mod tests;
 

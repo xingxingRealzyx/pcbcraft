@@ -227,7 +227,7 @@ fn stack(profile: &Value, settings: &Value, out: &mut Vec<Value>) -> Value {
         "unplated_slot_nm":limit("unplated_slot_nm"),"impedance_pct":limit("impedance_pct")})
 }
 
-pub(super) fn inspect(data: &Value, settings: &Value) -> Result<Value, String> {
+pub(in crate::design) fn inspect(data: &Value, settings: &Value) -> Result<Value, String> {
     let settings = options(settings)?;
     let mut diagnostics = vec![];
     let profile = stackup::profile(data);

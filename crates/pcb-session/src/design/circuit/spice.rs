@@ -10,6 +10,8 @@ use std::{
     sync::Arc,
 };
 
+pub(super) mod structure;
+
 const INDEX_FORMAT: &str = "craft.models/1";
 const MODEL_FORMAT: &str = "craft.model/1";
 
@@ -85,6 +87,13 @@ pub(super) struct Model {
     pub ports: Vec<Port>,
     #[serde(skip)]
     pub definition: String,
+    pub subcircuit_count: usize,
+    #[serde(skip)]
+    pub definitions: Vec<String>,
+    #[serde(skip)]
+    pub noise: Vec<String>,
+    #[serde(skip)]
+    pub expansion: [usize; 3],
 }
 
 fn digest(bytes: &[u8]) -> String {
@@ -119,53 +128,31 @@ fn identifier(s: &str) -> bool {
     !s.is_empty()
         && s.len() <= 128
         && s.bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"_+-.".contains(&b))
+            .all(|b| b.is_ascii_alphanumeric() || b"_+-./[]#".contains(&b))
 }
 
-// Exactly one isolated subcircuit. Its external pins must match the reviewed
-// declaration in order. CircuitCraft validates every interior statement.
-fn validate_body(data: &Data, body: &str) -> Result<()> {
-    let bad = "SPICE 文件须为独立 .subckt，入口、引脚顺序与模型声明一致";
-    let mut lines = body
-        .lines()
-        .map(str::trim)
-        .filter(|s| !s.is_empty() && !s.starts_with('*'));
-    let mut header = lines.next().ok_or(bad)?.split_whitespace();
-    let token = |s: Option<&str>, target: &str| s.is_some_and(|v| v.eq_ignore_ascii_case(target));
+// Only complete, closed call graphs whose root matches the reviewed pin
+// declaration may enter a deck. Static checks never grant library approval.
+fn validate_body(data: &Data, body: &str) -> Result<structure::Inspection> {
+    let parsed = structure::inspect(body, &data.entry_point);
     if !identifier(&data.entry_point)
         || data.ports.len() < 2
-        || !token(header.next(), ".subckt")
-        || !token(header.next(), &data.entry_point)
-        || !data
+        || parsed.ports.len() != data.ports.len()
+        || !parsed
             .ports
             .iter()
-            .all(|p| identifier(&p.name) && token(header.next(), &p.name))
-        || header.next().is_some()
+            .zip(&data.ports)
+            .all(|(name, p)| identifier(&p.name) && name.eq_ignore_ascii_case(&p.name))
     {
-        return Err(bad.into());
+        return Err("SPICE 入口、引脚顺序须与模型声明一致".into());
     }
-    let mut end = lines.next_back().ok_or(bad)?.split_whitespace();
-    if !token(end.next(), ".ends")
-        || end
-            .next()
-            .is_some_and(|v| !v.eq_ignore_ascii_case(&data.entry_point))
-        || end.next().is_some()
-    {
-        return Err(bad.into());
+    if let Some(problem) = parsed.problem {
+        return Err(format!(
+            "不允许使用该 SPICE 结构 · 第 {} 行 · {}",
+            problem.line, problem.code
+        ));
     }
-    for s in lines {
-        let prefix = s.split_whitespace().next().unwrap_or("");
-        if !matches!(
-            prefix.as_bytes()[0].to_ascii_lowercase(),
-            b'r' | b'c' | b'l' | b'e' | b'm' | b'q' | b'a' | b'd'
-        ) && !prefix.eq_ignore_ascii_case(".model")
-        {
-            return Err(format!(
-                "不允许在器件模型中加入指令、外部激励或其他子电路 · {prefix}"
-            ));
-        }
-    }
-    Ok(())
+    Ok(parsed)
 }
 
 pub(super) struct Library {
@@ -280,7 +267,7 @@ impl Library {
             return Err(format!("{id} SPICE 文件 SHA-256 不符"));
         }
         let definition = String::from_utf8(raw).map_err(|_| "SPICE 文件不是 UTF-8")?;
-        validate_body(&d.data, &definition)?;
+        let parsed = validate_body(&d.data, &definition)?;
         let model = Arc::new(Model {
             entry_point: d.data.entry_point,
             source: d.source,
@@ -293,7 +280,11 @@ impl Library {
             reviewer: reviewer.clone(),
             evidence: evidence.clone(),
             ports: d.data.ports,
-            definition,
+            definition: parsed.normalized,
+            subcircuit_count: parsed.count,
+            definitions: parsed.definitions,
+            noise: parsed.noise,
+            expansion: [parsed.visits, parsed.bytes, parsed.bindings],
         });
         self.loaded.insert(id.to_string(), Arc::clone(&model));
         Ok(Some(model))

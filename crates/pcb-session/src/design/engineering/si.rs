@@ -79,6 +79,17 @@ enum PathModel {
 }
 
 fn extract(data: &Value, net: &str, from: &str, to: &str, model: PathModel) -> Result<Route> {
+    extract_with_ids(data, net, from, to, model, None)
+}
+
+fn extract_with_ids(
+    data: &Value,
+    net: &str,
+    from: &str,
+    to: &str,
+    model: PathModel,
+    mut ids: Option<&mut Vec<String>>,
+) -> Result<Route> {
     let graph = power::network(data, net)?;
     let layers = stackup::names(data);
     let depths = stackup::positions_nm(data, &layers);
@@ -148,6 +159,9 @@ fn extract(data: &Value, net: &str, from: &str, to: &str, model: PathModel) -> R
         let (last, idx) =
             previous[tip].ok_or_else(|| format!("网络 {net} 从 {from} 到 {to} 没有连续铜路径"))?;
         let link = &graph.links[idx];
+        if let Some(list) = &mut ids {
+            list.push(link.object_id.clone());
+        }
         let via = (link.drill_nm > 0).then_some(&link.object_id);
         vias += usize::from(via.is_some() && via != last_via);
         last_via = via;
@@ -174,6 +188,77 @@ fn extract(data: &Value, net: &str, from: &str, to: &str, model: PathModel) -> R
         branches,
     })
 }
+
+/// Review the same physical sections as tree SI without generating a waveform.
+/// The graph must cover both entire nets even though only the endpoint routes
+/// contribute to the mismatch.
+pub(in crate::design) fn endpoint_paths(
+    data: &Value,
+    ends: [[&str; 3]; 2],
+    reference_net: &str,
+) -> Result<(Value, i64)> {
+    let extract_side = |[net, from, to]: [&str; 3]| -> Result<_> {
+        let mut ids = vec![to.to_owned()];
+        let route = extract_with_ids(
+            data,
+            net,
+            from,
+            to,
+            PathModel::Electrical { shunt: Some(0.) },
+            Some(&mut ids),
+        )?;
+        ids.push(from.to_owned());
+        ids.reverse();
+        let mut seen = HashSet::new();
+        ids.retain(|id| !id.is_empty() && seen.insert(id.clone()));
+        Ok((route, ids))
+    };
+    let (main, main_ids) = extract_side(ends[0])?;
+    let (other, other_ids) = extract_side(ends[1])?;
+    check_pair(data, ends[0][0], ends[1][0])?;
+    let profiles = Profiles::read(data, &json!({"ground_net": reference_net}))?;
+    let positive = Line::build(&profiles, &main, &other.sections)?;
+    let negative = Line::build(&profiles, &other, &main.sections)?;
+    let describe = |route: &Route, line: &Line, ids: Vec<String>| {
+        let via_nm = (route
+            .sections
+            .iter()
+            .filter(|s| s.via)
+            .map(|s| s.length())
+            .sum::<f64>()
+            * NM)
+            .round() as i64;
+        let length_nm = (line.length * NM).round() as i64;
+        let roots = line
+            .shunts
+            .junctions
+            .iter()
+            .map(|&(_, id)| id)
+            .collect::<HashSet<_>>();
+        let count = line
+            .shunts
+            .legs
+            .iter()
+            .filter(|(id, ..)| roots.contains(id))
+            .count();
+        json!({"object_ids": ids, "length_nm":length_nm,
+            "planar_nm":length_nm-via_nm,"via_nm":via_nm, "via_count":line.vias,
+            "delay_ps":line.delay, "branch_count":count,
+            "branch_nm":(line.shunts.length * NM).round() as i64})
+    };
+    let delta = ((positive.length - negative.length).abs() * NM).round() as i64;
+    Ok((
+        json!({
+            "positive":describe(&main, &positive, main_ids),
+            "negative":describe(&other, &negative, other_ids),
+            "skew_ps":(positive.delay - negative.delay).abs(),
+            "stackup":profiles.report(&main,&other)?,
+            "length_delta_nm":delta,
+        }),
+        delta,
+    ))
+}
+
 /// One extraction with the branch model visits every copper segment and
 /// pad, rejecting islands and loops. No waveform is solved in DRC.
 pub(super) fn supports_tree(data: &Value, net: &str, from: &str, to: &str) -> bool {

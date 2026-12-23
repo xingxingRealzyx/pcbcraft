@@ -48,16 +48,16 @@ OpenBasics 涵盖电阻、电容、电感、LED、2.54 mm 排针和测试点，�
 
 原理图与 PCB 同步、AI 布局布线、差分通道保护、DRC、板级信号与电源完整性筛查、热仿真、三维预览和制造文件导出均可用。工作台可调用 CircuitCraft 做电路分析，设计流程可用 EMCraft 复核天线，PCB 贴装数据可导入 ArrayCraft。
 
-当前源码支持[同层差分成对绕障](docs/routing-workbench.md#同层差分绕障)。两根线能一起绕开交错障碍，预览可核对每根线的长度、线宽和目标间距。
+从[工程评审](docs/engineering-review.md)进入完整工作流。原理图支持[层次通道与装配变体](docs/sheet-channels.md)，布线工作台支持[跨层差分绕障](docs/routing-workbench.md#跨层差分绕障)和[交互式蛇形调长](docs/routing-workbench.md#交互式蛇形调长)。交付时可对比同一工程内已打开图纸的变更、核对 [STEP 网格](docs/cli-render.md#装配检查图片与模型)，并导出[拼板与制造图](docs/panelization.md)。
 
 [Orion S31 双层板](https://pcbcraft.ai/cases/orion-s31/)已实现零飞线、零 DRC 错误和警告。天线预览未达到带内目标，外观、制造预检和需求确认仍有待处理项，整板保持 **HOLD**。这块板用于复验设计流程，尚未获准投产。
 
-| 阶段 | 下一步与验收重点 |
-| --- | --- |
-| P2 真实器件 | 接入公共库复核过的有源器件模型，在 ESP32-S31 开发板电源支路上核对引脚映射、波形和模型适用范围。缺少可选模型时保留设计与选件能力。 |
-| P3 设计工作台 | 补齐层次化原理图、多通道复用、设计变体、复杂差分绕障与交互式蛇形等长。用多块复杂板持续比较连通率、规则违规、差分偏斜和失败回滚。 |
-| P3 工程交付 | 扩展拼板与工艺边、制造图、真实器件干涉检查和工程版本对比，整理协作流程并更新路线图。 |
-| P4 分发 | 配合套件验证签名安装、升级回退和跨平台构建。 |
+| 阶段 | 已有能力 | 仍需验证或扩展 |
+| --- | --- | --- |
+| P2 真实器件 | [逐件检查、层次模型和结构预检](docs/circuit-simulation.md#外部模型预检)，[TPS62162 独立启动验证](docs/tps62162-reference.md) | 原生参数化厂商模型、入库复核、实际负载与瞬态工况验证 |
+| P3 设计工作台 | 子图显式更新、通道端口映射、选装变体、[成对多次换层](docs/routing-workbench.md)、调长与[端点路径复核](docs/pair-path.md) | 替代料变体、跨多个绕行层搜索、实测时延与回流验证 |
+| P3 工程交付 | 同向拼板、工艺边、制造图、STEP 干涉筛查和版本评审 | 混拼、整拼贴装、机械公差及关闭图纸的历史比较 |
+| P4 分发 | [本地升级回退演练](INSTALL.md#本地升级与回退验证)与 [Windows 和 Linux 构建矩阵](.github/workflows/native-builds.yml) | Developer ID 签名、公证、套件实际升级及跨平台原生发布验证 |
 
 ## 设计工作流
 
@@ -200,7 +200,7 @@ cargo run -p pcb-cli -- render corpus/boards/StickHub.kicad_pcb --out hub.png
 `pcb-view` 用 lyon 三角化后交给 GPU，`pcb render` 直接光栅化。
 「agent 看到的 = 人看到的」这条约束，现在有了第一个可执行的验证。
 
-[ROADMAP.md](./ROADMAP.md) 保留早期阶段划分，部分清单尚未同步工作台现状。近期优先级见[当前进展与后续计划](#当前进展与后续计划)。
+[路线图](ROADMAP.md)列出当前验证入口和早期阶段记录。
 
 ## 文档
 

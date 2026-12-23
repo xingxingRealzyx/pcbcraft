@@ -231,3 +231,498 @@ fn clearance_matrix_can_disqualify_a_direct_pair_without_stopping_search() {
     let drc = run(&mut s, "board.drc", json!({}));
     assert!(drc["valid"] == true, "{drc}");
 }
+
+#[test]
+fn layer_bridges_are_opt_in_symmetric_and_reversible() {
+    for vertical in [false, true] {
+        for reverse in [false, true] {
+            let mut s = board(vertical, "sealed", 200_000);
+            let old = run(&mut s, "document.get", json!({}));
+            let mut p = args(200_000, reverse);
+            assert!(s.request("board.route_pair", p.clone()).is_err());
+            p["detour_layer"] = json!("Bottom Layer");
+            p["preview"] = json!(true);
+            let proposed = run(&mut s, "board.route_pair", p.clone());
+            assert_eq!(old, run(&mut s, "document.get", json!({})));
+            assert_eq!(proposed["strategy"], "coupled_layer_detour");
+            assert_eq!(proposed["layers"], json!(["F.Cu", "B.Cu", "F.Cu"]));
+            assert_eq!(proposed["via_count"], 4);
+            assert_eq!(proposed["transitions"], 2);
+            assert_eq!(proposed["transition_limit"], 2);
+            assert_eq!(proposed["skew_nm"], 0);
+            let shape1 = shape(&proposed);
+            for net in ["P", "N"] {
+                let mut count = 0;
+                let mut tip = None;
+                let mut layer = "Top Layer";
+                for obj in shape1.iter().filter(|o| o["net"] == net) {
+                    let point = [obj["x"].as_i64().unwrap(), obj["y"].as_i64().unwrap()];
+                    if let Some(last) = tip {
+                        assert_eq!(last, point);
+                    }
+                    if obj["type"] == "via" {
+                        count += 1;
+                        assert_eq!(obj["layers"], json!(["Top Layer", "Bottom Layer"]));
+                        layer = if layer == "Top Layer" {
+                            "Bottom Layer"
+                        } else {
+                            "Top Layer"
+                        };
+                    } else {
+                        assert_eq!(obj["layer"], layer);
+                        let end = [obj["x2"].as_i64().unwrap(), obj["y2"].as_i64().unwrap()];
+                        let [dx, dy] = [0, 1].map(|i| point[i].abs_diff(end[i]));
+                        assert!(dx == 0 || dy == 0 || dx == dy);
+                        assert!(dx + dy > 0);
+                        tip = Some(end);
+                    }
+                }
+                assert_eq!(count, 2);
+                assert_eq!(layer, "Top Layer");
+            }
+            p["preview"] = json!(false);
+            let applied = run(&mut s, "board.route_pair", p);
+            assert_eq!(shape1, shape(&applied));
+            let drc = run(&mut s, "board.drc", json!({}));
+            assert_eq!(drc["unconnected_count"], 0, "{drc}");
+            assert_eq!(drc["valid"], true, "{drc}");
+            assert!(drc["diagnostics"].as_array().unwrap().is_empty(), "{drc}");
+            run(&mut s, "document.undo", json!({}));
+            assert_eq!(old["data"], run(&mut s, "document.get", json!({}))["data"]);
+        }
+    }
+}
+
+#[test]
+fn layer_bridge_obeys_holes_layers_keepouts_and_via_limits() {
+    let mut p = args(200_000, false);
+    p["detour_layer"] = json!("B.Cu");
+    let mut straight = board(false, "straight", 200_000);
+    let direct = run(&mut straight, "board.route_pair", p.clone());
+    assert_eq!(shape(&direct).len(), 2);
+    for restriction in [
+        json!({"max_vias":1}),
+        json!({"allowed_layers":["F.Cu"]}),
+        json!({"min_annular_ring":175_000}),
+        json!({"scopes":[{"name":"back","layer":"B.Cu","priority":5,"nets":["N"],"min_track_width":230_000,"preferred_track_width":250_000}]}),
+    ] {
+        let mut s = board(false, "sealed", 200_000);
+        let mut rules = run(&mut s, "document.get", json!({}))["data"]["rules"].clone();
+        rules
+            .as_object_mut()
+            .unwrap()
+            .extend(restriction.as_object().unwrap().clone());
+        run(&mut s, "document.rules", json!({"rules":rules}));
+        let old = run(&mut s, "document.get", json!({}));
+        p["via_diameter"] = json!(600_000);
+        p["via_drill"] = json!(300_000);
+        assert!(
+            s.request("board.route_pair", p.clone()).is_err(),
+            "{restriction}"
+        );
+        assert_eq!(old, run(&mut s, "document.get", json!({})));
+    }
+    let mut s = board(false, "sealed", 200_000);
+    run(
+        &mut s,
+        "object.add",
+        json!({"object":{"type":"pad","layer":"B.Cu","id":"back","net":"WALL","x":0,"y":0,"w":3*MM,"h":31*MM,"shape":"rect"}}),
+    );
+    for layer in ["B.Cu", "F.Cu", "In1.Cu", "invalid"] {
+        let old = run(&mut s, "document.get", json!({}));
+        p["detour_layer"] = json!(layer);
+        assert!(s.request("board.route_pair", p.clone()).is_err());
+        assert_eq!(old, run(&mut s, "document.get", json!({})));
+    }
+}
+
+#[test]
+fn positioned_meanders_keep_target_and_leave_original_intact_until_applied() {
+    for vertical in [false, true] {
+        let mut s = board(vertical, "straight", 200_000);
+        let mut source = json!({"id":"signal","type":"track","net":"CLK","layer":"F.Cu",
+            "width":200_000,"x":8*MM,"y":4*MM,"x2":-8*MM,"y2":4*MM});
+        if vertical {
+            source["x"] = json!(4 * MM);
+            source["x2"] = json!(4 * MM);
+            source["y"] = json!(8 * MM);
+            source["y2"] = json!(-8 * MM);
+        }
+        run(&mut s, "object.add", json!({"object":source}));
+        let old = run(&mut s, "document.get", json!({}));
+        let mut p = json!({"id":"signal","side":-1,"pitch":800_000,"amplitude":1_600_000,
+            "length":20_600_003,"preview":true});
+        let axis = if vertical { "y2" } else { "x2" };
+        let mut previous = 8 * MM;
+        for pct in [0, 50, 100] {
+            p["position_pct"] = json!(pct);
+            let proposal = run(&mut s, "board.tune", p.clone());
+            let tracks = shape(&proposal);
+            let start = tracks[0][axis].as_i64().unwrap();
+            assert!(start < previous);
+            previous = start;
+            assert_eq!(proposal["turns"], 2);
+            assert_ne!(proposal["bevel_nm"], 0);
+            let mut delta = None;
+            let mut length = 0.;
+            for t in tracks {
+                let dx = t["x2"].as_i64().unwrap() - t["x"].as_i64().unwrap();
+                let dy = t["y2"].as_i64().unwrap() - t["y"].as_i64().unwrap();
+                assert!(dx == 0 || dy == 0 || dx.abs() == dy.abs());
+                if let Some((u, v)) = delta {
+                    assert!(dx * u + dy * v > 0);
+                }
+                delta = Some((dx, dy));
+                length += (dx as f64).hypot(dy as f64);
+            }
+            assert!((length - 20_600_003.).abs() <= 1.);
+            assert_eq!(proposal["length_nm"], length.round() as i64);
+            assert_eq!(proposal["error_nm"], length.round() as i64 - 20_600_003);
+            assert_eq!(old, run(&mut s, "document.get", json!({})));
+        }
+        p["preview"] = json!(false);
+        for bad in [json!(101), json!(-1), json!("25"), json!(70.5)] {
+            p["position_pct"] = bad;
+            assert!(s.request("board.tune", p.clone()).is_err());
+            assert_eq!(old, run(&mut s, "document.get", json!({})));
+        }
+        p["position_pct"] = json!(100);
+        run(&mut s, "board.tune", p);
+        run(&mut s, "document.undo", json!({}));
+        assert_eq!(old["data"], run(&mut s, "document.get", json!({}))["data"]);
+    }
+}
+
+#[test]
+fn staged_layer_bridge_and_through_barrels_cover_the_whole_stack() {
+    for count in [4, 64] {
+        let mut s = board(false, "sealed", 200_000);
+        let rev = run(&mut s, "document.get", json!({}))["revision"].clone();
+        run(
+            &mut s,
+            "board.set_stackup",
+            json!({"layer_count":count,"expected_revision":rev}),
+        );
+        let old = run(&mut s, "document.get", json!({}));
+        let layer = format!("In{}.Cu", count - 2);
+        let mut plan = json!({"staged":true,"detour_layer":layer,"preview":true});
+        let preview = run(&mut s, "board.autoroute", plan.clone());
+        assert_eq!(preview["strategy"], "coupled_layer_detour");
+        assert_eq!(preview["stage"], "differential");
+        assert_eq!(old, run(&mut s, "document.get", json!({})));
+        plan["preview"] = json!(false);
+        let result = run(&mut s, "board.autoroute", plan);
+        let objects = shape(&result);
+        let vias: Vec<_> = objects.iter().filter(|o| o["type"] == "via").collect();
+        assert_eq!(vias.len(), 4);
+        assert!(
+            vias.iter()
+                .all(|via| via["layers"].as_array().unwrap().len() == count)
+        );
+        assert!(
+            objects
+                .iter()
+                .any(|o| o["type"] == "track" && o["layer"] == layer)
+        );
+        let drc = run(&mut s, "board.drc", json!({}));
+        assert_eq!(drc["valid"], true, "{drc}");
+        assert_eq!(drc["unconnected_count"], 0, "{drc}");
+        run(&mut s, "document.undo", json!({}));
+        // An intervening layer remains an obstacle to the through barrels
+        // even though the rerouted tracks do not occupy that layer.
+        run(
+            &mut s,
+            "object.add",
+            json!({"object":{"id":"reserved","type":"pad","shape":"rect",
+            "net":"W","x":0,"y":0,"layer":"In1.Cu","w":30*MM,"h":5*MM}}),
+        );
+        let before = run(&mut s, "document.get", json!({}));
+        let mut options = args(200_000, false);
+        options["detour_layer"] = json!(layer);
+        assert!(s.request("board.route_pair", options).is_err());
+        assert_eq!(before, run(&mut s, "document.get", json!({})));
+    }
+}
+
+#[test]
+fn positioned_tuning_cannot_bridge_same_net_or_foreign_copper() {
+    for net in ["CLK", "OTHER"] {
+        let mut s = board(false, "straight", 200_000);
+        run(
+            &mut s,
+            "object.add_many",
+            json!({"objects":[
+                {"id":"signal","type":"track","net":"CLK","x":-5*MM,"y":0,"x2":5*MM,"y2":0,"width":200_000,"layer":"F.Cu"},
+                {"id":"obstacle","type":"pad","shape":"rect","net":net,"x":0,"y":MM,"w":2*MM,"h":MM,"layer":"F.Cu"}
+            ]}),
+        );
+        let old = run(&mut s, "document.get", json!({}));
+        let mut p = json!({"id":"signal","length":12*MM,"position_pct":50,"side":1});
+        assert!(s.request("board.tune", p.clone()).is_err());
+        assert_eq!(old, run(&mut s, "document.get", json!({})));
+        p["side"] = json!(-1);
+        run(&mut s, "board.tune", p);
+        assert_eq!(
+            run(&mut s, "board.drc", json!({}))["diagnostics"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|i| i["code"] == "COPPER_SHORT")
+                .count(),
+            0
+        );
+    }
+}
+
+fn alternating_walls(count: usize, vertical: bool) -> DesignSession {
+    let mut session = board(vertical, "straight", 200_000);
+    let walls = (1..count)
+        .map(|i| {
+            let offset = (i64::try_from(i).unwrap() - i64::try_from(count).unwrap() / 2) * 3 * MM;
+            let [x, y, w, h] = if vertical {
+                [0, offset, 31 * MM, MM]
+            } else {
+                [offset, 0, MM, 31 * MM]
+            };
+            let layer = if i % 2 == 1 {
+                "Top Layer"
+            } else {
+                "Bottom Layer"
+            };
+            json!({"type":"pad","id":format!("wall{i}"),"shape":"rect","net":format!("X{i}"),
+                "layer":layer,"x":x,"y":y,"w":w,"h":h})
+        })
+        .collect::<Vec<_>>();
+    run(&mut session, "object.add_many", json!({"objects":walls}));
+    if count > 4 {
+        let mut rules = run(&mut session, "document.get", json!({}))["data"]["rules"].clone();
+        rules["differential_pairs"][0]["max_uncoupled"] = json!(20 * MM);
+        run(&mut session, "document.rules", json!({"rules":rules}));
+    }
+    session
+}
+
+fn check_transition_path(report: &Value, transitions: usize) {
+    let segments = shape(report);
+    for (leg, length) in report["lengths_nm"].as_array().unwrap().iter().enumerate() {
+        let net = if leg == 0 {
+            &segments[0]["net"]
+        } else {
+            &segments.last().unwrap()["net"]
+        };
+        let mut last = None;
+        let mut distance = 0.;
+        let mut vias = 0;
+        for obj in segments.iter().filter(|o| o["net"] == *net) {
+            let point = ["x", "y"].map(|key| obj[key].as_i64().unwrap());
+            if let Some(previous) = last {
+                assert_eq!(point, previous);
+            }
+            if obj["type"] == "via" {
+                vias += 1;
+                continue;
+            }
+            let layer = if vias % 2 == 0 {
+                "Top Layer"
+            } else {
+                "Bottom Layer"
+            };
+            assert_eq!(obj["layer"], layer);
+            let end = ["x2", "y2"].map(|key| obj[key].as_i64().unwrap());
+            let [dx, dy] = [0, 1].map(|axis| end[axis] - point[axis]);
+            assert!(dx == 0 || dy == 0 || dx.abs() == dy.abs());
+            assert_ne!(point, end);
+            distance += (dx as f64).hypot(dy as f64);
+            last = Some(end);
+        }
+        assert_eq!(vias, transitions);
+        assert_eq!(*length, distance.round() as i64);
+    }
+}
+
+#[test]
+fn multi_hop_obeys_transition_limits_and_is_transactional() {
+    for (count, vertical, reverse) in [
+        (4, false, false),
+        (4, true, true),
+        (6, false, true),
+        (8, true, false),
+    ] {
+        let mut s = alternating_walls(count, vertical);
+        let before = run(&mut s, "document.get", json!({}));
+        let mut p = args(200_000, reverse);
+        p["detour_layer"] = json!("B.Cu");
+        assert!(s.request("board.route_pair", p.clone()).is_err());
+        if count > 4 {
+            p["max_transitions"] = json!(count - 2);
+            assert!(s.request("board.route_pair", p.clone()).is_err());
+        }
+        p["max_transitions"] = json!(count);
+        p["preview"] = json!(true);
+        let trial = run(&mut s, "board.route_pair", p.clone());
+        assert_eq!(before, run(&mut s, "document.get", json!({})));
+        assert_eq!(trial["strategy"], "coupled_layer_detour");
+        assert_eq!(trial["via_count"], 2 * count);
+        assert_eq!(trial["transitions"], count);
+        assert_eq!(trial["transition_limit"], count);
+        check_transition_path(&trial, count);
+        assert_eq!(trial["skew_nm"], 0);
+        for i in 0..=count {
+            assert_eq!(trial["layers"][i], if i % 2 == 0 { "F.Cu" } else { "B.Cu" });
+        }
+        p["preview"] = json!(false);
+        let report = run(&mut s, "board.route_pair", p);
+        assert_eq!(shape(&trial), shape(&report));
+        let drc = run(&mut s, "board.drc", json!({}));
+        assert_eq!(drc["unconnected_count"], 0, "{drc}");
+        assert_eq!(drc["diagnostics"], json!([]), "{drc}");
+        run(&mut s, "document.undo", json!({}));
+        assert_eq!(
+            before["data"],
+            run(&mut s, "document.get", json!({}))["data"]
+        );
+    }
+}
+
+#[test]
+fn multi_hop_validates_limits_even_before_same_layer_and_staged_routing() {
+    let mut s = board(false, "straight", 200_000);
+    let old = run(&mut s, "document.get", json!({}));
+    let mut p = args(200_000, false);
+    p["max_transitions"] = json!(4);
+    assert!(s.request("board.route_pair", p.clone()).is_err());
+    p["detour_layer"] = json!("B.Cu");
+    for bad in [
+        json!(0),
+        json!(1),
+        json!(3),
+        json!(-2),
+        json!(10),
+        json!(4.1),
+        json!("4"),
+        Value::Null,
+    ] {
+        p["max_transitions"] = bad.clone();
+        assert!(s.request("board.route_pair", p.clone()).is_err());
+        assert!(
+            s.request(
+                "board.autoroute",
+                json!({"staged":true,"detour_layer":"B.Cu","max_transitions":bad})
+            )
+            .is_err()
+        );
+    }
+    assert_eq!(old, run(&mut s, "document.get", json!({})));
+}
+
+#[test]
+fn multi_hop_staged_route_respects_each_net_budget_and_unused_foils() {
+    let mut session = alternating_walls(4, false);
+    let rev = run(&mut session, "document.get", json!({}))["revision"].clone();
+    run(
+        &mut session,
+        "board.set_stackup",
+        json!({"layer_count":64,"expected_revision":rev}),
+    );
+    let mut rules = run(&mut session, "document.get", json!({}))["data"]["rules"].clone();
+    let plan = json!({"staged":true,"detour_layer":"B.Cu","max_transitions":8});
+    for limit in [3, 5] {
+        rules["scopes"] = json!([{"name":"via budget","priority":4,"layer":"In41.Cu","nets":["N"],"max_vias":limit}]);
+        run(&mut session, "document.rules", json!({"rules":rules}));
+        let old = run(&mut session, "document.get", json!({}));
+        if limit < 4 {
+            assert!(session.request("board.autoroute", plan.clone()).is_err());
+            assert_eq!(old, run(&mut session, "document.get", json!({})));
+            continue;
+        }
+        let report = run(&mut session, "board.autoroute", plan.clone());
+        assert_eq!(report["stage"], "differential");
+        assert_eq!(report["transition_limit"], 4);
+        assert_eq!(report["transitions"], 4);
+        let vias = shape(&report)
+            .into_iter()
+            .filter(|o| o["type"] == "via")
+            .collect::<Vec<_>>();
+        assert_eq!(vias.len(), 8);
+        assert!(
+            vias.iter()
+                .all(|via| via["layers"].as_array().unwrap().len() == 64)
+        );
+        assert_eq!(
+            run(&mut session, "board.drc", json!({}))["diagnostics"],
+            json!([])
+        );
+        run(&mut session, "document.undo", json!({}));
+        assert_eq!(
+            old["data"],
+            run(&mut session, "document.get", json!({}))["data"]
+        );
+    }
+    // Forbid only the middle two transitions on a foil with no new tracks.
+    run(
+        &mut session,
+        "object.add",
+        json!({"object":{"id":"screen","type":"pad","layer":"In41.Cu","shape":"rect","net":"GUARD","x":0,"y":0,"w":6*MM,"h":5*MM}}),
+    );
+    let old = run(&mut session, "document.get", json!({}));
+    assert!(session.request("board.autoroute", plan).is_err());
+    assert_eq!(old, run(&mut session, "document.get", json!({})));
+}
+
+#[test]
+fn multi_hop_shift_and_uncoupled_constraints() {
+    let mut s = alternating_walls(4, false);
+    for (id, y) in [("p2", 800_000), ("n2", 1_200_000)] {
+        run(&mut s, "object.update", json!({"id":id,"changes":{"y":y}}));
+    }
+    let mut rules = run(&mut s, "document.get", json!({}))["data"]["rules"].clone();
+    let mut p = args(200_000, false);
+    p["detour_layer"] = json!("B.Cu");
+    p["max_transitions"] = json!(8);
+    rules["differential_pairs"][0]["max_uncoupled"] = json!(MM);
+    run(&mut s, "document.rules", json!({"rules":rules}));
+    let old = run(&mut s, "document.get", json!({}));
+    assert!(s.request("board.route_pair", p.clone()).is_err());
+    assert_eq!(old, run(&mut s, "document.get", json!({})));
+    rules["differential_pairs"][0]["max_uncoupled"] = json!(10 * MM);
+    run(&mut s, "document.rules", json!({"rules":rules}));
+    let report = run(&mut s, "board.route_pair", p);
+    assert_eq!(report["transition_limit"], 8);
+    assert_eq!(report["transitions"], 4);
+    check_transition_path(&report, 4);
+    assert_eq!(report["skew_nm"], 0);
+    assert_eq!(
+        run(&mut s, "board.drc", json!({}))["diagnostics"],
+        json!([])
+    );
+}
+
+#[test]
+fn multi_hop_prioritizes_short_leads_for_wide_connectors() {
+    let mut session = alternating_walls(4, false);
+    for (id, y) in [
+        ("p1", -700_000),
+        ("p2", -700_000),
+        ("n1", 700_000),
+        ("n2", 700_000),
+    ] {
+        run(
+            &mut session,
+            "object.update",
+            json!({"id":id,"changes":{"y":y}}),
+        );
+    }
+    let mut rules = run(&mut session, "document.get", json!({}))["data"]["rules"].clone();
+    rules["differential_pairs"][0]["max_uncoupled"] = json!(5 * MM);
+    run(&mut session, "document.rules", json!({"rules":rules}));
+    let mut plan = args(200_000, false);
+    plan["detour_layer"] = json!("B.Cu");
+    plan["max_transitions"] = json!(4);
+    let report = run(&mut session, "board.route_pair", plan);
+    assert_eq!(report["transitions"], 4);
+    assert_eq!(report["skew_nm"], 0);
+    assert_eq!(
+        run(&mut session, "board.drc", json!({}))["diagnostics"],
+        json!([])
+    );
+}

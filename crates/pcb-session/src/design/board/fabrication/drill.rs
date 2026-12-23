@@ -20,6 +20,10 @@ pub(super) struct Group {
 }
 
 impl Group {
+    pub(super) fn span(self) -> (usize, usize) {
+        (self.first, self.last)
+    }
+
     pub(super) fn labels(self, count: usize) -> (String, String) {
         let a = self.first + 1;
         let b = self.last + 1;

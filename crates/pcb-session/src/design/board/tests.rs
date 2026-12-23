@@ -85,6 +85,7 @@ printf '%s' '{"coordinate_units":"mm","violations":[],"unconnected_items":[],"sc
         path: Some(original.clone()),
         file: DesignFile::new("pcb", "Board.kicad_pcb".into(), json!({"objects":[]})),
         saved_data: None,
+        saved_revision: None,
         disk: None,
         board_digest: Some(digest(&original).unwrap()),
         kicad_source: Some(source.clone()),

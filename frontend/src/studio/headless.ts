@@ -21,12 +21,14 @@ type Options = {
 } & Partial<typeof defaults>;
 
 function overview(report: Report) {
-  const { parts, contacts, ...geometry } = report;
+  const { parts, contacts, mesh_checks, ...geometry } = report;
   return {
     ...geometry,
     part_count: parts.length,
     step_count: parts.filter((p) => p.kind === 'step').length,
     contact_count: contacts.length,
+    mesh_contact_count: mesh_checks.filter((c) => ['surface_contact', 'contained'].includes(c.finding)).length,
+    unchecked_pairs: mesh_checks.filter((c) => ['estimated', 'unresolved'].includes(c.finding)).length,
     contact_method: 'rotated_bounding_boxes',
   };
 }

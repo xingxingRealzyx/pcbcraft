@@ -7,6 +7,8 @@ mod history;
 mod jlc;
 mod process;
 mod reports;
+pub(in crate::design) use jlc::pack as panel_pack;
+pub(in crate::design) use process::inspect as panel_process;
 
 use super::{Document, LcscSources, fabrication, produced_files, publish_directory, storage, text};
 use crate::design::stackup;

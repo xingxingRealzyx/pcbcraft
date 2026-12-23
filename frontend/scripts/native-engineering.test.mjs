@@ -3591,3 +3591,176 @@ for (const [state, expected] of [['required', 4], ['preference', 2]]) {
     assert.deepEqual(errors, []);
   });
 }
+
+test('版本对比按对象 ID 核对备注、摘要和修订', async (t) => {
+  const { request, page, menu, dialog, click, shot, errors } = await launch(t, async (r) => {
+    await r('document.new', { kind: 'pcb', name: 'Revision' });
+    await r('board.outline', { w: 25_000_000, h: 18_000_000 });
+    await r('document.save_as', { path: path.join(r.dir, 'Revision.PcbDoc') });
+    await r('object.add_many', {
+      objects: [
+        {
+          id: 'trace-power',
+          type: 'track',
+          net: 'VDD',
+          x: 1e6,
+          y: 2e6,
+          x2: 8e6,
+          y2: 2e6,
+          layer: 'Top Layer',
+          width: 400000,
+        },
+      ],
+    });
+  });
+  await menu('版本对比');
+  const report = await request('document.compare');
+  const row = report.changes.find((c) => c.id === 'trace-power');
+  assert.equal(row.kind, 'added');
+  report.notes[row.key] = '检查载流量与过孔';
+  report.changes = [];
+  const upload = () =>
+    dialog.locator('input[type=file]').setInputFiles({
+      name: 'review.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(report)),
+    });
+  await dialog.locator('.rr-list button').first().waitFor();
+  await upload();
+  await dialog.getByText('已核对评审文件').waitFor();
+  await dialog.getByLabel('筛选变更').fill('VDD');
+  await dialog.getByText('0.4 mm', { exact: true }).waitFor();
+  const note = dialog.getByLabel('评审备注');
+  assert.equal(await note.inputValue(), report.notes[row.key]);
+  await shot('revision-review');
+  report.base_sha256 = report.current_sha256;
+  await upload();
+  await dialog.getByText(/两个版本不符/).waitFor();
+  assert.equal(await note.inputValue(), report.notes[row.key]);
+  await page.setViewportSize({ width: 940, height: 630 });
+  await note.fill('补充复核');
+  await shot('revision-hold');
+  page.once('dialog', (d) => d.dismiss());
+  await dialog.locator('footer').getByText('关闭', { exact: true }).click();
+  assert.equal(await note.inputValue(), '补充复核');
+  await click('导出报告');
+  await dialog.locator('.revision-review [role=status]').filter({ hasText: /导出|保存到/ }).waitFor();
+  assert.deepEqual(errors, []);
+});
+
+test('模型覆盖区分标称和缺少模型的器件并可定位', async (t) => {
+  const { menu, dialog, click, shot, errors, closed } = await launch(t, async (r) => {
+    await installTestParts(r, ['R_0603', 'STM32F405RGT6']);
+    await r('document.new', { kind: 'sch', name: 'Reset' });
+    await r('parts.place', { part_id: 'R_0603', reference: 'R1', value: '10k' });
+    await r('parts.place', { part_id: 'STM32F405RGT6', reference: 'U1', x: 40e6 });
+  });
+  await menu('原理图电路仿真');
+  await click('检查器件模型');
+  await dialog.locator('.cs-coverage .cs-binding.nominal', { hasText: 'R1' }).waitFor();
+  const component = dialog.locator('.cs-coverage .cs-binding', { hasText: 'U1' });
+  await component.waitFor();
+  assert.match(await component.textContent(), /需复核/);
+  await component.scrollIntoViewIfNeeded();
+  await shot('model-review');
+  await component.click();
+  await closed();
+  assert.deepEqual(errors, []);
+});
+
+test('工程对比合并同一工程内已打开的图纸，拒绝过期评审', async (t) => {
+  let source;
+  const { dialog, menu, request, errors, shot } = await launch(t, async (r) => {
+    const w = await r('project.create', { name: 'Array', template: 'multi_sheet' });
+    const sheets = w.documents.filter((d) => d.kind === 'sch');
+    source = sheets[0].id;
+    await assert.rejects(r('document.compare', { scope: 'project' }), /保存/);
+    for (const d of w.documents)
+      await r('document.save_as', { document_id: d.id, path: path.join(r.dir, d.name) });
+    for (const d of sheets)
+      await r('object.add', {
+        document_id: d.id,
+        object: { id: 'flag1', type: 'text', x: 1e6, y: 1e6, text: 'Analog input' },
+      });
+  });
+  await menu('版本对比');
+  await dialog.locator('.rr-base select').selectOption('@project');
+  await dialog.locator('.rr-list button').nth(2).waitFor();
+  const report = await request('document.compare', { scope: 'project' });
+  assert.equal(report.members.length, 4);
+  assert.equal(report.changes.length, 3);
+  assert.equal(new Set(report.changes.map((c) => c.key)).size, 3);
+  await shot('revision-project');
+  await request('document.save', { document_id: source });
+  await assert.rejects(request('document.compare', { scope: 'project', review: report }), /两个版本/);
+  assert.deepEqual(errors, []);
+});
+
+test('端点路径复核保留分支和孔深，更改端点后清空测量', async (t) => {
+  const { menu, dialog, click, request, shot, errors } = await launch(t, async (r) => {
+    await branchedPair(r);
+    await r('object.add', { object: testPad('nEnd', 'LINK_N', 3_000_000, 1_500_000) });
+  });
+  const before = await request('document.get');
+  await menu('设计规则');
+  await click('差分与回流');
+  await click('测量明细');
+  const card = dialog.locator('.endpoint-paths').first();
+  await card.locator('summary').click();
+  const selects = card.locator('select');
+  const check = card.getByRole('button', { name: '复核路径' });
+  assert(await check.isDisabled());
+  await selects.nth(0).selectOption('pin1');
+  await selects.nth(1).selectOption('end');
+  await selects.nth(2).selectOption('pin2');
+  await selects.nth(3).selectOption('pin2');
+  assert(await check.isDisabled());
+  await selects.nth(3).selectOption('nEnd');
+  await check.click();
+  await card.locator('[aria-live], [role=alert]').waitFor();
+  assert.match(await card.innerText(), /端点线长差/);
+  assert.match(await card.innerText(), /分支 1/);
+  assert.equal(await card.locator('tbody tr').first().locator('td').nth(4).textContent(), '1');
+  await card.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await shot('endpoint-branches');
+  await selects.nth(0).selectOption('pin3');
+  assert.equal(await card.locator('[aria-live]').count(), 0);
+  assert.deepEqual(await request('document.get'), before);
+  assert.deepEqual(errors, []);
+});
+
+test('外部模型预检仅作静态核对，保留物理行号并拒绝参数调用', async (t) => {
+  const { menu, dialog, request, shot, errors } = await launch(t, async (r) => {
+    await installTestParts(r, ['R_0603']);
+    await r('document.new', { kind: 'sch', name: 'Bias' });
+    await r('parts.place', { part_id: 'R_0603', reference: 'R1', value: '10k' });
+  });
+  const before = await request('document.get');
+  await menu('原理图电路仿真');
+  const card = dialog.locator('.cs-external');
+  await card.locator('summary').click();
+  const source =
+    '* Resistor\n.subckt Bias 1\n+ 2\nXpart 1 2 Inner\n.ends\n.subckt Inner A B\nR1 A B 10k\n.ends\n';
+  const load = (body) =>
+    card.locator('input[type=file]').setInputFiles({
+      name: 'Bias.lib',
+      mimeType: 'text/plain',
+      buffer: Buffer.from(body),
+    });
+  await load(source);
+  await card.getByText('结构支持').waitFor();
+  assert.match(await card.innerText(), /引脚匹配 2 \/ 2/);
+  await card.getByLabel('入口名称').fill('Bias');
+  assert.equal(await card.locator('.cs-model-check').count(), 0);
+  await load(source.replace('Inner\n', 'Inner PARAMS: R=10k\n'));
+  await card.getByText(/第 4 行.*带参数的子电路调用/).waitFor();
+  await card.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await shot('model-preflight');
+  const check = await request('sheet.model_preflight', { reference: 'R1', source });
+  assert.equal(check.structural_support, true);
+  assert.equal(check.simulated, false);
+  assert.equal(check.reviewed, false);
+  assert.equal(JSON.stringify(check).includes('Xpart'), false);
+  assert.deepEqual(await request('document.get'), before);
+  assert.deepEqual(errors, []);
+});

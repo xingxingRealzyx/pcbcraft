@@ -331,3 +331,34 @@ fn slow_inspection_is_read_only_and_revision_specific() {
     assert!(s.prepare_inspection("board.export", json!({})).is_err());
     assert_eq!(run(&mut s, "board.drc", json!({}))["unconnected_count"], 1);
 }
+
+#[test]
+fn paired_routing_runs_on_an_isolated_revision_and_rejects_stale_edits() {
+    let mut s = board();
+    run(
+        &mut s,
+        "object.add_many",
+        json!({"objects":[pad("p","P",-5_000_000,1_000_000),pad("p2","P",5_000_000,1_000_000),pad("n","N",-5_000_000,-1_000_000),pad("n2","N",5_000_000,-1_000_000)]}),
+    );
+    let old = state(&mut s);
+    let mut p = json!({"ids":["p","p2","n","n2"],"width":200_000,"gap":200_000,"preview":true,
+        "expected_revision":old["revision"]});
+    let view = s.prepare_inspection("board.route_pair", p.clone()).unwrap();
+    assert_eq!(view.run().unwrap()["committed"], false);
+    p["preview"] = json!(false);
+    let prepare = |s: &DesignSession| {
+        s.prepare_optimization("board.route_pair", p.clone())
+            .unwrap()
+            .run()
+            .unwrap()
+    };
+    let first = prepare(&s);
+    let stale = prepare(&s);
+    assert_eq!(state(&mut s), old);
+    assert_eq!(s.apply_board_edit(first).unwrap()["committed"], true);
+    let committed = state(&mut s);
+    assert!(s.apply_board_edit(stale).is_err());
+    assert_eq!(state(&mut s), committed);
+    run(&mut s, "document.undo", json!({}));
+    assert_eq!(state(&mut s)["data"], old["data"]);
+}

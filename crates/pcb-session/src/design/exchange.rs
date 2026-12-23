@@ -229,7 +229,7 @@ fn on_wire(p: Point, a: Point, b: Point) -> bool {
         .zip((i128::from(p.1) - i128::from(a.1)).checked_mul(dx))
         .is_some_and(|(x, y)| x == y)
 }
-fn pin_position(c: &Value, p: &Value) -> Result<Point, String> {
+pub(super) fn pin_position(c: &Value, p: &Value) -> Result<Point, String> {
     let (x, y) = xy(p);
     let (ox, oy) = xy(c);
     let negate = |v: i64| v.checked_neg().ok_or("引脚坐标溢出");
@@ -409,6 +409,9 @@ fn board_data(sheet: &Value) -> Result<Value, String> {
         let footprint = uid();
         let mut instance = json!({"type":"footprint","id":footprint,"name":refdes,"x":x,"y":y,"w":nm(&land["outline_size_mm"][0])?,"h":nm(&land["outline_size_mm"][1])?,
             "layer":"Top Layer","value":c["value"],"library":land["footprint_id"],"model_key":key,"source_instance":c["id"]});
+        if let Some(dnp) = c.get("dnp") {
+            instance["dnp"] = json!(dnp.as_bool().ok_or("原理图不装配标记须为布尔值")?);
+        }
         super::paste::project(&land, &mut instance)?;
         objs.push(instance);
         let map: BTreeMap<_, _> = rows(&bundle["manifest"]["facets"]["land"], "pin_pad_map")
@@ -451,9 +454,16 @@ fn board_data(sheet: &Value) -> Result<Value, String> {
     }
     Ok(json!({"objects":objs,"models":sheet["models"],"nets":nl["nets"],"grid_nm":250_000}))
 }
-fn bom(data: &Value) -> Value {
+fn bom(data: &Value) -> Result<Value, String> {
+    let mut omitted = Vec::new();
     let mut groups: BTreeMap<(String, String), Vec<String>> = BTreeMap::new();
     for o in rows(data, "objects").filter(|o| o["type"] == "component") {
+        if let Some(v) = o.get("dnp") {
+            if v.as_bool().ok_or("原理图不装配标记须为布尔值")? {
+                omitted.push(text(o, "name")?);
+                continue;
+            }
+        }
         groups
             .entry((
                 o["value"].as_str().unwrap_or("").into(),
@@ -469,7 +479,8 @@ fn bom(data: &Value) -> Value {
             json!({"value":value,"component_id":id,"quantity":refs.len(),"references":refs})
         })
         .collect();
-    json!({"items":items})
+    omitted.sort_unstable();
+    Ok(json!({"items":items,"dnp":omitted, "variant":data["assembly_variants"]["active"]}))
 }
 fn preview(doc: &super::Document, p: &Value) -> Result<Value, String> {
     doc.writable()?;
@@ -582,7 +593,7 @@ pub(super) fn request(s: &mut DesignSession, m: &str, p: &Value) -> Result<Value
         "sheet.simulate" => super::circuit::simulate(s, doc, p),
         "sheet.bom" | "sheet.netlist" => {
             let result = if m == "sheet.bom" {
-                bom(&doc.file.data)
+                bom(&doc.file.data)?
             } else {
                 netlist(&doc.file.data)?
             };

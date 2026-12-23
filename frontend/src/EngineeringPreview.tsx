@@ -100,6 +100,7 @@ export function GeometryPreview({
   }
   useEffect(() => {
     const c = ref.current!;
+    const mainLayer = pair && parts[0]?.layer ? copperKey(parts[0].layer) : undefined;
     const selected = new Set(ids);
     const replaced = new Set(parts.map((o) => o.id));
     const scene = doc.data.objects;
@@ -146,11 +147,13 @@ export function GeometryPreview({
         const color = candidate
           ? o.type === 'via'
             ? '#ffd87f'
-            : positive && o.net === positive
-              ? '#ff9983'
-              : negative && o.net === negative
-                ? '#75d8f4'
-                : previewColor(o.layer)
+            : mainLayer && o.layer && copperKey(o.layer) !== mainLayer
+              ? '#a79aff'
+              : positive && o.net === positive
+                ? '#ff9983'
+                : negative && o.net === negative
+                  ? '#75d8f4'
+                  : previewColor(o.layer)
           : selected.has(o.id)
             ? '#ffd87f'
             : '#768fae';
@@ -191,7 +194,8 @@ export function GeometryPreview({
         }
       }
       for (const obj of scene) paint(obj, false);
-      for (const obj of parts) paint(obj, true);
+      for (const obj of parts) if (obj.type !== 'via') paint(obj, true);
+      for (const obj of parts) if (obj.type === 'via') paint(obj, true);
     }
     const observer = new ResizeObserver(draw);
     observer.observe(c);
@@ -211,6 +215,9 @@ export function GeometryPreview({
             {pair ? l : '● ' + l}
           </span>
         ))}
+        {pair && parts.some((o) => o.type === 'via') && (
+          <span style={{ color: '#a79aff' }}>● {t('绕行层', 'Detour layer')}</span>
+        )}
         {removal ? (
           <span>
             {t(

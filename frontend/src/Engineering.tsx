@@ -43,6 +43,12 @@ type Report = {
   er?: number;
   strategy?: string;
   turns?: number;
+  error_nm?: number;
+  via_count?: number;
+  transitions?: number;
+  transition_limit?: number;
+  layers?: string[];
+  detour_impedance?: { layer: string; estimated_ohm: number; reference_assumed: boolean };
   length_nm?: number;
   skew_nm?: number;
   diagnostics?: Diagnostic[];
@@ -107,8 +113,8 @@ const getActions = () => ({
     t('差分对', 'Differential pair'),
     'width gap',
     t(
-      '同层选择两排端点，依次尝试直连、扇出和成对绕障。',
-      'Use two rows of pads on one layer. Preview tries direct routes, fanout and coupled detours.',
+      '在同层选择两排端点，优先尝试直连、扇出和成对绕障。可允许绕行另一层后返回。',
+      'Select two rows of pads on one layer. Direct and same-layer routes take priority over a layer detour.',
     ),
   ],
   tune: [
@@ -218,6 +224,13 @@ function summary(r: Report) {
       r.connected +
       t(' 条', 'routes')
     );
+  if (r.turns != null && r.error_nm != null) {
+    const error = (r.error_nm > 0 ? '+' : '') + r.error_nm;
+    return t(
+      `蛇形折返 ${r.turns} 次 · 实际长度 ${Number(r.length_nm) / MM} mm · 误差 ${error} nm`,
+      `${r.turns} bends · Actual length ${Number(r.length_nm) / MM} mm · Error ${error} nm`,
+    );
+  }
   if (r.turns != null)
     return (
       t('蛇形折返 ', 'Bends') +
@@ -227,6 +240,13 @@ function summary(r: Report) {
       ' mm'
     );
   if (r.skew_nm != null) {
+    if (r.strategy === 'coupled_layer_detour')
+      return [
+        t('跨层绕障', 'Layer detour'),
+        r.layers?.join(' → '),
+        t(`${r.via_count} 过孔`, `${r.via_count} vias`),
+        t('线长差', 'Skew') + ' ' + r.skew_nm / MM + ' mm',
+      ].join(' · ');
     const strategy =
       r.strategy === 'coupled_detour'
         ? t('成对绕障', 'Coupled detour')
@@ -320,6 +340,7 @@ function Form({ doc, selected, mode, close, refresh, notify }: Props & { mode: M
   const pads = objects.filter((o) => o.type === 'pad' && o.net);
   const nets = Array.from(new Set(objects.flatMap((o) => (o.net ? [o.net] : [])))).sort();
   const rules = doc.data.rules ?? {};
+  const viaDrill = Math.max(300_000, rules.min_drill ?? 0);
   const defaults: Record<string, number> = {
     x: (outline?.x ?? 0) / MM,
     y: (outline?.y ?? 0) / MM,
@@ -328,8 +349,12 @@ function Form({ doc, selected, mode, close, refresh, notify }: Props & { mode: M
     radius: 3,
     board_thickness_nm: Number(doc.data.board_thickness_nm ?? 1_600_000) / MM,
     grid_nm: 0.1,
-    via_diameter: Math.max(0.6, (rules.min_via_diameter ?? 0) / MM),
-    via_drill: Math.max(0.3, (rules.min_drill ?? 0) / MM),
+    via_diameter:
+      Math.max(
+        rules.min_via_diameter ?? 0,
+        viaDrill + 2 * Math.max(150_000, rules.min_annular_ring ?? 0),
+      ) / MM,
+    via_drill: viaDrill / MM,
     drill_x: 3.2,
     drill_y: 3.2,
     rotation: 0,
@@ -372,6 +397,11 @@ function Form({ doc, selected, mode, close, refresh, notify }: Props & { mode: M
   const layers = displayCopper(doc.data);
   const [layer, setLayer] = useState(layers[0]);
   const [endLayer, setEndLayer] = useState(layers[layers.length - 1]);
+  const [maxTransitions, setMaxTransitions] = useState(2);
+  const [detour, setDetour] = useState(false);
+  const [live, setLive] = useState(false);
+  const [position, setPosition] = useState(50);
+  const [previewing, setPreviewing] = useState(false);
   const [viaType, setViaType] = useState('');
   const viaNames: Record<string, string> = {
     through: t('通孔', 'Through'),
@@ -400,7 +430,8 @@ function Form({ doc, selected, mode, close, refresh, notify }: Props & { mode: M
   const [bridge, setBridge] = useState('0.25');
   const [solidIds, setSolidIds] = useState<string[]>([]);
   const drops = doc.data.teardrops as
-    { targets?: string; length?: number; width_ratio?: number; nets?: string[] } | undefined;
+    | { targets?: string; length?: number; width_ratio?: number; nets?: string[] }
+    | undefined;
   const [targets, setTargets] = useState(drops?.targets ?? 'both');
   const [extension, setExtension] = useState(String((drops?.length ?? 500000) / MM));
   const [ratio, setRatio] = useState(String((drops?.width_ratio ?? 0.8) * 100));
@@ -412,9 +443,9 @@ function Form({ doc, selected, mode, close, refresh, notify }: Props & { mode: M
   const [report, setReport] = useState<Report | null>(null);
   const previewAnchor = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (report && (report.segments || report.object || report.vias || report.objects))
+    if (!live && report && (report.segments || report.object || report.vias || report.objects))
       previewAnchor.current?.querySelector('figure')?.scrollIntoView({ block: 'nearest' });
-  }, [report]);
+  }, [report, live]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const base = { document_id: doc.id, expected_revision: doc.revision };
@@ -449,6 +480,17 @@ function Form({ doc, selected, mode, close, refresh, notify }: Props & { mode: M
         return t('目标长度必须大于原长。', 'Target length must exceed the original.');
     }
     if (mode === 'route_pair') {
+      if (detour && layer === endLayer)
+        return t('请选择另一铜层绕障。', 'Choose another copper layer for the detour.');
+      if (
+        detour &&
+        (!(Number(values.via_drill) > 0) ||
+          !(Number(values.via_diameter) > Number(values.via_drill)))
+      )
+        return t(
+          '钻孔直径必须大于零且小于过孔外径。',
+          'Via diameter must exceed the positive drill size.',
+        );
       if (pads.length < 4 || pairNets.size < 2)
         return t(
           '差分对需要两条网络，各至少两个焊盘。',
@@ -482,7 +524,41 @@ function Form({ doc, selected, mode, close, refresh, notify }: Props & { mode: M
     ? objects.filter((o) => o.type === 'zone' && o.generated === 'teardrop')
     : [];
   const previewRequired = ['tune', 'route_pair', 'autoroute'].includes(mode);
+  // Live calculations are previews only. A newer input or manual action
+  // cancels the timer and invalidates any in-flight answer immediately.
+  const serial = useRef(0);
+  useEffect(() => {
+    if (!live || mode !== 'tune' || reason) return;
+    const token = ++serial.current;
+    setPreviewing(true);
+    const timer = window.setTimeout(async () => {
+      if (token !== serial.current) return;
+      try {
+        const r = await request<Report>('board.tune', {
+          ...base,
+          id: ids[0],
+          length: mm(values.length),
+          amplitude: mm(values.amplitude),
+          pitch: mm(values.pitch),
+          side: mm(values.side, 1),
+          position_pct: position,
+          preview: true,
+        });
+        if (token === serial.current) setReport(r);
+      } catch (e) {
+        if (token === serial.current) setError(e instanceof Error ? e.message : String(e));
+      } finally {
+        if (token === serial.current) setPreviewing(false);
+      }
+    }, 175);
+    return () => {
+      window.clearTimeout(timer);
+      serial.current++;
+    };
+  }, [live, mode, ids, values, position, reason, doc.id, doc.revision]);
   async function run(apply = false) {
+    serial.current++;
+    setPreviewing(false);
     setBusy(true);
     setError('');
     setReport(null);
@@ -542,9 +618,18 @@ function Form({ doc, selected, mode, close, refresh, notify }: Props & { mode: M
         Object.assign(args, { remove_islands: removeIslands, include_geometry: !apply });
       if (mode === 'autoroute' && grid) args.algorithm = 'grid';
       if (mode === 'autoroute' && !staged && net.trim()) args.nets = split(net);
-      if (mode === 'route_pair') Object.assign(args, { ids, layer });
+      if (mode === 'route_pair') {
+        Object.assign(args, { ids, layer });
+        if (detour)
+          Object.assign(args, {
+            detour_layer: endLayer,
+            max_transitions: maxTransitions,
+            via_diameter: mm(values.via_diameter),
+            via_drill: mm(values.via_drill),
+          });
+      }
       if (mode === 'stitch') Object.assign(args, { end_layer: endLayer, via_type: resolvedVia });
-      if (mode === 'tune') args.id = ids[0];
+      if (mode === 'tune') Object.assign(args, { id: ids[0], position_pct: position });
       if (mode === 'analysis' && physical) {
         args.layer = layer;
         args.reference_layer = reference;
@@ -602,7 +687,16 @@ function Form({ doc, selected, mode, close, refresh, notify }: Props & { mode: M
     if (erc || mode === 'analysis') void run();
   }, []);
   return (
-    <section ref={previewAnchor} className={copperTool ? `eng-copper eng-${mode}` : undefined}>
+    <section
+      ref={previewAnchor}
+      className={
+        copperTool
+          ? `eng-copper eng-${mode}`
+          : mode === 'route_pair' || mode === 'tune'
+            ? `eng-path eng-${mode}`
+            : undefined
+      }
+    >
       {!erc && (
         <>
           <h3>
@@ -627,6 +721,8 @@ function Form({ doc, selected, mode, close, refresh, notify }: Props & { mode: M
       <fieldset
         disabled={busy}
         onChange={() => {
+          serial.current++;
+          setPreviewing(false);
           setReport(null);
           setError('');
         }}
@@ -875,16 +971,36 @@ function Form({ doc, selected, mode, close, refresh, notify }: Props & { mode: M
                 )}
               </>
             )}
-            {mode === 'route_pair' && autoWidth && (
-              <label>
-                {t('差分目标 (Ω)，留空使用规则', 'Differential target (Ω), blank for rules')}
-                <input
-                  type="number"
-                  step="any"
-                  value={ohms}
-                  onChange={(e) => setOhms(e.target.value)}
-                />
-              </label>
+            {mode === 'route_pair' && (
+              <div className="eng-path-options">
+                <label className="eng-check">
+                  <input
+                    type="checkbox"
+                    checked={autoWidth}
+                    onChange={(e) => setAutoWidth(e.target.checked)}
+                  />
+                  {t('线宽跟随规则', 'Use rule-based widths')}
+                </label>
+                <label className="eng-check">
+                  <input
+                    type="checkbox"
+                    checked={detour}
+                    onChange={(e) => setDetour(e.target.checked)}
+                  />
+                  {t('换层绕障', 'Layer detour')}
+                </label>
+                {autoWidth && (
+                  <label>
+                    {t('差分目标 (Ω)，留空使用规则', 'Differential target (Ω), blank for rules')}
+                    <input
+                      type="number"
+                      step="any"
+                      value={ohms}
+                      onChange={(e) => setOhms(e.target.value)}
+                    />
+                  </label>
+                )}
+              </div>
             )}
             {mode === 'autoroute' && (
               <label className="eng-check">
@@ -930,7 +1046,7 @@ function Form({ doc, selected, mode, close, refresh, notify }: Props & { mode: M
                 {t('移除未接入同网铜箔的孤岛', 'Remove islands with no connection to the same net')}
               </label>
             )}
-            {(mode === 'autoroute' || mode === 'route_pair') && (
+            {mode === 'autoroute' && (
               <label className="eng-check">
                 <input
                   type="checkbox"
@@ -1038,7 +1154,7 @@ function Form({ doc, selected, mode, close, refresh, notify }: Props & { mode: M
                   t('负端起点', 'Negative source'),
                   t('负端终点', 'Negative target'),
                 ].map((label, i) => (
-                  <label key={label}>
+                  <label key={label} className="eng-endpoint">
                     {label}
                     <select
                       aria-label={label}
@@ -1113,6 +1229,80 @@ function Form({ doc, selected, mode, close, refresh, notify }: Props & { mode: M
                   </label>
                 ))}
             </div>
+            {mode === 'route_pair' && detour && (
+              <div className="eng-path-vias">
+                <label>
+                  {t('绕行层', 'Detour layer')}
+                  <select value={endLayer} onChange={(e) => setEndLayer(e.target.value)}>
+                    {layers.map((l) => (
+                      <option key={l} value={l} disabled={l === layer}>
+                        {copperKey(l)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {['via_diameter', 'via_drill'].map((k) => (
+                  <label key={k}>
+                    {names[k]}
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      value={values[k]}
+                      onChange={(e) => setValues({ ...values, [k]: e.target.value })}
+                    />
+                  </label>
+                ))}
+                <label>
+                  {t('每网最多换层', 'Max transitions per net')}
+                  <select
+                    aria-label={t('每网最多换层', 'Max transitions per net')}
+                    value={maxTransitions}
+                    onChange={(e) => setMaxTransitions(Number(e.target.value))}
+                  >
+                    {[2, 4, 6, 8].map((n) => (
+                      <option key={n} value={n}>
+                        {n}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <small>
+                  {t(
+                    '优先同层，其次减少过孔。仍受网络过孔规则限制。',
+                    'Prefer the same layer, then fewer vias. Net via limits still apply.',
+                  )}
+                </small>
+              </div>
+            )}
+            {mode === 'tune' && (
+              <div className="eng-meander">
+                <label htmlFor="eng-position">
+                  {t('蛇形位置', 'Meander position')}　{position}%
+                </label>
+                <label className="eng-check">
+                  <input
+                    type="checkbox"
+                    checked={live}
+                    onChange={(e) => setLive(e.target.checked)}
+                  />
+                  {t('实时试算', 'Live preview')}
+                </label>
+                <input
+                  type="range"
+                  id="eng-position"
+                  min="0"
+                  max="100"
+                  step="1"
+                  aria-label={t('蛇形位置', 'Meander position')}
+                  aria-valuetext={position + '%'}
+                  value={position}
+                  onChange={(e) => setPosition(Number(e.target.value))}
+                />
+                <small>0%</small>
+                <small>100%</small>
+              </div>
+            )}
           </>
         )}
       </fieldset>
@@ -1175,7 +1365,8 @@ function Form({ doc, selected, mode, close, refresh, notify }: Props & { mode: M
         </aside>
       )}
       {!copperTool && reason && <p className="eng-info">{reason}</p>}
-      {!reason && !report && !busy && !error && previewRequired && (
+      {previewing && <p role="status">{t('正在试算…', 'Previewing…')}</p>}
+      {!reason && !report && !busy && !previewing && !error && previewRequired && (
         <p className="eng-info">
           {t(
             '请先试算，检查实际生成的铜线和过孔。关闭窗口可取消。',
@@ -1199,6 +1390,19 @@ function Form({ doc, selected, mode, close, refresh, notify }: Props & { mode: M
               {t('差分估算', 'Pair estimate')} {report.impedance.estimated_ohm.toFixed(2)} Ω ·{' '}
               {report.impedance.width_nm / MM} mm{' '}
               {report.impedance.reference_assumed && t('参考面为假设', 'Assumed reference')}
+            </p>
+          )}
+          {report.transitions != null && (
+            <small>
+              {t('每网换层', 'Transitions per net')} {report.transitions} /{' '}
+              {report.transition_limit}
+            </small>
+          )}
+          {report.detour_impedance && (
+            <p>
+              {report.detour_impedance.layer} · {t('差分估算', 'Pair estimate')}{' '}
+              {report.detour_impedance.estimated_ohm.toFixed(2)} Ω{' '}
+              {report.detour_impedance.reference_assumed && t('参考面为假设', 'Assumed reference')}
             </p>
           )}
           {report.stage && (
@@ -1275,6 +1479,11 @@ function Form({ doc, selected, mode, close, refresh, notify }: Props & { mode: M
         </>
       )}
       <footer>
+        {report && (mode === 'route_pair' || mode === 'tune') && (
+          <span className="eng-path-ready">
+            {t('预览有效', 'Preview ready')} · R{doc.revision}
+          </span>
+        )}
         {copperTool && (
           <span>
             {mode === 'stitch'

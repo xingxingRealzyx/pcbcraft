@@ -1,6 +1,6 @@
 import { engine, installTestParts, populateFixture } from './design-engine.mjs';
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
@@ -10,6 +10,11 @@ import { chromium } from 'playwright';
 import { createServer } from 'vite';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
+// Concurrent UI runs have different dependency lists. A shared Vite cache
+// can invalidate the optimized modules underneath an active browser.
+const cacheDir = mkdtempSync(path.join(tmpdir(), 'pcbcraft-production-vite-'));
+after(() => rmSync(cacheDir, { recursive: true, force: true }));
+
 // Manufacturing uses two real, library-backed devices from the schematic.
 // Rotate both so pins 1 and 2 form parallel supply and signal connections.
 async function productionBoard(request) {
@@ -134,6 +139,7 @@ async function harness(t, fixture) {
   const doc = await request('document.get');
   const server = await createServer({
     root,
+    cacheDir,
     logLevel: 'error',
     optimizeDeps: { include: ['react', 'react-dom/client'] },
     plugins: [
@@ -689,3 +695,226 @@ test('paired detour is a preview of both legal legs, or no edit at all', { timeo
   assert.deepEqual(await request('document.get'), sealed);
   assert.deepEqual(errors, []);
 });
+
+test(
+  'length tuning uses the current slider, direction and document, and discards invalid previews',
+  { timeout: 60000 },
+  async (t) => {
+    const { page, open, click, doc, request, errors, shot } = await harness(t, engineeringBoard);
+    await page.evaluate(() => {
+      document.documentElement.dataset.theme = 'dark';
+    });
+    await open('eng', { initialMode: 'tune', selected: ['CLK'] });
+    const apply = page.getByRole('button', { name: '应用', exact: true });
+    const position = page.getByRole('slider', { name: '蛇形位置' });
+    const target = page.getByLabel('目标总长', { exact: true });
+    await page.getByLabel('实时试算').check();
+    await target.fill('14.5');
+    await page.getByText(/蛇形折返 2 次.*实际长度 14.5 mm/).waitFor();
+    assert(await apply.isEnabled());
+    // ResizeObserver paints after React inserts the canvas. Reject both the
+    // browser's blank 300×150 default and any pixels from the previous trial.
+    async function paintedPreview(previous = '') {
+      const frame = await page.waitForFunction((last) => {
+        const canvas = document.querySelector('.eng-plot canvas');
+        if (!canvas || canvas.width !== 2 * canvas.clientWidth) return false;
+        const { width, height } = canvas;
+        const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+        if (!pixels.some((channel, i) => i % 4 === 3 && channel > 0)) return false;
+        const next = canvas.toDataURL();
+        return next !== last && next;
+      }, previous);
+      return frame.jsonValue();
+    }
+    const centered = await paintedPreview();
+    await position.focus();
+    await position.press('Home');
+    assert(await apply.isDisabled());
+    await page.getByText(/蛇形折返 2 次/).waitFor();
+    const left = await paintedPreview(centered);
+    await position.press('End');
+    await target.fill('15');
+    await target.fill('13');
+    await page.getByText(/蛇形折返 1 次.*实际长度 13 mm/).waitFor();
+    await paintedPreview(left);
+    assert.equal(await position.inputValue(), '100');
+    await shot('positioned-meander');
+    await target.fill('5');
+    assert(await apply.isDisabled());
+    await page.getByText('目标长度必须大于原长。', { exact: true }).waitFor();
+    assert.equal(await page.locator('.eng-plot canvas').count(), 0);
+    assert.deepEqual(await request('document.get'), doc);
+    await target.fill('14');
+    await apply.click();
+    await page.locator('.eng-panel').waitFor({ state: 'hidden' });
+    const after = await request('document.get');
+    assert.equal(after.revision, doc.revision + 1);
+    const tuned = after.data.objects.filter((o) => o.tuned);
+    assert(tuned.length >= 9);
+    assert(
+      Math.abs(tuned.reduce((len, o) => len + Math.hypot(o.x - o.x2, o.y - o.y2), 0) - 14000000) <=
+        1,
+    );
+    await request('document.undo');
+    assert.deepEqual((await request('document.get')).data, doc.data);
+    assert.deepEqual(errors, []);
+  },
+);
+
+test(
+  'paired layer detour previews both transitions, invalidates dimensions, then commits exactly four vias',
+  { timeout: 60000 },
+  async (t) => {
+    const { page, open, click, doc, request, errors, shot } = await harness(t, async (send) => {
+      await send('document.new', { kind: 'pcb' });
+      await send('board.outline', { w: 32000000, h: 20000000 });
+      const pad = (id, net, x, y, w = 240000, h = 210000, layer = 'Top Layer') => ({
+        id,
+        type: 'pad',
+        net,
+        x,
+        y,
+        w,
+        h,
+        layer,
+        shape: 'rect',
+      });
+      await send('object.add_many', {
+        objects: [
+          pad('p1', 'P', -12000000, 200000),
+          pad('p2', 'P', 12000000, 200000),
+          pad('n1', 'N', -12000000, -200000),
+          pad('n2', 'N', 12000000, -200000),
+          pad('wall', 'X', 0, 0, 3000000, 19800000),
+        ],
+      });
+      await send('document.rules', { rules: { clearance: 120000, min_track_width: 150000 } });
+    });
+    const route = { initialMode: 'route_pair', selected: ['p1', 'p2', 'n1', 'n2'] };
+    await open('eng', route);
+    await page.getByLabel('换层绕障', { exact: true }).check();
+    await click('试算');
+    await page
+      .getByRole('status')
+      .filter({ hasText: /跨层绕障.*F.Cu → B.Cu → F.Cu.*4 过孔.*线长差 0 mm/ })
+      .waitFor();
+    await checkPairColors(page);
+    await shot('paired-layer-detour');
+    const drill = page.getByLabel('过孔孔径', { exact: true });
+    await drill.fill('0.7');
+    const apply = page.getByRole('button', { name: '应用', exact: true });
+    assert(await apply.isDisabled());
+    assert.equal(await page.locator('.eng-plot canvas').count(), 0);
+    await drill.fill('0.3');
+    await click('试算');
+    assert.deepEqual(await request('document.get'), doc);
+    await apply.click();
+    await page.locator('.eng-panel').waitFor({ state: 'hidden' });
+    const result = await request('document.get');
+    assert.equal(result.data.objects.filter((o) => o.type === 'via').length, 4);
+    assert.equal((await request('board.drc')).unconnected_count, 0);
+    await request('document.undo');
+    await request('object.add', {
+      object: {
+        type: 'pad',
+        id: 'back',
+        net: 'X2',
+        layer: 'B.Cu',
+        shape: 'rect',
+        x: 0,
+        y: 0,
+        w: 2000000,
+        h: 19800000,
+      },
+    });
+    const blocked = await request('document.get');
+    await page.evaluate(() => {
+      document.documentElement.lang = 'en';
+      document.documentElement.dataset.theme = 'dark';
+    });
+    await page.setViewportSize({ width: 750, height: 620 });
+    await open('eng', { ...route, doc: blocked });
+    await page.getByLabel('Layer detour', { exact: true }).check();
+    await click('Preview');
+    await page
+      .getByRole('alert')
+      .filter({ hasText: /No valid via pair/ })
+      .waitFor();
+    assert(await page.getByRole('button', { name: 'Apply', exact: true }).isDisabled());
+    await shot('paired-layer-blocked');
+    assert.deepEqual(await request('document.get'), blocked);
+    assert.deepEqual(errors, []);
+  },
+);
+
+test(
+  'paired layer detour enforces a per-net budget across alternating obstacles',
+  { timeout: 60000 },
+  async (t) => {
+    const { page, open, click, doc, request, errors, shot } = await harness(t, async (send) => {
+      await send('document.new', { kind: 'pcb' });
+      await send('board.outline', { w: 32_000_000, h: 32_000_000 });
+      const pad = (id, net, x, y, w = 240_000, h = 210_000, layer = 'Top Layer') => ({
+        type: 'pad',
+        shape: 'rect',
+        id,
+        net,
+        x,
+        y,
+        w,
+        h,
+        layer,
+      });
+      await send('object.add_many', {
+        objects: [
+          pad('p1', 'P', -13e6, 200_000),
+          pad('p2', 'P', 13e6, 200_000),
+          pad('n1', 'N', -13e6, -200_000),
+          pad('n2', 'N', 13e6, -200_000),
+          pad('left', 'L', -6e6, 0, 2e6, 31e6),
+          pad('right', 'R', 6e6, 0, 2e6, 31e6),
+          pad('back', 'X', 0, 0, 2e6, 31e6, 'B.Cu'),
+        ],
+      });
+      await send('document.rules', { rules: { clearance: 120_000, min_track_width: 150_000 } });
+    });
+    await open('eng', { initialMode: 'route_pair', selected: ['p1', 'p2', 'n1', 'n2'] });
+    await page.getByLabel('换层绕障', { exact: true }).check();
+    const budget = page.getByLabel('每网最多换层', { exact: true });
+    assert.equal(await budget.inputValue(), '2');
+    await click('试算');
+    await page
+      .getByRole('alert')
+      .filter({ hasText: /没有可用的成对换层路径/ })
+      .waitFor();
+    const apply = page.getByRole('button', { name: '应用', exact: true });
+    assert(await apply.isDisabled());
+    await budget.selectOption('4');
+    await click('试算');
+    const status = page
+      .getByRole('status')
+      .filter({ hasText: /F.Cu → B.Cu → F.Cu → B.Cu → F.Cu.*8 过孔/ });
+    await status.waitFor();
+    await checkPairColors(page);
+    await page.setViewportSize({ width: 1430, height: 1020 });
+    await shot('paired-four-transitions');
+    await budget.selectOption('6');
+    assert(await apply.isDisabled());
+    assert.equal(await page.locator('.eng-plot canvas').count(), 0);
+    await click('试算');
+    await status.waitFor();
+    assert.deepEqual(await request('document.get'), doc);
+    await apply.click();
+    await page.locator('.eng-panel').waitFor({ state: 'hidden' });
+    const result = await request('document.get');
+    for (const net of ['P', 'N']) {
+      assert.equal(result.data.objects.filter((o) => o.type === 'via' && o.net === net).length, 4);
+    }
+    const drc = await request('board.drc');
+    assert.equal(drc.unconnected_count, 0);
+    assert.equal(drc.valid, true);
+    await request('document.undo');
+    assert.deepEqual((await request('document.get')).data, doc.data);
+    assert.deepEqual(errors, []);
+  },
+);

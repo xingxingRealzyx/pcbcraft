@@ -139,6 +139,7 @@ impl Clipboard {
             let fields = object.as_object_mut().ok_or("无效图元")?;
             fields.insert("id".into(), json!(id_map[id]));
             fields.remove("source_instance");
+            fields.remove("channel_path");
             if let Some((_, name)) = designators.get(id) {
                 fields.insert("name".into(), json!(name));
             }
@@ -190,7 +191,7 @@ fn is_instance(o: &Value) -> bool {
     matches!(o["type"].as_str(), Some("component" | "footprint"))
 }
 
-fn translate(object: &mut Value, (dx, dy): (i64, i64)) -> Result<(), String> {
+pub(super) fn translate(object: &mut Value, (dx, dy): (i64, i64)) -> Result<(), String> {
     fn add(value: &mut Value, delta: i64) -> Result<(), String> {
         let moved = value
             .as_i64()
@@ -218,7 +219,7 @@ fn translate(object: &mut Value, (dx, dy): (i64, i64)) -> Result<(), String> {
     Ok(())
 }
 
-fn allocate(original: &str, used: &mut HashSet<String>) -> String {
+pub(super) fn allocate(original: &str, used: &mut HashSet<String>) -> String {
     let name = if original.trim().is_empty() {
         "U1"
     } else {
@@ -244,7 +245,7 @@ fn allocate(original: &str, used: &mut HashSet<String>) -> String {
     unreachable!("a finite set cannot occupy more names than it contains")
 }
 
-fn merge_models(
+pub(super) fn merge_models(
     data: &mut Value,
     sources: &Map<String, Value>,
 ) -> Result<HashMap<String, String>, String> {

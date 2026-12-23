@@ -404,3 +404,49 @@
   .eng-stitch .eng-fields .eng-size { grid-column: auto }
   .eng-copper footer button .icon { display: none }
 }
+
+/* Pair transitions and positioned, beveled meanders. */
+.eng-panel section.eng-path { gap: 9px; padding-top: 14px }
+.eng-panel section.eng-path fieldset, .eng-path .eng-fields { gap: 9px 12px }
+.eng-path .eng-plot canvas { height: clamp(116px,17vh,174px) }
+.eng-path-options, .eng-path-vias {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 8px;
+}
+.eng-path-options .eng-check, .eng-meander .eng-check {
+  color: var(--blue);
+}
+.eng-path .eng-fields { grid-template-columns: repeat(4,minmax(0,1fr)) }
+.eng-path .eng-endpoint { order: -1 }
+.eng-tune .eng-fields > label:first-child { grid-column: 1/-1 }
+.eng-path-vias { align-items: end; grid-template-columns: repeat(4,minmax(0,1fr)) }
+.eng-path-vias small { grid-column: 1/-1; color: var(--muted) }
+.eng-meander {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+}
+.eng-meander > label:first-child { font-weight: 600; align-items: center }
+.eng-meander > small:last-child { text-align: right }
+.eng-panel .eng-meander input[type=range] {
+  grid-column: 1/-1;
+  border: 0;
+  padding: 0;
+  height: 24px;
+  background: none;
+  cursor: pointer;
+}
+.eng-path input { accent-color: var(--blue) }
+.eng-path-ready { color: var(--good); align-self: center; margin-right: auto; font-weight: 600 }
+.eng-path > strong, .eng-path label { overflow-wrap: anywhere }
+@media (max-width: 985px) {
+  .eng-path .eng-fields, .eng-path-options { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .eng-path-options > label:nth-child(3) { grid-column: 1/-1 }
+}
+@media (max-width: 560px) {
+  .eng-path-vias { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .eng-path-ready { display: none }
+}

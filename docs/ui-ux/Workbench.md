@@ -4,6 +4,15 @@
 
 | 功能 | 可编辑源文件 | 预览 |
 | --- | --- | --- |
+| 差分对多次换层与预算 | [PCBCraft-PairTransitions.figcraft](PCBCraft-PairTransitions.figcraft) | [画板](PCBCraft-PairTransitions.png) |
+| 差分端点路径与分支 | [PCBCraft-EndpointPaths.figcraft](PCBCraft-EndpointPaths.figcraft) | [画板](PCBCraft-EndpointPaths.png) |
+| 外部模型结构预检与端点测量状态 | [PCBCraft-ModelCompatibility.figcraft](PCBCraft-ModelCompatibility.figcraft) | [画板](PCBCraft-ModelCompatibility.png) |
+| 原理图层次、通道和装配变体 | [PCBCraft-Channels.figcraft](PCBCraft-Channels.figcraft) | [画板](PCBCraft-Channels.png) |
+| 跨层差分与交互等长 | [PCBCraft-RoutingPro.figcraft](PCBCraft-RoutingPro.figcraft) | [画板](PCBCraft-RoutingPro.png) |
+| 工程拼板、工艺边与制造图 | [PCBCraft-Panelize.figcraft](PCBCraft-Panelize.figcraft) | [画板](PCBCraft-Panelize.png) |
+| 已打开工程的多图纸对比 | [PCBCraft-ProjectReview.figcraft](PCBCraft-ProjectReview.figcraft) | [画板](PCBCraft-ProjectReview.png) |
+| 版本对比和整板三维干涉复核 | [PCBCraft-Review.figcraft](PCBCraft-Review.figcraft) | [画板](PCBCraft-Review.png) |
+| 模型覆盖、评审交接和菜单入口 | [PCBCraft-ModelReview.figcraft](PCBCraft-ModelReview.figcraft) | [画板](PCBCraft-ModelReview.png) |
 | 差分预览与成对绕障 | [PCBCraft-PairDetours.figcraft](PCBCraft-PairDetours.figcraft) | [画板](PCBCraft-PairDetours.png) |
 | 制造预检 | [PCBCraft-Manufacturing.figcraft](PCBCraft-Manufacturing.figcraft) | [画板](PCBCraft-Manufacturing.png) |
 | 钻孔到贴片开窗 | [PCBCraft-ViaMask.figcraft](PCBCraft-ViaMask.figcraft) | [画板](PCBCraft-ViaMask.png) |

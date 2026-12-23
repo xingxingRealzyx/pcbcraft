@@ -1,4 +1,7 @@
 import { displayCopper } from './stackup';
+import Channels from './Channels';
+import { Panelize } from './Panelize';
+import { CompareRevisions } from './CompareRevisions';
 import { StackupEditor } from './StackupEditor';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { openFile, saveFile, request, onWorkspaceChanged } from './bridge';
@@ -939,12 +942,14 @@ export default function App() {
                     c(showAirwires ? t('隐藏飞线') : t('显示飞线'), 'ui/git-branch', () =>
                       setShowAirwires(!showAirwires),
                     ),
+                    c(t('拼板与制造图…', 'Panel and drawing…'), 'eda/output', () => setDialog('panelize'), imported),
                     c('制造输出与规则检查…', 'eda/output', () => setDialog('outputs')),
                   ]
                 : []),
               ...(doc?.kind === 'sch'
                 ? [
                     c('原生器件库…', 'eda/place-component', () => setDialog('parts'), !editable),
+                    c(t('层次与变体…', 'Channels and variants…'), 'ui/workflow', () => setDialog('channels'), !editable || imported),
                     c('电气规则检查…', 'eda/drc', () => setDialog('erc')),
                     c(t('原理图电路仿真…', 'Schematic simulation…'), 'ui/zap', () => jump('simulation'), imported),
                     c(
@@ -960,7 +965,10 @@ export default function App() {
                   ]
                 : []),
               ...(!imported && (doc?.kind === 'pcb' || doc?.kind === 'sch')
-                ? [c(t('器件来源…', 'Part sources…'), 'ui/list-checks', () => jump('part-origins'))]
+                ? [
+                    c(t('器件来源…', 'Part sources…'), 'ui/list-checks', () => jump('part-origins')),
+                    c(t('版本对比…', 'Compare revisions…'), 'ui/git-compare', () => setDialog('compare')),
+                  ]
                 : []),
               ...(modelAvailable ? [c('器件模型', 'ui/component', () => showModel())] : []),
             ],
@@ -1813,6 +1821,15 @@ export default function App() {
             tools.groups[0][0],
           ])}
         </div>
+      )}
+      {dialog === 'compare' && doc && !imported && (
+        <CompareRevisions key={doc.id} doc={doc} workspace={ws} close={() => setDialog('')} />
+      )}
+      {dialog === 'channels' && doc?.kind === 'sch' && !imported && (
+        <Channels key={doc.id} doc={doc} workspace={ws} close={() => setDialog('')} refresh={refresh} />
+      )}
+      {dialog === 'panelize' && doc?.kind === 'pcb' && !imported && (
+        <Panelize key={doc.id} doc={doc} close={() => setDialog('')} notify={setNotice} />
       )}
       {dialog === 'stackup' && doc?.kind === 'pcb' && (
         <StackupEditor doc={doc} close={() => setDialog('')} refresh={refresh} notify={setNotice}/>

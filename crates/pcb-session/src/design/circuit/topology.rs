@@ -53,25 +53,13 @@ impl Circuit {
     /// Preserve the exact spelling of each reviewed primitive. A model name can
     /// recur in many instances, so collect its local identifiers only once.
     pub(super) fn noise_sources(&self) -> BTreeMap<String, &str> {
-        let mut local = BTreeMap::new();
         let mut sources = BTreeMap::new();
         for (index, c) in self.components.iter().enumerate() {
             let k = index + 1;
             if let Some(model) = &c.model {
-                let names = local.entry(&model.entry_point).or_insert_with(|| {
-                    model
-                        .definition
-                        .lines()
-                        .filter_map(|line| {
-                            let name = line.split_whitespace().next()?;
-                            let kind = name.as_bytes()[0].to_ascii_lowercase();
-                            matches!(kind, b'r' | b'q' | b'm' | b'd' | b'a').then_some(name)
-                        })
-                        .collect::<Vec<_>>()
-                });
-                // CircuitCraft expands each element as type:instance:local.
-                for name in names.iter() {
-                    sources.insert(format!("{}:X{k}:{name}", &name[..1]), c.reference.as_str());
+                for path in &model.noise {
+                    let local = path.rsplit(':').next().unwrap();
+                    sources.insert(format!("{}:X{k}:{path}", &local[..1]), c.reference.as_str());
                 }
             } else if c.element == "R" {
                 sources.insert(format!("R{k}"), c.reference.as_str());
@@ -368,14 +356,31 @@ fn emit(
         .unwrap();
     }
     let mut definitions = BTreeMap::<String, &str>::new();
+    // A reviewed model may recur many times. Bound the combined work before
+    // creating the per-instance noise map, even when the deck is short.
+    let mut expansion = [0usize; 3];
     for (i, c) in components.iter_mut().enumerate() {
         let k = i + 1;
         if let Some(m) = &c.model {
+            for ((used, amount), limit) in expansion.iter_mut().zip(m.expansion).zip([
+                32_768,
+                2 * 1024 * 1024,
+                4 * 1024 * 1024,
+            ]) {
+                *used += amount;
+                if *used > limit {
+                    return Err("所选器件子电路合计展开规模超限".into());
+                }
+            }
             let entry = &m.entry_point;
             let key = entry.to_ascii_lowercase();
             match definitions.get(&key) {
                 None => {
-                    definitions.insert(key, &m.definition);
+                    for name in &m.definitions {
+                        if definitions.insert(name.clone(), &m.definition).is_some() {
+                            return Err(format!("SPICE 子电路入口重名 · {name}"));
+                        }
+                    }
                     writeln!(lines, "{}", m.definition).unwrap();
                 }
                 Some(&def) if def != m.definition => {
@@ -507,6 +512,76 @@ pub(super) fn compile(setup: &Setup, data: &Value, nl: &Value, audit: &Value) ->
         current,
         boundary,
     })
+}
+
+/// Inspect every requested instance without invoking the solver. Keep the
+/// binding and terminal rules identical to those used to compile a SPICE deck.
+pub(super) fn coverage(
+    data: &Value,
+    netlist: &Value,
+    audit: &Value,
+    refs: &[String],
+) -> Result<Value> {
+    let pins = pin_map(netlist)?;
+    let items = rows(audit, "items")
+        .filter_map(|i| i["id"].as_str().map(|id| (id, i)))
+        .collect::<BTreeMap<_, _>>();
+    let mut filter = refs.iter().map(String::as_str).collect::<BTreeSet<_>>();
+    if filter.len() != refs.len() {
+        return Err("电路范围包含重复位号".into());
+    }
+    let mut library = spice::Library::open(audit)?;
+    let mut seen = BTreeSet::new();
+    let mut entries = Vec::new();
+    let mut counts = json!({"spice":0,"nominal":0,"dnp":0,"review":0});
+    for o in rows(data, "objects").filter(|o| o["type"] == "component") {
+        let name = text(o, "name")?;
+        if !seen.insert(name) {
+            return Err(format!("请检查重复位号 · {name}"));
+        }
+        if !refs.is_empty() && !filter.remove(name) {
+            continue;
+        }
+        let id = text(o, "id")?;
+        let mut entry =
+            json!({"id":id,"reference":name,"value":o["value"],"part_id":o["component_id"]});
+        let status = if o["dnp"] == true {
+            "dnp"
+        } else {
+            match component(
+                o,
+                items.get(id).copied().unwrap_or(&Value::Null),
+                data,
+                &pins,
+                library.as_mut(),
+            ) {
+                Ok(c) => {
+                    entry["element"] = json!(c.element);
+                    entry["nets"] = json!(c.pins);
+                    if let Some(model) = c.spice {
+                        entry["model"] = model;
+                        "spice"
+                    } else {
+                        "nominal"
+                    }
+                }
+                Err(e) => {
+                    entry["reason"] = json!(e);
+                    "review"
+                }
+            }
+        };
+        entry["status"] = json!(status);
+        counts[status] = json!(counts[status].as_u64().unwrap_or(0) + 1);
+        entries.push(entry);
+    }
+    if let Some(missing) = filter.first() {
+        return Err(format!("找不到器件 · {missing}"));
+    }
+    Ok(
+        json!({"format":"pcbcraft.model-coverage/1","items":entries,"counts":counts,
+        "library":audit["library"],"library_error":audit["library_error"],"configured":library.is_some()}),
+    )
 }
 
 #[cfg(test)]

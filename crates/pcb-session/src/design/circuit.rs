@@ -2,6 +2,8 @@
 //! Component values come from the verified library snapshots. No SPICE fragment
 //! (including node names) is accepted from the schematic or caller.
 mod engine;
+mod preflight;
+pub(super) use preflight::preflight;
 mod spice;
 #[cfg(test)]
 mod tests;
@@ -283,4 +285,23 @@ pub(super) fn simulate(session: &DesignSession, doc: &Document, params: &Value) 
         report["matrix"] = json!(info);
     }
     Ok(report)
+}
+
+pub(super) fn coverage(session: &DesignSession, doc: &Document, p: &Value) -> Result<Value> {
+    if doc.file.kind != "sch" {
+        return Err("请先打开原理图".into());
+    }
+    let references = p
+        .get("references")
+        .map(|r| serde_json::from_value::<Vec<String>>(r.clone()))
+        .transpose()
+        .map_err(|_| "references 必须为位号数组")?
+        .unwrap_or_default();
+    let data = &doc.file.data;
+    let netlist = exchange::netlist(data)?;
+    let audit = parts::audit(session, doc)?;
+    let mut result = topology::coverage(data, &netlist, &audit, &references)?;
+    result["document_id"] = json!(&doc.id);
+    result["revision"] = json!(doc.file.revision);
+    Ok(result)
 }

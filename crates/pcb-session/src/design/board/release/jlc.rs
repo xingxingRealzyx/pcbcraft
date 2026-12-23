@@ -78,7 +78,7 @@ fn archive_name(name: &str) -> Result<String, String> {
     Ok(format!("{label}.gbr"))
 }
 
-fn pack(
+pub(in crate::design) fn pack(
     dir: &Path,
     dest: &Path,
     functions: &Value,

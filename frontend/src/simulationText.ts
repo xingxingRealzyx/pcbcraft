@@ -165,6 +165,42 @@ const notes: Record<string, string> = {
     'Excessive near field. Check loop area and signal current.',
   '未指定的支路负载没有计入电流，请复核 unknown_pads 并在 rail_loads 补上预算，包括外设和额外电源脚。':
     'Unspecified loads are excluded from the current. Check unknown_pads and add peripheral and extra pin currents in rail_loads.',
+  绕行层必须是另一有效铜层: 'Choose a different copper layer for the detour.',
+  换层绕障需要封闭板框: 'A layer detour requires a closed outline.',
+  '绕行层未启用信号布线，请复核叠层与网络规则':
+    'Check the stackup and net rules. The detour layer does not allow automatic signal routing.',
+  每个差分网络需要两个可用的通孔名额: 'Each differential net must allow two more through vias.',
+  阻抗反算下的绕行层仅支持外层微带:
+    'With an impedance target, the detour must use an outer microstrip layer.',
+  无法估算绕行层阻抗: 'Could not estimate impedance on the detour layer.',
+  绕行层在相同线宽下超出差分阻抗容差:
+    'The same trace width exceeds the impedance tolerance on the detour layer.',
+  '换层过孔外径、钻孔或环宽不满足规则':
+    'Check the via diameter, drill and annular ring against the rules.',
+  端部没有足够的成对换层空间: 'Insufficient room for a matched pair of transitions.',
+  '每网换层上限只能是 2、4、6 或 8 次': 'Choose 2, 4, 6 or 8 transitions per net.',
+  设置换层上限时必须指定绕行层: 'Select a detour layer for the transition limit.',
+  '当前电路模型仅支持直线分段，请先离散化曲线':
+    'Convert curves into straight segments before measuring.',
+  该路径没有可建模的直线走线: 'No straight trace segments on this path.',
+  '路径过于复杂，请按焊盘分段仿真': 'Path too complex. Split the analysis at pads.',
+  '支路超过 4096 段，请分网分析': 'More than 4096 branch segments. Analyze the nets separately.',
+  '单网模型超过 4096 个铜图元，请分段分析':
+    'More than 4096 copper primitives. Analyze smaller sections.',
+  此求解器不支持自定义多轮廓焊盘或非金属化导电孔:
+    'Custom multi-contour pads and conductive non-plated holes are unsupported.',
+  '仿真需要原生 PCB 文档': 'Use a native board for simulation.',
+  差分两线必须使用不同网络: 'Select two different nets.',
+  请选择两个不同的端点焊盘: 'Select two different endpoint pads.',
+  '差分网络存在铜箔接触或几何无效，请先检查短路': 'Check the pair for shorts or invalid geometry.',
+  '信号网有闭环或并联铜路，支路反射模型只支持树状拓扑':
+    'Multiple paths found. Check for loops or parallel copper paths.',
+  '没有可用的成对换层路径，已保留原板。': 'No valid via pair. The board is unchanged.',
+  '蛇形位置须为 0 至 100 之间的整数': 'Meander position must be an integer from 0 to 100.',
+  '伸展方向须为 1 或 -1': 'Direction must be either 1 or -1.',
+  蛇形线超出坐标范围: 'The meander exceeds the coordinate range.',
+  '蛇形折返侵入同网铜箔，请调整蛇形位置或方向':
+    'The meander overlaps same-net copper. Adjust its position or direction.',
   目标线段长度必须大于原长: 'Target length must exceed the current length.',
   '蛇形线节距不足，请增加节距': 'Increase the meander pitch.',
   当前节距和幅度下没有足够的调长空间: 'Insufficient tuning space for this pitch and amplitude.',
@@ -293,6 +329,15 @@ const templates: [RegExp, string][] = [
     /^(.+) · (.+) 有 ([\d.]+) mm 中心线投影未被(?:对面|所选参考层的) (.+) 铜区覆盖，请复查回流$/,
     '$1 · $2 has $3 mm outside the selected $4 plane. Check return continuity.',
   ],
+  [
+    /^网络 (.+) 包含覆铜，中心线模型不能求解平面电流$/,
+    'Net $1 includes a pour. The centerline model cannot resolve plane current.',
+  ],
+  [
+    /^网络 (.+) 的支路或焊盘与主路径不连通.*$/,
+    'Path incomplete on $1. Check the pads and branches.',
+  ],
+  [/^网络 (.+) 未找到唯一焊盘 (.+)$/, 'Pad $2 is missing or ambiguous on $1.'],
   [
     /^(.+) 包含分支、断点或复杂走线，铜长差 ([\d.]+) mm 仅供参考，需按端点复核$/,
     '$1 has branches, breaks or complex routing. Verify estimated skew of $2 mm by endpoint.',

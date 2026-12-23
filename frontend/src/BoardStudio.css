@@ -348,3 +348,13 @@
     padding: 4px 6px;
   }
 }
+.studio-issues button {
+  width: 100%;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.studio-issues small {color: var(--muted3d)}
+.studio-issues :is(.studio-surface_contact, .studio-contained) { color: #ffae92; }
+.studio-issues :is(.studio-estimated, .studio-unresolved) {color: #ffce70}

@@ -1,0 +1,79 @@
+name: Native builds
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-builds-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.component }} · ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+        component: [cli, desktop]
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: '0'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the toolchain pinned by rust-toolchain.toml
+        run: rustup show active-toolchain
+
+      # Keep CLI builds independent of Node, WASM, GTK and WebView.
+      # Smoke-test the normal binary before cargo test enables the library sandbox.
+      - name: Link the standalone CLI and replay a complete design
+        if: matrix.component == 'cli'
+        run: |
+          cargo build --locked --release -p pcb-cli --bin pcb
+          ./target/release/pcb design --batch --fail-fast < docs/design-workflow.ndjson > /dev/null
+      - name: Exercise routing, DRC, approval and undo in headless mode
+        if: matrix.component == 'cli'
+        run: cargo test --locked --release -p pcb-cli --test design_workflow
+
+      - name: Install WebKitGTK and native desktop dependencies
+        if: matrix.component == 'desktop' && runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config libssl-dev libgtk-3-dev libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: matrix.component == 'desktop'
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build the embedded frontend and WASM
+        if: matrix.component == 'desktop'
+        run: |
+          rustup target add wasm32-unknown-unknown
+          npm ci --prefix frontend
+          npm run build --prefix frontend
+          git diff --exit-code -- Cargo.lock frontend/package-lock.json
+
+      # custom-protocol enables desktop and embeds frontend/dist. Do not
+      # start the GUI, build installers, sign, upload or publish from this job.
+      - name: Link the Tauri desktop executable
+        if: matrix.component == 'desktop'
+        run: cargo build --locked --release -p pcb-app --bin pcb-app --features custom-protocol
+      - name: Test native desktop commands
+        if: matrix.component == 'desktop'
+        run: cargo test --locked --release -p pcb-app --bin pcb-app --features custom-protocol

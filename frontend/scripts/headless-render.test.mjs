@@ -129,6 +129,10 @@ test('direct headless assembly uses the STEP worker, checks rotated contacts and
   assert.deepEqual(data.contacts, [['U1', 'U2']]);
   assert.equal(inspection.r.step_count, 2);
   assert.equal(inspection.r.contact_count, 1);
+  assert.equal(inspection.r.mesh_contact_count, 1);
+  assert.equal(inspection.r.unchecked_pairs, 0);
+  assert.equal(data.mesh_checks[0].finding, 'surface_contact');
+  assert.deepEqual(data.mesh_checks[0].refs, ['U1', 'U2']);
   assert.equal(inspection.r.drills, 1);
   const { bytes } = run('render.glb', doc, { path: join(dir, 'assembly.glb'), estimates: false });
   assert.equal(bytes.subarray(0, 4).toString(), 'glTF');

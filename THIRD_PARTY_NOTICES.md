@@ -687,3 +687,4 @@ Bundled Newstroke glyphs are credited in [NEWSTROKE-LICENSE.txt](crates/pcb-rend
 | npm | [scheduler 0.28.0](https://www.npmjs.com/package/scheduler/v/0.28.0) | MIT | [cf9b17822d1f](third-party/cf9b17822d1f.txt) |
 | npm | [splaytree 3.2.4](https://www.npmjs.com/package/splaytree/v/3.2.4) | MIT | [b67f61204b35](third-party/b67f61204b35.txt) |
 | npm | [three 0.187.0](https://www.npmjs.com/package/three/v/0.187.0) | MIT | [e981c93a41a4](third-party/e981c93a41a4.txt) |
+| npm | [three-mesh-bvh 0.10.1](https://www.npmjs.com/package/three-mesh-bvh/v/0.10.1) | MIT | [b106ef6198a9](third-party/b106ef6198a9.txt) |

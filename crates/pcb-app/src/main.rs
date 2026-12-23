@@ -33,6 +33,7 @@ fn inspect_snapshot(method: &str, editor: &Editor, params: &Value) -> bool {
         method,
         "board.connectivity"
             | "board.drc"
+            | "board.pair_path"
             | "board.simulate"
             | "board.width_review"
             | "board.routing_plan"
@@ -46,6 +47,7 @@ fn inspect_snapshot(method: &str, editor: &Editor, params: &Value) -> bool {
             | "board.reroute_track"
             | "board.beautify"
             | "board.optimize_topology"
+            | "board.route_pair"
             | "board.route_bus"
     ) && params["preview"] == true)
         || (method == "document.validate" && editor.session.is_native_board(params))
@@ -116,7 +118,14 @@ fn preferences_request(
 // Read-only queries may synchronize the catalog. Keep Git and file parsing
 // outside the editor lock so the rest of the workspace stays responsive.
 fn run_library(state: &Desktop, method: &str, p: Value) -> Result<Value, String> {
-    let mut session = if matches!(method, "parts.list" | "parts.audit" | "parts.inspect") {
+    let mut session = if matches!(
+        method,
+        "parts.list"
+            | "parts.audit"
+            | "parts.inspect"
+            | "sheet.model_preflight"
+            | "sheet.model_coverage"
+    ) {
         state
             .0
             .lock()
@@ -145,7 +154,9 @@ fn run_desktop(
     if method == "view.publish" {
         return capture::publish(app, &p);
     }
-    if method.starts_with("parts.") && !matches!(method, "parts.place" | "parts.bind") {
+    if matches!(method, "sheet.model_preflight" | "sheet.model_coverage")
+        || (method.starts_with("parts.") && !matches!(method, "parts.place" | "parts.bind"))
+    {
         return run_library(state, method, p);
     }
     let mut editor = state.0.lock().map_err(|_| "编辑器锁不可用")?;
@@ -161,6 +172,7 @@ fn run_desktop(
             | "board.reroute_track"
             | "board.beautify"
             | "board.optimize_topology"
+            | "board.route_pair"
             | "board.route_bus"
     ) && p["preview"] == false
     {

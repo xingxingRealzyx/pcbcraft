@@ -52,6 +52,10 @@ fn merge_model(
     for k in ["name", "value", "library", "model_key", "w", "h"] {
         fp[k] = desired[k].clone();
     }
+    // Only a schematic explicitly managing population overrides board-local DNP.
+    if let Some(state) = desired.get("dnp") {
+        fp["dnp"] = state.clone();
+    }
     if existing["model_key"] != desired["model_key"] {
         paste::project(desired, &mut fp)?;
     }

@@ -151,6 +151,43 @@ pub(in crate::design) fn move_via(data: &mut Value, p: &Value) -> Result<Value> 
     Ok(json!({"moved_objects":changed,"linked_tracks":changed.len()-1}))
 }
 
+// Each bevel replaces 2r of orthogonal centreline with r√2. Round the
+// *sum* of the rises once, then distribute the remainder by 1 nm per turn.
+// Keeping the old square shape for requests without position_pct also
+// preserves their exact lengths and segment counts.
+fn tuning_shape(
+    len: i64,
+    extra: i64,
+    pitch: i64,
+    max_height: i64,
+    beveled: bool,
+) -> Result<(i64, i64, i64)> {
+    let limit = 512.min((len / pitch - 1) / 2);
+    for turns in 1..=limit {
+        let radius = if beveled {
+            // Avoid overlapping cuts at low amplitudes. Reduce the bevel if
+            // necessary to stay within the specified height at this pitch.
+            let room = 2 * max_height * turns - extra;
+            let r = (pitch / 4).min(extra / (4 * turns)).min(
+                (room as f64 / (4. * (2. - std::f64::consts::SQRT_2) * turns as f64)).floor()
+                    as i64,
+            );
+            if r < 1 {
+                continue;
+            }
+            r
+        } else {
+            0
+        };
+        let compensation = 4. * (2. - std::f64::consts::SQRT_2) * (radius * turns) as f64;
+        let rise = ((extra as f64 + compensation) * 0.5).round() as i64;
+        if rise / turns > 2 * radius && rise <= max_height * turns {
+            return Ok((turns, radius, rise));
+        }
+    }
+    Err("当前节距和幅度下没有足够的调长空间".into())
+}
+
 pub(super) fn tune(data: &mut Value, p: &Value) -> Result<Value> {
     safe_coords(data)?;
     let selected_track = selected(data, p, "track")?;
@@ -178,10 +215,22 @@ pub(super) fn tune(data: &mut Value, p: &Value) -> Result<Value> {
         return Err("蛇形线节距不足，请增加节距".into());
     }
     let max_height = positive(p, "amplitude", 2_000_000)?;
-    let mut rise = (extra + 1) / 2;
-    let turns = (rise + max_height - 1) / max_height;
-    if turns > 512 || (2 * turns + 1) * pitch > len {
-        return Err("当前节距和幅度下没有足够的调长空间".into());
+    let position = p
+        .get("position_pct")
+        .map(|value| {
+            value
+                .as_i64()
+                .filter(|v| (0..=100).contains(v))
+                .ok_or("蛇形位置须为 0 至 100 之间的整数")
+        })
+        .transpose()?;
+    let (turns, bevel, mut rise) = tuning_shape(len, extra, pitch, max_height, position.is_some())?;
+    let movable = len - (2 * turns + 1) * pitch;
+    let start = pitch + movable * position.unwrap_or(50) / 100;
+    if p.get("side")
+        .is_some_and(|s| !matches!(s.as_i64(), Some(1 | -1)))
+    {
+        return Err("伸展方向须为 1 或 -1".into());
     }
     let along = (to[axis] - from[axis]).signum();
     let side = if p["side"] == -1 { -1 } else { 1 };
@@ -192,14 +241,56 @@ pub(super) fn tune(data: &mut Value, p: &Value) -> Result<Value> {
         pt
     };
     let mut points = vec![from];
-    let start = (len - (2 * turns - 1) * pitch) / 2;
     for i in 0..turns {
         let u = start + 2 * i * pitch;
         let amp = rise / (turns - i);
         rise -= amp;
-        points.extend([at(u, 0), at(u, amp), at(u + pitch, amp), at(u + pitch, 0)]);
+        if bevel == 0 {
+            points.extend([at(u, 0), at(u, amp), at(u + pitch, amp), at(u + pitch, 0)]);
+        } else {
+            points.extend([
+                at(u - bevel, 0),
+                at(u, bevel),
+                at(u, amp - bevel),
+                at(u + bevel, amp),
+                at(u + pitch - bevel, amp),
+                at(u + pitch, amp - bevel),
+                at(u + pitch, bevel),
+                at(u + pitch + bevel, 0),
+            ]);
+        }
     }
     points.push(to);
+    if points
+        .iter()
+        .flatten()
+        .any(|v| v.unsigned_abs() > 2_000_000_000)
+    {
+        return Err("蛇形线超出坐标范围".into());
+    }
+    let (changed, actual) = apply_tuning(
+        data,
+        selected_track,
+        net,
+        width,
+        &points,
+        position.is_some(),
+    )?;
+    accept(data, &changed, &HashSet::from([text(p, "id")?.to_owned()]))?;
+    Ok(
+        json!({"segments":changed,"length_nm":actual,"turns":turns,"position_pct":position.unwrap_or(50),
+        "bevel_nm":bevel,"error_nm":actual-target}),
+    )
+}
+
+fn apply_tuning(
+    data: &Value,
+    selected_track: &Value,
+    net: &str,
+    width: i64,
+    points: &[P],
+    check_folds: bool,
+) -> Result<(Vec<Value>, i64)> {
     let mut changed: Vec<_> = points
         .windows(2)
         .map(|leg| {
@@ -217,9 +308,28 @@ pub(super) fn tune(data: &mut Value, p: &Value) -> Result<Value> {
         segment["tuned"] = Value::Bool(true);
     }
     changed[0]["id"] = selected_track["id"].clone();
-    let removed = HashSet::from([text(selected_track, "id")?.to_owned()]);
-    accept(data, &changed, &removed)?;
-    Ok(json!({"segments":changed,"length_nm":len+2*((extra+1)/2),"turns":turns}))
+    let actual = changed
+        .iter()
+        .map(super::width::length)
+        .sum::<f64>()
+        .round() as i64;
+    if check_folds {
+        // Overlapping an existing same-net run would bypass the extra
+        // copper. Test the folds, excluding only the two original leads.
+        let nearby = json!({"objects":rows(data)
+            .filter(|o|o["net"]==net && o["id"]!=selected_track["id"] &&
+                matches!(o["type"].as_str(),Some("pad"|"via"|"track")))
+            .map(|o|{let mut v=o.clone(); v["net"]=Value::Null;v}).collect::<Vec<_>>()});
+        if !geometry::route_check(
+            &nearby,
+            &HashSet::new(),
+            n(&data["rules"], "same_net_clearance", 0),
+        )(&changed[1..changed.len() - 1])
+        {
+            return Err("蛇形折返侵入同网铜箔，请调整蛇形位置或方向".into());
+        }
+    }
+    Ok((changed, actual))
 }
 
 pub(super) fn pair_dimensions(

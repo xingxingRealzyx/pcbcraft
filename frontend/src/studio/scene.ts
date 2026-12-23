@@ -174,10 +174,14 @@ export function scene(
     if (controls.enabled) fitCanvas();
   });
   observer.observe(canvas);
-  function inspect(reference: string) {
-    const part = components.children.find((v) => v.name === reference);
+  function inspect(reference: string, pair?: [string, string]) {
+    const part = components.children.find((v) =>
+      pair ? v.userData.placementId === pair[0] : v.name === reference,
+    );
     if (!part || !part.visible || !components.visible) return;
     selected.box.setFromObject(part).expandByScalar(0.12);
+    const mate = pair && components.children.find((v) => v.userData.placementId === pair[1]);
+    if (mate?.visible) selected.box.union(new T.Box3().setFromObject(mate).expandByScalar(0.12));
     selected.visible = true;
     controls.target.copy(selected.box.getCenter(new T.Vector3()));
     const factor = part.position.z < 0 ? -1 : 1;

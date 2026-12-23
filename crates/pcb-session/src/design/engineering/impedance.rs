@@ -1,7 +1,7 @@
 //! Invert exactly the same uncoated microstrip approximation as board.analysis.
 //! Width is quantized to nm. Never relax a manufacturing floor to hit a target.
 use super::{
-    Result, Value, allowed_layer, analysis, fanout, geometry, json, layer_rule, n, pair_clearance,
+    Result, Value, allowed_layer, analysis, geometry, json, layer_rule, n, pair_clearance,
     positive, rows, text, traces,
 };
 pub(in crate::design) fn solve(data: &Value, p: &Value) -> Result<Value> {
@@ -156,7 +156,7 @@ pub(super) fn pair(data: &mut Value, p: &Value) -> Result<Value> {
     }
     q["width"] = z["width_nm"].clone();
     q["gap"] = z["gap_nm"].clone();
-    let mut result = traces::pair(data, &q).or_else(|_| fanout::route(data, &q))?;
+    let mut result = super::layer_detour::paired(data, &q)?;
     result["impedance"] = z;
     Ok(result)
 }

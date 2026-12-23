@@ -16,7 +16,8 @@
     "polygon-clipping": "^0.15.7",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "three-mesh-bvh": "0.10.1"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.0",

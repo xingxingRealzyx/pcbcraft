@@ -59,3 +59,15 @@ Use a new or empty destination folder. Open `First.PcbDoc` in the application. T
 Store projects outside the installation folder. For updates, verify a fresh download, quit the app and keep the previous version until you have tested the new one. Remove the app and the extracted folder to uninstall. See `SOURCE.txt` in the preview for the source revision.
 
 请把工程保存在安装目录之外。更新时重新下载并校验，退出应用，确认新版可用后再移除旧版。卸载时移除应用和解压目录。预览包中的 `SOURCE.txt` 记录构建所用的源码版本。
+
+## 本地升级与回退验证
+
+在 Apple 芯片 Mac 上可用两个不同的受信任构建做隔离演练。分别提供旧版和新版的应用与配套 CLI。不要运行来路不明的二进制文件。
+
+```sh
+bash release/check-upgrade-macos.sh "$old_app" "$old_pcb" "$new_app" "$new_pcb"
+```
+
+[脚本](release/check-upgrade-macos.sh)仅操作临时目录中的副本，检查签名与应用标识，模拟损坏候选包被拒绝，再切换版本并回退。每次用配套 CLI 复核同一张训练板的 DRC、连通性和文件摘要。结束后检查旧程序和 CLI 的内容摘要并删除临时数据。此测试没有启动安装器、写入「应用程序」或验证系统公证。
+
+The local rehearsal uses trusted Apple silicon app and CLI pairs in a temporary directory. It checks the bundle identifier and signatures, rejects a damaged candidate, verifies board checks before and after the switch, and compares the restored files. Installer integration, publisher identity and notarization need separate verification.

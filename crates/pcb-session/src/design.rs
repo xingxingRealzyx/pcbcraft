@@ -2,11 +2,15 @@
 mod array_placements;
 mod board;
 pub mod catalog;
+mod channels;
 mod circuit;
 mod clipboard;
+mod compare;
 mod connectivity;
 pub mod desktop;
 mod engineering;
+mod pair_path;
+mod panel;
 mod parts;
 pub(crate) mod paste;
 mod plot;
@@ -72,6 +76,7 @@ struct Document {
     file: DesignFile,
     // None distinguishes never-saved tabs from clean on-disk documents.
     saved_data: Option<Value>,
+    saved_revision: Option<u64>,
     disk: Option<Vec<u8>>,
     board_digest: Option<[u8; 32]>,
     // For a KiCad board the source is authoritative. History retains this compact
@@ -93,6 +98,7 @@ impl Document {
             board_digest: self.board_digest,
             read_only: self.read_only,
             saved_data: None,
+            saved_revision: None,
             saved_kicad: None,
             disk: None,
             undo: Vec::new(),
@@ -294,7 +300,9 @@ impl BoardInspection {
             | "board.reroute_track"
             | "board.beautify"
             | "board.optimize_topology"
+            | "board.route_pair"
             | "board.route_bus" => engineering::request(&mut self.doc, &self.method, &self.params),
+            "board.pair_path" => pair_path::request(&self.doc, &self.params),
             "board.simulate" => engineering::simulate(&self.doc, &self.params),
             "document.validate" => engineering::drc(&self.doc),
             "board.connectivity" => connectivity::request(&self.doc),
@@ -507,6 +515,7 @@ impl DesignSession {
             path: None,
             file: DesignFile::new(kind, name, data),
             saved_data: None,
+            saved_revision: None,
             disk: None,
             board_digest: None,
             kicad_source: None,
@@ -583,6 +592,7 @@ impl DesignSession {
         let loaded = Document {
             id: id.clone(),
             path: Some(path),
+            saved_revision: saved_data.as_ref().map(|_| file.revision),
             file,
             saved_data,
             disk: Some(disk),
@@ -691,6 +701,7 @@ impl DesignSession {
         }
         d.file = file;
         d.saved_data = Some(d.file.data.clone());
+        d.saved_revision = Some(d.file.revision);
         d.disk = Some(disk);
         Ok(())
     }
@@ -774,6 +785,7 @@ impl DesignSession {
             "board.reroute_track" => "board.reroute_track",
             "board.beautify" => "board.beautify",
             "board.optimize_topology" => "board.optimize_topology",
+            "board.route_pair" => "board.route_pair",
             "board.route_bus" => "board.route_bus",
             _ => return Err("不支持的优化操作".into()),
         };
@@ -817,6 +829,7 @@ impl DesignSession {
                 | "board.drc"
                 | "document.validate"
                 | "board.simulate"
+                | "board.pair_path"
                 | "board.width_review"
                 | "board.routing_plan"
                 | "board.routing_report"
@@ -829,6 +842,7 @@ impl DesignSession {
                 | "board.reroute_track"
                 | "board.beautify"
                 | "board.optimize_topology"
+                | "board.route_pair"
                 | "board.route_bus"
         ) && params["preview"] == true))
         {
@@ -934,6 +948,69 @@ impl DesignSession {
         }
     }
 
+    fn document_request(&mut self, method: &str, p: &Value) -> Result<Value, String> {
+        let idx = self.index(
+            p,
+            matches!(
+                method,
+                "document.activate" | "document.close" | "document.get"
+            ),
+        )?;
+        self.docs[idx].revision_check(p)?;
+        match method {
+            "task.create" | "task.auto" | "task.next" | "task.trial" | "task.review"
+            | "task.adopt" | "task.cancel" | "task.checkpoint" | "task.resume" => {
+                return workflow::request(&mut self.tasks, &mut self.docs[idx], method, p);
+            }
+            m if engineering::handles(m) => {
+                return engineering::request(&mut self.docs[idx], method, p);
+            }
+            "board.stackup" | "board.set_stackup" => {
+                return stackup::request(&mut self.docs[idx], method, p);
+            }
+            "board.simulate" => return engineering::simulate(&self.docs[idx], p),
+            "board.array_placements" => {
+                return array_placements::request(self, &self.docs[idx], p);
+            }
+            "board.pair_path" => return pair_path::request(&self.docs[idx], p),
+            "board.panel" => return panel::request(self, &self.docs[idx], p),
+            "document.compare" => return compare::request(self, &self.docs[idx], p),
+            "sheet.model_preflight" => return circuit::preflight(&self.docs[idx], p),
+            "sheet.model_coverage" => return circuit::coverage(self, &self.docs[idx], p),
+            "board.connectivity" => return connectivity::request(&self.docs[idx]),
+            "board.drag_tracks" => return routing::drag::request(&mut self.docs[idx], p),
+            "board.route" => return routing::request(&mut self.docs[idx], p),
+            "board.export" => return self.export_board(idx, p),
+            "board.drc" => return board::request(&self.docs[idx], method, p),
+            "document.import_rules" => return rule_import::request(&mut self.docs[idx], p),
+            "document.get" => return Ok(self.docs[idx].snapshot()),
+            "document.activate" => {
+                return Ok(self.activate(idx, p["include_documents"] != false));
+            }
+            "document.close" => self.close_document(idx, p["discard"] == true)?,
+            "document.save" | "document.save_as" => {
+                self.save(idx, p, method == "document.save_as")?;
+            }
+            "document.undo" | "document.redo" => {
+                self.docs[idx].step_history(method == "document.redo")?;
+            }
+            "document.validate" => return self.validate(idx, p),
+            "object.list" => return Ok(self.list_objects(idx)),
+            "object.get" => return self.get_object(idx, p),
+            "document.configure" | "document.rules" | "object.add" | "object.add_many"
+            | "object.update" | "object.update_many" | "object.remove" | "object.remove_many" => {
+                let d = &mut self.docs[idx];
+                d.writable()?;
+                let mut result = d.file.data.clone();
+                parts::check_edit(&d.file.kind, &d.file.data, method, p)?;
+                geometry::edit(&d.file.kind, &mut result, method, p)?;
+                d.replace(result)?;
+            }
+            _ => return Err(format!("未知方法：{method}")),
+        }
+        Ok(self.workspace())
+    }
+
     #[allow(
         clippy::needless_pass_by_value,
         reason = "Owned JSON is the common IPC handler signature"
@@ -953,6 +1030,7 @@ impl DesignSession {
             "document.clipboard_copy" | "document.clipboard_paste" => {
                 return clipboard::request(self, method, p);
             }
+            "sheet.channels" | "sheet.variants" => return channels::request(self, method, p),
             "edit.preview"
             | "document.summary"
             | "query.find"
@@ -980,61 +1058,7 @@ impl DesignSession {
                 return self.library(s, p);
             }
             _ => {
-                let idx = self.index(
-                    p,
-                    matches!(
-                        method,
-                        "document.activate" | "document.close" | "document.get"
-                    ),
-                )?;
-                self.docs[idx].revision_check(p)?;
-                match method {
-                    "task.create" | "task.auto" | "task.next" | "task.trial" | "task.review"
-                    | "task.adopt" | "task.cancel" | "task.checkpoint" | "task.resume" => {
-                        return workflow::request(&mut self.tasks, &mut self.docs[idx], method, p);
-                    }
-                    m if engineering::handles(m) => {
-                        return engineering::request(&mut self.docs[idx], method, p);
-                    }
-                    "board.stackup" | "board.set_stackup" => {
-                        return stackup::request(&mut self.docs[idx], method, p);
-                    }
-                    "board.simulate" => return engineering::simulate(&self.docs[idx], p),
-                    "board.array_placements" => {
-                        return array_placements::request(self, &self.docs[idx], p);
-                    }
-                    "board.connectivity" => return connectivity::request(&self.docs[idx]),
-                    "board.drag_tracks" => return routing::drag::request(&mut self.docs[idx], p),
-                    "board.route" => return routing::request(&mut self.docs[idx], p),
-                    "board.export" => return self.export_board(idx, p),
-                    "board.drc" => return board::request(&self.docs[idx], method, p),
-                    "document.import_rules" => return rule_import::request(&mut self.docs[idx], p),
-                    "document.get" => return Ok(self.docs[idx].snapshot()),
-                    "document.activate" => {
-                        return Ok(self.activate(idx, p["include_documents"] != false));
-                    }
-                    "document.close" => self.close_document(idx, p["discard"] == true)?,
-                    "document.save" | "document.save_as" => {
-                        self.save(idx, p, method == "document.save_as")?;
-                    }
-                    "document.undo" | "document.redo" => {
-                        self.docs[idx].step_history(method == "document.redo")?;
-                    }
-                    "document.validate" => return self.validate(idx, p),
-                    "object.list" => return Ok(self.list_objects(idx)),
-                    "object.get" => return self.get_object(idx, p),
-                    "document.configure" | "document.rules" | "object.add" | "object.add_many"
-                    | "object.update" | "object.update_many" | "object.remove"
-                    | "object.remove_many" => {
-                        let d = &mut self.docs[idx];
-                        d.writable()?;
-                        let mut result = d.file.data.clone();
-                        parts::check_edit(&d.file.kind, &d.file.data, method, p)?;
-                        geometry::edit(&d.file.kind, &mut result, method, p)?;
-                        d.replace(result)?;
-                    }
-                    _ => return Err(format!("未知方法：{method}")),
-                }
+                return self.document_request(method, p);
             }
         }
         Ok(self.workspace())

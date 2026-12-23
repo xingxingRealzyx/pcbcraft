@@ -54,7 +54,19 @@ struct Step {
 // A translated 45° diagonal at vertical offset p would compress the gap
 // to p/√2 centre-to-centre. Stagger its two joins by ceil(p√2) - p nm.
 // The shifts cancel over each step, so neither leg accrues extra skew.
-fn advance(source: P, target: P, start: i64, pitch: i64, stagger: i64, leg: i64) -> [P; 4] {
+pub(super) fn stagger_nm(pitch: i64) -> i64 {
+    let square = 2 * i128::from(pitch).pow(2);
+    ((square - 1).isqrt() + 1) as i64 - pitch
+}
+
+pub(super) fn advance(
+    source: P,
+    target: P,
+    start: i64,
+    pitch: i64,
+    stagger: i64,
+    leg: i64,
+) -> [P; 4] {
     let [x, y] = source;
     let [u, v] = target;
     let rise = v - y;
@@ -79,6 +91,7 @@ fn search(
     pitch: i64,
     width: i64,
     clear: impl Fn(usize, P, P) -> bool,
+    trials: &mut usize,
 ) -> Option<Paths> {
     let mut xs = vec![start[0], end[0]];
     let mut ys = vec![start[1], end[1]];
@@ -104,9 +117,7 @@ fn search(
         cost: 0,
         start: start[0],
     });
-    let square = 2 * i128::from(pitch).pow(2);
-    let stagger = ((square - 1).isqrt() + 1) as i64 - pitch;
-    let mut trials = 0;
+    let stagger = stagger_nm(pitch);
     'columns: for i in 0..(xs.len() - 1) * m {
         let Some(step) = best[i] else { continue };
         let a = at(i);
@@ -134,8 +145,8 @@ fn search(
                 .into_iter()
                 .take(if turn == 0 || lo == hi { 1 } else { 3 })
             {
-                trials += 1;
-                if trials > MAX_TRIALS {
+                *trials += 1;
+                if *trials > MAX_TRIALS {
                     break 'columns;
                 }
                 let legal = (0..2).all(|leg| {
@@ -321,15 +332,24 @@ pub(in crate::design) fn paths(
     }
     bounds.sort_unstable();
     bounds.dedup();
+    // Nearby routed pairs may add many closely spaced graph columns.
+    // Try the boxes crossing this pair's own corridor first, then expand
+    // if needed. The clearance oracle still includes every obstacle.
+    let local = bounds.partition_point(|(distance, _)| *distance == 0);
     let boxes: Vec<_> = bounds.into_iter().take(MAX_BOXES).map(|(_, b)| b).collect();
     let legal = check(scene, omit, 0);
-    let paths = search(from, to, &boxes, pitch, width, |leg, a, b| {
+    let clear = |leg: usize, a, b| {
         let [x, y] = frame.world(a);
         let [x2, y2] = frame.world(b);
         legal(&[
             json!({"type":"track","id":"probe","net":nets[leg],"width":width,"layer":face,"x":x,"y":y,"x2":x2,"y2":y2}),
         ])
-    })?;
+    };
+    let mut trials = 0;
+    let paths = (local < boxes.len())
+        .then(|| search(from, to, &boxes[..local], pitch, width, clear, &mut trials))
+        .flatten()
+        .or_else(|| search(from, to, &boxes, pitch, width, clear, &mut trials))?;
     let mut result: Paths = Default::default();
     for leg in 0..2 {
         let fan = |i: usize| {

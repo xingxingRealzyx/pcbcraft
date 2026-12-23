@@ -9,6 +9,7 @@ pub(super) mod driver;
 mod fanout;
 mod grid;
 pub(super) mod impedance;
+mod layer_detour;
 mod metal;
 mod optimize;
 mod pdn;
@@ -20,7 +21,7 @@ mod reroute;
 mod return_dc;
 mod review;
 mod right_angle;
-mod si;
+pub(super) mod si;
 pub(super) mod si_assessment;
 mod signal;
 mod simulation;
@@ -643,10 +644,7 @@ fn apply_operation(d: &mut Document, method: &str, p: &Value) -> Result<Value> {
         "board.tune" => traces::tune(&mut working, p)?,
         "board.route_bus" => bundles::route(&mut working, p)?,
         "board.route_pair" if p.get("target_ohm").is_some() => impedance::pair(&mut working, p)?,
-        "board.route_pair" => match traces::pair(&mut working, p) {
-            Ok(result) => result,
-            Err(_) => fanout::route(&mut working, p)?,
-        },
+        "board.route_pair" => layer_detour::paired(&mut working, p)?,
         "board.autoroute" if p["staged"] == true => bundles::staged(d, &mut working, p)?,
         "board.autoroute" if p["algorithm"] == "grid" => grid::route(&mut working, p)?,
         "board.autoroute" => traces::automatic(d, &mut working, p)?,

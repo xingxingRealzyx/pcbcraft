@@ -408,3 +408,69 @@ test(
     assert.deepEqual(errors, []);
   },
 );
+
+test('STEP meshes distinguish surface contact, enclosure, broad-phase false positives and estimates', async (t) => {
+  const server = await createServer({
+    root,
+    logLevel: 'error',
+    server: { hmr: false, host: '127.0.0.1', port: 0, strictPort: false },
+    plugins: [
+      {
+        name: 'review-geometry',
+        resolveId(id) {
+          if (id === '/mesh-test.js') return id;
+        },
+        load(id) {
+          if (id === '/mesh-test.js')
+            return `
+        import {BoxGeometry, Group, Mesh} from 'three';
+        import {inspectMeshes} from '/src/studio/interference.ts';
+        import {assemblyReport} from '/src/studio/assembly.ts';
+        import {boardProfile} from '/src/studio/profile.ts';
+        export async function check(doc) {
+          const group=new Group();
+          function body(id,w,x,kind='step'){
+            const part=new Group();part.userData={placementId:id,kind};part.name=id;
+            part.position.x=x;
+            part.add(new Mesh(new BoxGeometry(w,w,w)));group.add(part);return part;
+          }
+          body('A',4,0);
+          body('B',1,0);
+          body('C',1,2).rotation.z=0.3;
+          const fork=body('D',1,0);
+          fork.children[0].position.y=4;
+          const other=fork.children[0].clone();other.position.y=-4;fork.add(other);
+          body('E',1,0,'bounds');
+          const signal=new AbortController().signal;
+          const checks=await inspectMeshes(group,[[0,1],[0,2],[0,3],[0,4]],signal);
+          const result=await assemblyReport(doc,boardProfile(doc),signal,new Group());
+          return {checks,step:result.mesh_checks,parts:result.parts};
+        }`;
+        },
+      },
+    ],
+  });
+  await server.listen();
+  t.after(() => server.close());
+  const browser = await chromium.launch({ executablePath: process.env.PCBC_CHROMIUM || undefined });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.route('**/probe.html', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<div />' }),
+  );
+  await page.goto(server.resolvedUrls.local[0] + 'probe.html');
+  const doc = structuredClone(sample);
+  const u = doc.data.objects.find((o) => o.id === 'ic');
+  doc.data.objects.push({ ...u, id: 'second', name: 'U7', x: u.x + mm / 2, rotation: 12 });
+  const result = await page.evaluate(
+    async (doc) => (await import('/mesh-test.js')).check(doc),
+    doc,
+  );
+  assert.deepEqual(
+    result.checks.map((c) => c.finding),
+    ['contained', 'surface_contact', 'no_intersection_found', 'estimated'],
+  );
+  assert.equal(result.parts.filter((o) => o.kind === 'step').length, 2);
+  assert.ok(result.step.some((c) => c.finding === 'surface_contact' && c.ids.includes('second')));
+  assert.ok(result.step.some((c) => c.finding === 'estimated'));
+});

@@ -54,7 +54,7 @@ A fresh installation uses [OpenBasics R1](library/open/README.md) offline. Its 1
 
 The CLI speaks newline-delimited JSON. Standalone batches use an independent session. An attached client reads the editor's current state and submits edit proposals for the operator to review. Keep the desktop connection file private.
 
-The current source supports [single-layer differential detours](docs/routing-workbench.md#同层差分绕障). The two traces can move together around staggered obstacles. The preview shows both lengths, skew, width and target gap. The search requires two parallel rows of pads and does not add vias.
+[Engineering review](docs/engineering-review.md) connects [schematic channels and assembly variants](docs/sheet-channels.md), [model coverage](docs/circuit-simulation.md), [paired layer detours and interactive length tuning](docs/routing-workbench.md), [3D interference screening](docs/cli-render.md) and [panel manufacturing drawings](docs/panelization.md). Compare a native document against its saved state or another open revision. Project comparison covers the open members of the same project. A mesh check cannot establish mechanical tolerance or manufacturing clearance.
 
 ## Companion tools and limits
 
@@ -64,6 +64,10 @@ The current source supports [single-layer differential detours](docs/routing-wor
 - Signal, power and thermal estimates support design review. Verify the model inputs and compare with measurements for the target hardware. The [Orion S31 case study](https://pcbcraft.ai/en/cases/orion-s31/) remains on hold for hardware release.
 
 See the [format notes](FORMAT.md), [architecture roadmap](ROADMAP.md) and [FigCraft design index](docs/ui-ux/Workbench.md) for implementation details. Most linked engineering notes are in Chinese.
+
+[Pair routing](docs/routing-workbench.md) can switch between the original layer and one detour layer up to 2, 4, 6 or 8 times per net, subject to via rules. [Endpoint checks](docs/pair-path.md) separate trace length, via depth and branches. Compare both contact groups on a reversible connector.
+
+[Model preflight](docs/circuit-simulation.md#外部模型预检) inspects UTF-8 text without installing or executing it. Reviewed libraries can use a closed hierarchy of parameter-free subcircuit calls. The [TPS62162 external reference](docs/tps62162-reference.md) covers one idealized load. Native simulation of that parameterized vendor model remains on hold.
 
 ## Development and licensing
 

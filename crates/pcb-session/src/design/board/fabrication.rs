@@ -4,6 +4,8 @@
 //! temporary staging directory. Never manufacture an imported display proxy.
 mod drill;
 mod gerber;
+mod panel;
+pub(in crate::design) use panel::panel_cam;
 mod shape;
 mod step;
 mod verify;
@@ -114,7 +116,7 @@ fn position(objects: &[Value], path: &Path) -> Result<Value> {
         "log":format!("{count} 个贴装位置，单位 mm，板坐标原点，顶视逆时针角度，底面坐标不镜像。")}))
 }
 
-pub(super) fn profile_points(o: &Value) -> Result<(Vec<Point>, bool)> {
+pub(in crate::design) fn profile_points(o: &Value) -> Result<(Vec<Point>, bool)> {
     gerber::outline(o)
 }
 

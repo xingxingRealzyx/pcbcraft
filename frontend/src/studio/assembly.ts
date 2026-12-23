@@ -1,5 +1,6 @@
 import { t } from '../i18n';
 import * as T from 'three';
+import { inspectMeshes } from './interference';
 import { OBB } from 'three/addons/math/OBB.js';
 import { stepWorker, type StepMesh } from '../stepMesh';
 import type { Doc, Obj } from '../model';
@@ -34,6 +35,7 @@ type Part = {
 export type Assembly = {
   parts: Part[];
   contacts: [string, string][];
+  mesh_checks: Awaited<ReturnType<typeof inspectMeshes>>;
   group: T.Group;
 };
 
@@ -82,14 +84,14 @@ async function readStep(
 
 // Conservative broad phase + separating-axis test of rotated package boxes.
 // This is an assembly review aid, not a triangle-level collision certificate.
-export function overlaps(items: { ref: string; box: OBB; bounds: T.Box3 }[]) {
+function overlaps(items: { index: number; box: OBB; bounds: T.Box3 }[]) {
   const sorted = [...items].sort((a, b) => a.bounds.min.x - b.bounds.min.x);
-  const contacts: [string, string][] = [];
+  const contacts: [number, number][] = [];
   sorted.forEach((a, i) => {
     for (let j = i + 1; j < sorted.length && sorted[j].bounds.min.x < a.bounds.max.x; j++) {
       const b = sorted[j];
       if (a.bounds.intersectsBox(b.bounds) && a.box.intersectsOBB(b.box))
-        contacts.push([a.ref, b.ref]);
+        contacts.push([a.index, b.index]);
     }
   });
   return contacts;
@@ -147,6 +149,7 @@ export async function assemble(
     part ??= previewPackage(o, lands);
     part.name = ref;
     part.userData.reference = ref;
+    part.userData.placementId = o.id;
     part.userData.footprint = String(o.library ?? '');
     const localBounds = new T.Box3().setFromObject(part);
     const back = bottom(o.layer);
@@ -163,7 +166,7 @@ export async function assemble(
     box.rotation.setFromMatrix4(part.matrix);
     // Merely touching is not an overlap. Allow a micron for mesh rounding.
     box.halfSize.subScalar(0.001).max(new T.Vector3());
-    boxes.push({ ref, box, bounds: localBounds.applyMatrix4(part.matrix) });
+    boxes.push({ index: parts.length, box, bounds: localBounds.applyMatrix4(part.matrix) });
     parts.push({
       ref,
       id: o.id,
@@ -180,7 +183,8 @@ export async function assemble(
       problem: problem || undefined,
     });
   }
-  return { group, parts, contacts: overlaps(boxes) };
+  const mesh_checks = await inspectMeshes(group, overlaps(boxes), signal);
+  return { group, parts, contacts: mesh_checks.map((pair) => pair.refs), mesh_checks };
 }
 
 export function setVisibility(
@@ -199,7 +203,7 @@ export async function assemblyReport(
   signal: AbortSignal,
   group: T.Group,
 ) {
-  const { parts, contacts } = await assemble(doc, profile, signal, group);
+  const { parts, contacts, mesh_checks } = await assemble(doc, profile, signal, group);
   return {
     name: doc.name,
     revision: doc.revision,
@@ -211,5 +215,7 @@ export async function assemblyReport(
     warnings: profile.warnings,
     parts,
     contacts,
+    mesh_checks,
+    mesh_method: 'step_triangle_bvh_and_ray_containment',
   };
 }

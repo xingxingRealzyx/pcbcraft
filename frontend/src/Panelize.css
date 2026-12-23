@@ -1,0 +1,169 @@
+.dialog.wide:has(.panelize) {
+  width: min(920px, 96vw);
+  max-width: 96vw;
+  overflow: hidden;
+}
+.dialog:has(.panelize) .dialog-head h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.panelize {
+  max-height: calc(93vh - 120px);
+  overflow: auto;
+  padding: 17px 20px 20px;
+}
+.panelize-path {
+  overflow-wrap: anywhere;
+  margin-bottom: 15px;
+  color: var(--text);
+  font-weight: 550;
+}
+.panelize-body {
+  display: grid;
+  grid-template-columns: minmax(255px, 278px) minmax(0, 1fr);
+  align-items: start;
+  gap: 29px;
+}
+.panelize-fields {
+  display: grid;
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 12px 0 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px 10px;
+}
+.panelize .panelize-fields label {
+  display: grid;
+  min-width: 0;
+  font-weight: 550;
+  align-content: end;
+  gap: 7px;
+  margin: 0;
+}
+.panelize .panelize-fields input {
+  height: 33px;
+  min-width: 0;
+  width: 100%;
+  padding: 5px 9px;
+  font-weight: 400;
+  font-size: 13px;
+}
+.panelize summary {
+  cursor: pointer;
+  color: var(--blue);
+  padding: 10px 0;
+  font-weight: 550;
+}
+.panelize h3 {
+  font-size: 16px;
+  margin: 15px 0 16px;
+}
+.panelize p {
+  line-height: 1.5;
+  margin: 0 0 13px;
+  font-weight: 550;
+}
+.panelize .diagnostics {
+  max-height: 210px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.panelize .fab-row {
+  flex-wrap: wrap;
+}
+.panelize .fab-grid {
+  grid-template-columns: 1fr;
+}
+.panelize .fab-card {
+  padding: 10px;
+}
+.panelize-plot {
+  position: sticky;
+  top: 0;
+  min-width: 0;
+}
+.panelize-plot svg,
+.panelize-empty {
+  display: block;
+  width: 100%;
+  border-radius: 7px;
+  color: #f6f8fe;
+  background:
+    radial-gradient(circle, #28405b 0.8px, transparent 1.2px) 5px 5px/21px 21px,
+    #101c2c;
+  font-weight: 550;
+  fill: #f6f8fe;
+}
+.panelize-empty {
+  aspect-ratio: 580/356;
+  display: grid;
+  place-content: center;
+}
+.panelize dl {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr 1fr;
+  margin: 21px 4px 0;
+  gap: 14px;
+}
+.panelize dd {
+  margin: 8px 0 0;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.panelize-meta {
+  color: var(--muted);
+  font-size: 11px;
+  margin: 13px 4px 0;
+}
+.dialog footer.panelize-actions {
+  background: var(--panel);
+  align-items: center;
+  margin: 0;
+  padding: 13px 19px;
+}
+.panelize-actions button {
+  flex: none;
+  min-height: 33px;
+}
+.panelize-actions span {
+  min-width: 0;
+  margin-right: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 550;
+}
+:is(.panelize, .panelize-actions) .positive {
+  color: var(--good);
+}
+:is(.panelize, .panelize-actions) .review {
+  color: var(--warn);
+}
+@media (max-width: 760px) {
+  .panelize-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .panelize-plot {
+    position: static;
+  }
+  .panelize dl {
+    gap: 6px;
+  }
+  .panelize dd {
+    font-size: 14px;
+  }
+  .panelize {
+    max-height: calc(93vh - 146px);
+  }
+  .dialog footer.panelize-actions {
+    flex-wrap: wrap;
+    padding: 10px;
+  }
+  .panelize-actions span {
+    flex: 1 0 100%;
+  }
+}

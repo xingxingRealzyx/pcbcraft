@@ -475,10 +475,10 @@ impl Stack {
         Ok(())
     }
 
-    pub(super) fn write(self, dir: &Path, format: Format) -> Result<Value> {
+    pub(super) fn write(&self, dir: &Path, format: Format) -> Result<Value> {
         let mut names = Vec::new();
         let mut functions = BTreeMap::new();
-        for (layer, image) in self.images {
+        for (&layer, image) in &self.images {
             let (name, function) = layer.label(&self.layers);
             let filename = format!("Board-{name}.gbr");
             fs::write(

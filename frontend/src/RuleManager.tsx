@@ -1,5 +1,6 @@
 import {RoutingRules} from './RoutingRules';
 import { copperNames } from './stackup';
+import { EndpointPaths } from './EndpointPaths';
 import { PairDetails } from './PairDetails';
 import { WidthRules } from './WidthRules';
 import { WidthReview } from './WidthReview';
@@ -358,7 +359,7 @@ function EffectiveRules({ report: r }: { report: RuleReport }) {
   );
 }
 
-function PairResults({ pairs, expanded = false }: { pairs: PairMeasurement[]; expanded?: boolean }) {
+function PairResults({ doc, pairs, expanded = false }: { doc: Doc; pairs: PairMeasurement[]; expanded?: boolean }) {
   const first = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (expanded) first.current?.scrollIntoView({ block: 'start' });
@@ -406,6 +407,9 @@ function PairResults({ pairs, expanded = false }: { pairs: PairMeasurement[]; ex
                 </tbody>
               </table>
             </div>
+          )}
+          {!doc.data.imported_kicad && pair.nets.length === 2 && (
+            <EndpointPaths doc={doc} pair={pair} key={JSON.stringify([doc.id, doc.revision, pair.nets.map(n => n.net)])} />
           )}
           <PairDetails pairs={[pair]} expanded={expanded} />
         </div>
@@ -1048,7 +1052,7 @@ export function RuleManager({
             />
             {!stale && report && (
               report.pair_analysis?.length
-                ? <PairResults pairs={report.pair_analysis} expanded />
+                ? <PairResults doc={doc} pairs={report.pair_analysis} expanded />
                 : <p role="status">{t('未得到差分测量结果。', 'No pair measurements available.')}</p>
             )}
           </>
@@ -1188,7 +1192,7 @@ export function RuleManager({
                 {t('运行 DRC', 'Run DRC')}
               </button>
             </div>
-            {report?.pair_analysis && <PairResults pairs={report.pair_analysis} />}
+            {report?.pair_analysis && <PairResults doc={doc} pairs={report.pair_analysis} />}
             {report && <IssueList doc={doc} locate={locate} report={report} />}
           </>
         );

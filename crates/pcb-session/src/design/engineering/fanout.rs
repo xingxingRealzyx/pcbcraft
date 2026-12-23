@@ -10,7 +10,7 @@ fn length(path: &[P]) -> f64 {
 }
 pub(super) fn extent(p: &Value, axis: usize) -> i64 {
     let swap = usize::from(n(p, "rotation", 0).rem_euclid(180) == 90);
-    n(p, ["w", "h"][swap ^ axis], 0) / 2
+    n(p, ["w", "h"][swap ^ axis], n(p, "diameter", 0)) / 2
 }
 fn escape(from: P, to: P, axis: usize, lane: i64, leads: [i64; 2]) -> Option<Vec<P>> {
     let transverse = 1 - axis;

@@ -1,0 +1,10 @@
+.endpoint-paths { container-type: inline-size; margin-top: 14px; padding: 13px 0; border-block: 1px solid var(--line) }
+.endpoint-paths summary { cursor: pointer; color: var(--blue); font-size: 14px; font-weight: 600 }
+.endpoint-inputs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 12px }
+.rule-manager .endpoint-inputs label { display: grid; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; gap: 5px }
+.rule-manager .endpoint-inputs select { min-width: 0; width: 100%; text-overflow: ellipsis }
+.endpoint-run { display: flex; flex-wrap: wrap; justify-content: end; align-items: center; gap: 10px; margin: 12px 0 }
+.endpoint-paths strong { display: block; color: var(--blue); margin-block: 12px }
+.rule-manager .endpoint-paths :is(.exceeds,[role=alert]) { color: var(--warn) }
+.rule-manager .rules-body .endpoint-paths tr > :not(:first-child) { text-align: right }
+@container (max-width: 600px) { .endpoint-inputs { grid-template-columns: repeat(2, minmax(0, 1fr)) } }

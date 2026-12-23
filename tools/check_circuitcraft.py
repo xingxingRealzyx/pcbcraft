@@ -30,9 +30,12 @@ Dled A K clamp
 .ends TestLED
 """
 MOS_SUBCKT = b""".subckt TestNMOS D G S
+Xcore D G S ChannelCore
+.ends TestNMOS
+.subckt ChannelCore D G S
 M1 D G S S channel W=1u L=1u
 .model channel NMOS(LEVEL=1 KP=1m VTO=1 LAMBDA=0)
-.ends TestNMOS
+.ends ChannelCore
 """
 MOS_OVERLAP = b""".subckt GateOverlap D G S
 RG G gate 10k
@@ -369,6 +372,9 @@ def check_mos(simulate, sheet, root):
              "analysis": {"kind": "op", "voltage_v": 1.5}}
     preview = simulate(sheet, setup)
     transistor, = (part for part in preview["components"] if part["reference"] == "M1")
+    check(transistor["spice"]["subcircuit_count"] == 2 and
+          transistor["spice"]["file_sha256"] == sha(MOS_SUBCKT),
+          "reviewed multi-level subcircuit did not preserve file identity")
     check(transistor["pins"] == ["OUT", "IN", "GND"] and preview["supply"] == setup["supply"],
           "MOS terminal order or independent supply changed")
     approved = dict(setup, preview=False, expected_fingerprint=preview["fingerprint"])
@@ -437,6 +443,58 @@ def check_mos_overlap(simulate, sheet, root):
     print("SPICE TEST-ONLY: M1 gate overlap, 41 complex voltage and current pairs verified")
 
 
+def check_structure(run, sheet, solver, home):
+    """Compare static preflight with the engine, without executing any model."""
+    cases = {
+        "model missing": "D1 1 2 missing",
+        "unsupported model": "D1 1 2 F\n.model F SCR",
+        "mismatched model": "D1 1 2 F\n.model F NPN",
+        "trailing value": "R1 1 2 10 20",
+        "node named value": "R1 1 value 100\nR2 value 2 100",
+        "local scope": ("Xc 1 2 diode\n.model body D\n.ends\n.subckt diode plus minus\n"
+                        "D1 plus minus body"),
+        "inline model": "D1 1 2 foo\n.model foo D(IS=1e-11)",
+        "bulk": "M1 1 2 1 2 channel\n.model channel NMOS",
+        "shorted rails": "A1 1 2 1 2 2 OA\n.model OA OPAMP",
+        "unclosed model": "D1 1 2 F\n.model F D(IS=1e-11",
+        "slash": "R1 1 VDD/A 100\nR2 VDD/A 2 100",
+        "brackets": "R1 1 vv[0] 100\nR2 vv[0] 2 100",
+        "bad parameters": "M1 1 2 2 2 id extra\n.model id NMOS",
+        "aliased rails": ("Xinner 1 2 1 2 2 AMP\n.ends\n.subckt AMP out ps ms hi lo\n"
+                          "A1 out ps ms hi lo oa\n.model oa OPAMP"),
+    }
+
+    def tree(depth):
+        levels = [f".subckt S{i+1} 1 2\nXA 1 2 S{i}\nXB 1 2 S{i}\n.ends\n"
+                  for i in range(depth)]
+        return (f"XA 1 2 S{depth}\nXB 1 2 S{depth}\n.ends\n" + "".join(levels)
+                + ".subckt S0 1 2\n")
+
+    cases["local model count"] = (tree(9) + "".join(f".model f{i} D\n" for i in range(40))
+                                  + "R1 1 2 10")
+    cases["expanded bytes"] = tree(11) + "".join(f"R{i}" + "a"*85 + " 1 2 10\n" for i in range(6))
+    pins = [f"p{i}" + "a"*16 for i in range(250)]
+    cases["binding bytes"] = (tree(9) + "Xw " + "1 "*249 + "2 wide\n.ends\n.subckt wide "
+                              + " ".join(pins) + f"\nR1 {pins[0]} {pins[-1]} 10")
+    cases["wrapper count"] = tree(12) + "R1 1 2 10\nR2 1 2 20"
+    for name, body in cases.items():
+        source = f".subckt TOP 1 2\n{body.rstrip()}\n.ends\n"
+        params = json.dumps(dict(reference="R1", source=source))
+        result = json.loads(run("sheet", "model-preflight", "--open", sheet, "--params", params))
+        check(result["sha256"] == sha(source.encode()) and result["pins_matched"]
+              and not result["reviewed"] and not result["simulated"], f"preflight identity: {name}")
+        deck = f"demo\nV1 in 0 1\nX1 in 0 TOP\n{source}.op\n.end\n"
+        actual = subprocess.run([solver, "check", "-"], input=deck, cwd=home, text=True,
+                                capture_output=True, timeout=15)
+        if actual.returncode:
+            check(json.loads(actual.stderr)["error"], f"solver error missing: {name}")
+        else:
+            check(json.loads(actual.stdout)["format"] == "circuitcraft.check/1", name)
+        check(result["structural_support"] == (actual.returncode == 0),
+              f"preflight mismatch: {name}, {result['issue']}, {actual.stderr[:200]}")
+    print(f"Model preflight: {len(cases)} static checks agree with CircuitCraft")
+
+
 def regression(pcb, solver, home):
     # A production build must fail parts.install before any parts can be placed.
     env = dict(os.environ, HOME=str(home), USERPROFILE=str(home),
@@ -457,10 +515,20 @@ def regression(pcb, solver, home):
 
     full, branch, stage = sheets = fixture(run, home)
     initial = [path.read_bytes() for path in sheets]
+    check_structure(run, full, solver, home)
 
     def simulate(sheet, params, reject=None):
         raw = run("sheet", "simulate", "--open", sheet, "--params", json.dumps(params), reject=reject)
         return None if reject else json.loads(raw)
+
+    def coverage(sheet, *references):
+        return json.loads(run("sheet", "model-coverage", "--open", sheet, "--params",
+                              json.dumps({"references": references})))
+
+    unbound = coverage(branch)
+    check(not unbound["configured"] and unbound["counts"] ==
+          {"nominal": 2, "spice": 0, "review": 1, "dnp": 0}, "missing model masked by RLC")
+    check(coverage(branch, "D1")["items"][0].get("reason"), "missing model needs a reason")
 
     op = {"kind": "op", "voltage_v": 3.3}
     params = dict(RC, analysis=op)
@@ -513,6 +581,13 @@ def regression(pcb, solver, home):
         root = home / sheet.stem
         env["PCBCRAFT_SPICE_LIBRARY"] = str(root)
         test(simulate, sheet, root)
+        if sheet == stage:
+            report = coverage(sheet, "M1")
+            part, = report["items"]
+            check(part["status"] == "spice" and part["nets"] == ["OUT", "IN", "GND"]
+                  and [p["symbol_pin"] for p in part["model"]["ports"]] == ["3", "1", "2"]
+                  and "result" not in report and MOS_SUBCKT.decode().splitlines()[-1] not in json.dumps(report),
+                  "coverage must honor model port order without solving or exposing the deck")
     overlap = home / "Overlap"
     env["PCBCRAFT_SPICE_LIBRARY"] = str(overlap)
     check_mos_overlap(simulate, stage, overlap)

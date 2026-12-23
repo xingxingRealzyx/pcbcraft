@@ -353,3 +353,41 @@
   color: var(--ink);
   padding: 8px 0;
 }
+
+.cs-coverage {
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.cs-coverage .cs-binding {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+  font-size: 12px;
+  padding: 8px;
+  gap: 6px;
+}
+.cs-binding small { width: 100%; }
+.cs-binding.review :is(small, span), .cs-coverage [role=alert] { color: var(--warn); }
+.cs-binding.spice span { color: var(--good); }
+.cs-external { container-type: inline-size; border-top: 1px solid var(--line); padding-block: 10px; margin-top: 10px }
+.cs-external summary { cursor: pointer; color: var(--blue); font-size: 14px; font-weight: 600 }
+.cs-external-inputs { display: grid; align-items: end; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr) auto; gap: 10px }
+.cs-external-inputs label { display: grid; gap: 5px; color: var(--muted); font-size: 12px }
+.cs-external-inputs :is(select,input) { min-width: 0; width: 100%; text-overflow: ellipsis }
+.cs-external-inputs [hidden] { display: none }
+.cs-model-check { padding: 12px; display: grid; grid-template-columns: minmax(0,1fr); gap: 7px; margin: 12px 0; border-radius: 6px; background: var(--bg); font-variant-numeric: tabular-nums; font-size: 13px; user-select: text }
+.cs-model-check .issue { color: var(--warn) }
+.cs-model-check .ok { color: var(--good) }
+.cs-model-ports { max-height: 205px; overflow: auto }
+.cs-model-ports table { width: 100%; border-collapse: collapse; table-layout: fixed }
+.cs-model-ports :is(td,th) { padding: 5px 6px; text-align: left; font-size: 12px; white-space: normal; border-bottom: 1px solid var(--line) }
+.cs-model-ports th { position: sticky; top: 0; background: var(--bg); color: var(--muted) }
+.cs-model-check small { font-size: 11px; color: var(--muted) }
+@container (max-width: 515px) {
+  .cs-external-inputs { grid-template-columns: minmax(0,1fr) auto }
+  .cs-external-inputs label:first-child { grid-column: 1/-1 }
+}

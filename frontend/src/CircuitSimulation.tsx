@@ -24,6 +24,7 @@ import {
   type StudyDraft,
   type StudyReport,
 } from './CircuitStudy';
+import { ModelCoverage } from './ModelCoverage';
 import './CircuitSimulation.css';
 
 type Analysis = WaveAnalysis | 'noise';
@@ -781,6 +782,15 @@ export default function CircuitSimulation({
                     </p>
                   )}
                 </div>
+                <ModelCoverage
+                  key={JSON.stringify([doc.id, doc.revision, references])}
+                  doc={doc}
+                  references={references}
+                  locate={(id, name) => locate(
+                    { code: 'MODEL', message: name, object_ids: [id] },
+                    { document_id: doc.id, revision: doc.revision },
+                  )}
+                />
                 <h4>02　{t('确认仿真边界', 'Confirm boundaries')}</h4>
                 {(source || mode === 'ac' || noise) && (
                   <div className="cs-note">

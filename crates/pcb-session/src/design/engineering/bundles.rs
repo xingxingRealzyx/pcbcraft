@@ -482,6 +482,7 @@ pub(in crate::design) fn proposals(data: &Value, allowed: Option<&BTreeSet<Strin
 /// stage while an earlier one is still open. Explicit single-net edits and
 /// manual recovery use the ordinary operations.
 pub(super) fn staged(d: &Document, working: &mut Value, p: &Value) -> Result<Value> {
+    super::layer_detour::transition_limit(p)?;
     if p.get("nets").is_some() || p.get("power_first").is_some() {
         return Err("分阶段自动布线由工序选择网络，不可同时指定 nets 或 power_first".into());
     }
@@ -600,5 +601,5 @@ fn route_pair(data: &mut Value, mut q: Value, names: &[&str]) -> Result<Value> {
     if q.get("target_ohm").is_some() {
         return super::impedance::pair(data, &q);
     }
-    traces::pair(data, &q).or_else(|_| super::fanout::route(data, &q))
+    super::layer_detour::paired(data, &q)
 }

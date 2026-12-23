@@ -293,17 +293,26 @@ export default function BoardStudio({
                 </summary>
                 <p>
                   {t(
-                    '按旋转包围盒筛查，需核实真实外形与间隙。',
-                    'Screened by oriented bounding boxes. Verify actual shapes and clearances.',
+                    '先筛查旋转包围盒，再检查 STEP 网格接触与包含。需复核装配公差。',
+                    'STEP mesh contact and containment follow the box screen. Check assembly tolerances.',
                   )}
                 </p>
-                {report.contacts.map(([a, b], i) => (
+                {report.mesh_checks.map(({ refs: [a, b], ids, finding }, i) => (
                   <button
                     key={i}
                     disabled={unavailable || !settings.components}
-                    onClick={() => app.current?.inspect(a)}
+                    onClick={() => app.current?.inspect(a, ids)}
                   >
                     {a} ↔ {b}
+                    <small className={'studio-' + finding}>
+                      {{
+                        surface_contact: t('网格相交或接触', 'Mesh contact'),
+                        contained: t('疑似包含', 'Possible enclosure'),
+                        estimated: t('缺少 STEP', 'Missing STEP'),
+                        no_intersection_found: t('未见网格相交', 'No mesh hit'),
+                        unresolved: t('需复核', 'Unresolved'),
+                      }[finding]}
+                    </small>
                   </button>
                 ))}
               </details>
@@ -347,8 +356,8 @@ export default function BoardStudio({
             disabled={unavailable}
             onClick={() => output('json')}
             title={t(
-              '全板元件坐标、模型来源和包围盒干涉初筛',
-              'Component positions, model sources and bounding box collision checks',
+              '全板元件坐标、模型来源、包围盒和 STEP 网格检查',
+              'Component positions, model sources, bounding boxes and STEP mesh checks',
             )}
           >
             {t('检查报告 JSON', 'Report JSON')}
