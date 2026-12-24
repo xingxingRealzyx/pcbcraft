@@ -1,4 +1,8 @@
 //! Versioned document envelope and conflict-aware persistence.
+mod mesh_cache;
+mod project;
+pub use project::{ProjectLinks, write_project_document};
+
 use fs2::FileExt;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -36,7 +40,7 @@ impl DesignFile {
 
     pub(super) fn check(&self) -> Result<(), String> {
         if self.format != "pcbcraft.design" || self.version != 1 {
-            return Err("无法识别此文档格式或版本，软件仅支持 PCBCraft design v1".into());
+            return Err("无法识别此 PCBCraft 文档的格式或版本".into());
         }
         super::extension(&self.kind)?;
         if self.name.trim().is_empty() {
@@ -48,8 +52,9 @@ impl DesignFile {
 
 pub(super) fn read_with_bytes(path: &Path) -> Result<(DesignFile, Vec<u8>), String> {
     let bytes = fs::read(path).map_err(|err| format!("读取 {} 失败：{err}", path.display()))?;
-    let file: DesignFile = serde_json::from_slice(&bytes)
+    let mut file: DesignFile = serde_json::from_slice(&bytes)
         .map_err(|err| format!("{} 不是 PCBCraft 原生 JSON 文档：{err}", path.display()))?;
+    project::hydrate(path, &mut file)?;
     file.check()?;
     Ok((file, bytes))
 }
@@ -99,10 +104,27 @@ pub(super) fn persist(
     file: &DesignFile,
     expected: Option<&[u8]>,
 ) -> Result<Vec<u8>, String> {
+    persist_as(path, file, expected, true)
+}
+
+pub(super) fn persist_as(
+    path: &Path,
+    file: &DesignFile,
+    expected: Option<&[u8]>,
+    same_path: bool,
+) -> Result<Vec<u8>, String> {
     file.check()?;
+    let bytes = match expected.filter(|_| same_path) {
+        Some(previous) => project::resave(path, file, previous)?,
+        None => standalone(file)?,
+    };
+    persist_bytes(path, &bytes, expected)?;
+    Ok(bytes)
+}
+
+fn standalone(file: &DesignFile) -> Result<Vec<u8>, String> {
     let mut bytes = serde_json::to_vec_pretty(file).map_err(|e| e.to_string())?;
     bytes.push(b'\n');
-    persist_bytes(path, &bytes, expected)?;
     Ok(bytes)
 }
 

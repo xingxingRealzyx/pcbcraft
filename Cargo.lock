@@ -3563,6 +3563,7 @@ name = "pcb-session"
 version = "0.1.0"
 dependencies = [
  "clipper2-rust",
+ "flate2",
  "fs2",
  "num-bigint",
  "pcb-core",

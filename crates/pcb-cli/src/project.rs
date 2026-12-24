@@ -1,11 +1,13 @@
 //! Portable native project directories. The manifest records stable design IDs,
 //! not transient tab IDs. Saving never rebinds or marks a source tab clean.
 use crate::operations::text;
-use pcb_session::design::{DesignFile, DesignSession, publish_directory};
+use pcb_session::design::{
+    DesignFile, DesignSession, ProjectLinks, publish_directory, write_project_document,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashSet,
     fs,
     io::Write,
     path::{Path, PathBuf},
@@ -199,7 +201,7 @@ fn save(session: &DesignSession, params: &Value, path: &Path) -> Result<Value, S
             file.data["source_sheet"] = json!(stable_id(sheet)?);
         }
         let dest = stage.join(&file.name);
-        write_json(&dest, &file)?;
+        write_project_document(&dest, &file, &stage)?;
         manifest.documents.push(Member {
             file: file.name,
             kind: file.kind,
@@ -242,6 +244,7 @@ fn load(path: &Path) -> Result<DesignSession, String> {
     }
     let mut session = DesignSession::default();
     let mut names = HashSet::new();
+    let mut links = ProjectLinks::default();
     let mut active = None;
     for member in manifest.documents {
         let name = &member.file;
@@ -263,55 +266,16 @@ fn load(path: &Path) -> Result<DesignSession, String> {
         {
             return Err(format!("文档与工程清单中的标识不符，{name}"));
         }
+        links.add(doc)?;
         if member.design_id == manifest.active {
             active = Some(tab.to_owned());
         }
     }
-    check_links(&session.workspace())?;
+    links.check()?;
     let active = active.ok_or("工程清单缺少有效的活动页")?;
     session.request(
         "document.activate",
         json!({"id":active,"include_documents":false}),
     )?;
     Ok(session)
-}
-
-fn check_links(workspace: &Value) -> Result<(), String> {
-    let docs = workspace["documents"].as_array().unwrap();
-    let mut designs = HashMap::new();
-    for doc in docs {
-        let key = stable_id(doc)?;
-        if designs.insert(key, doc).is_some() {
-            return Err(format!("重复的设计标识 {key}"));
-        }
-    }
-    let mut roots = HashMap::new();
-    for doc in docs {
-        let data = &doc["data"];
-        if let Some(project) = data.get("project") {
-            let id = text(project, "id")?;
-            let key = text(project, "root_sheet")?;
-            let root = designs.get(key).ok_or("工程缺少主图纸")?;
-            if root["kind"] != "sch"
-                || root["data"]["project"] != *project
-                || roots.insert(id, key).is_some_and(|old| old != key)
-                || data["detached"] == true
-                || (doc["kind"] == "pcb" && data.get("source_sheet").is_none())
-            {
-                return Err("工程主图纸关联不一致".into());
-            }
-        }
-        if data.get("source_sheet").is_some() {
-            let key = text(data, "source_sheet")?;
-            let source = designs.get(key).ok_or("工程缺少关联的原理图")?;
-            if doc["kind"] != "pcb"
-                || data["detached"] == true
-                || source["kind"] != "sch"
-                || (data.get("project").is_some() && project_id(doc) != project_id(source))
-            {
-                return Err("PCB 与原理图的关联无效".into());
-            }
-        }
-    }
-    Ok(())
 }

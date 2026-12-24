@@ -31,7 +31,18 @@ def check(stage):
     with tempfile.TemporaryDirectory() as folder:
         project = Path(folder) / "S31"
         shutil.copytree(root / "S31", project)
-        doc = json.loads(original)
+        # Use a standalone copy so deliberate faults reach the rule/coverage
+        # checks instead of invalidating the project member's cache key.
+        standalone = Path(folder) / board.name
+        subprocess.run(
+            [
+                pcb, "design", "document.save_as", "--open", str(board),
+                "--params", json.dumps({"path": str(standalone)}),
+            ],
+            stdout=subprocess.DEVNULL,
+            check=True,
+        )
+        doc = json.loads(standalone.read_bytes())
         data = doc["data"]
         if stage == "routing_rules":
             group = data["rules"]["routing_groups"][0]

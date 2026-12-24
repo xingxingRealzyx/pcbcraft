@@ -32,9 +32,63 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-pub use storage::{DesignFile, read_design, write_design, write_new_document};
+pub use storage::{
+    DesignFile, ProjectLinks, read_design, write_design, write_new_document, write_project_document,
+};
 use uuid::Uuid;
 pub use workflow::validate_task_policy;
+
+/// Restore omitted native pour caches without recording an editor operation.
+///
+/// A project member leaves `filled` set on each previously filled zone and
+/// omits `filled_polygons`. Rebuild the full scene for priority and clearance
+/// calculations, then apply only the requested fills, all or none. An empty
+/// polygon array is a valid retained result, distinct from an omitted field.
+/// The project reader must check its original content digest after rebuilding.
+pub fn rebuild_pours(data: &mut Value) -> Result<(), String> {
+    let requested = data["objects"]
+        .as_array()
+        .ok_or("文档 data.objects 必须是数组")?
+        .iter()
+        .enumerate()
+        .filter(|(_, o)| {
+            o["type"] == "zone" && o["filled"] == true && o.get("filled_polygons").is_none()
+        })
+        .map(|(i, o)| Ok((i, text(o, "id")?.to_owned())))
+        .collect::<Result<Vec<_>, String>>()?;
+    if requested.is_empty() {
+        return Ok(());
+    }
+    if data.get("imported_kicad").is_some() {
+        return Err("导入文档必须保留原始铜区数据".into());
+    }
+    geometry::check_storage("pcb", data)?;
+    let mut rebuilt = data.clone();
+    engineering::refill(&mut rebuilt)?;
+    let mut zones = rebuilt["objects"]
+        .as_array_mut()
+        .ok_or("重铺结果缺少图元")?
+        .iter_mut()
+        .filter(|o| o["type"] == "zone")
+        .map(|o| Ok((text(o, "id")?.to_owned(), o)))
+        .collect::<Result<std::collections::HashMap<_, _>, String>>()?;
+    let restored = requested
+        .into_iter()
+        .map(|(index, key)| {
+            let zone = zones
+                .remove(&key)
+                .ok_or_else(|| format!("无法重建铜区 {key}"))?;
+            if !zone["filled_polygons"].is_array() {
+                return Err(format!("重建铜区 {key} 未产生几何数据"));
+            }
+            Ok((index, zone.take()))
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    for (index, zone) in restored {
+        data["objects"][index] = zone;
+    }
+    Ok(())
+}
 
 /// Mounted body (local centre and size, nm), shared by DRC and renderers.
 /// The back-face reflection is included. Callers only apply yaw and translation.
@@ -700,7 +754,7 @@ impl DesignSession {
         if file.name != d.file.name || file.data != d.file.data {
             file.revision = file.revision.checked_add(1).ok_or("修订号已耗尽")?;
         }
-        let disk = storage::persist(&dest, &file, expected)?;
+        let disk = storage::persist_as(&dest, &file, expected, !new_path)?;
         let d = &mut self.docs[idx];
         d.path = Some(dest);
         if let Some((undo, redo)) = history {

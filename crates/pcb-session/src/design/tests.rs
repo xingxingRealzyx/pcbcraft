@@ -1,5 +1,6 @@
 //! Regressions for the same JSON command boundary used by desktop and agents.
 mod kicad_board;
+mod pour_cache;
 use super::*;
 use std::fs;
 use std::sync::{Arc, Barrier};

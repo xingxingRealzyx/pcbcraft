@@ -17,7 +17,8 @@ thiserror.workspace = true
 rusqlite = { version = "0.32.1", features = ["bundled"] }
 pcb-route.workspace = true
 serde.workspace = true
-serde_json = "1"
+serde_json = { version = "1", features = ["float_roundtrip"] }
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
 uuid.workspace = true
 pcb-io.workspace = true
 sha2 = "0.10"
