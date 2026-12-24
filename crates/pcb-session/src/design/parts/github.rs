@@ -1,6 +1,6 @@
 //! Synchronize a fixed release channel from a single Git commit. Never execute
 //! repository scripts, check out a worktree, or accept a URL from a document.
-use super::{Fallible, Value, json, managed};
+use super::{Fallible, Value, indexed, json, managed};
 use fs2::FileExt;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -61,9 +61,11 @@ struct Manifest {
 struct Receipt {
     commit: String,
     manifest: Manifest,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    catalog_sha256: Option<String>,
 }
 
-fn valid_hash(s: &str, len: usize) -> bool {
+pub(super) fn valid_hash(s: &str, len: usize) -> bool {
     s.len() == len
         && s.bytes()
             .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
@@ -107,12 +109,51 @@ impl Receipt {
         if !valid_hash(&self.commit, 40) {
             return Err("无效的器件库提交指纹".into());
         }
+        if let Some(hash) = &self.catalog_sha256
+            && (self.manifest.sha256.is_none() || !valid_hash(hash, 64))
+        {
+            return Err("器件库分件指纹无效".into());
+        }
         self.manifest.validate()
+    }
+
+    fn parse_index(&self, bytes: &[u8], root: &Path) -> Fallible<Value> {
+        indexed::parse(
+            bytes,
+            self.catalog_sha256.as_deref().ok_or("缺少索引摘要")?,
+            self.manifest.revision,
+            self.manifest.sha256.as_deref().ok_or("缺少器件库摘要")?,
+            root,
+        )
+    }
+
+    fn check_update(&self, old: Option<&Receipt>) -> Fallible<()> {
+        self.validate()?;
+        if let Some(old) = old {
+            self.manifest.can_follow(&old.manifest)?;
+            if old.catalog_sha256.is_some()
+                && (self.catalog_sha256.is_none()
+                    || (old.manifest.revision == self.manifest.revision
+                        && self.catalog_sha256 != old.catalog_sha256))
+            {
+                return Err("拒绝移除分件索引或覆盖同版本已发布的分件".into());
+            }
+        }
+        Ok(())
     }
 
     fn library(&self, root: &Path) -> Fallible<Value> {
         self.validate()?;
-        let mut lib = if let Some(digest) = &self.manifest.sha256 {
+        let mut lib = if let Some(hash) = &self.catalog_sha256 {
+            let dir = root.join("registry");
+            let path = dir.join(format!("{hash}.json"));
+            if !managed::directory(&dir)?
+                || managed::regular(&path)?.is_none_or(|m| m.len() > indexed::MAX_BYTES)
+            {
+                return Err("已同步的器件索引缺失或超限，请重新同步".into());
+            }
+            self.parse_index(&fs::read(path).map_err(io)?, root)?
+        } else if let Some(digest) = &self.manifest.sha256 {
             let lib = managed::load_from(&root.join(digest))?
                 .ok_or("已同步的器件库快照缺失，请重新同步")?;
             if &lib["sha256"] != digest {
@@ -155,11 +196,124 @@ fn git(channel: Channel, dir: &Path, args: &[&str]) -> Fallible<Vec<u8>> {
     Ok(out.stdout)
 }
 
+// Keep Git's content-addressed object cache across releases. The repository
+// contains only trees and requested blobs, never a checkout. All file names
+// below are derived from a validated pin, never from a design document.
+fn blob(dir: &Path, commit: &str, path: &str) -> Fallible<Vec<u8>> {
+    let spec = format!("{commit}:release/{path}");
+    let size = git(Channel::Owner, dir, &["cat-file", "-s", &spec])?;
+    let len = String::from_utf8(size)
+        .map_err(io)?
+        .trim()
+        .parse::<u64>()
+        .map_err(io)?;
+    if len > indexed::MAX_BYTES {
+        return Err(format!("器件库单文件超过 96 MiB {path}"));
+    }
+    let bytes = git(Channel::Owner, dir, &["cat-file", "blob", &spec])?;
+    if bytes.len() as u64 != len {
+        return Err("分件库读取不完整".into());
+    }
+    Ok(bytes)
+}
+
+pub(super) fn object(lib: &Value, path: &str) -> Fallible<Vec<u8>> {
+    let dir = Path::new(super::text(lib, "cache_root")?).join("registry");
+    let commit = super::text(lib, "commit")?;
+    if !valid_hash(commit, 40)
+        || !managed::directory(&dir)?
+        || managed::regular(&dir.join("HEAD"))?.is_none()
+    {
+        return Err("分件库缓存丢失，请重新同步".into());
+    }
+    let _guard = managed::writer_lock(&dir)?;
+    blob(&dir, commit, path)
+}
+
+fn stage_index(
+    root: &Path,
+    dir: &Path,
+    receipt: &mut Receipt,
+    old: Option<&Receipt>,
+) -> Fallible<()> {
+    let commit = &receipt.commit;
+    let paths = git(
+        Channel::Owner,
+        dir,
+        &[
+            "ls-tree",
+            "-r",
+            commit,
+            "--",
+            "release/catalog.json",
+            "release/catalog.sha256",
+            "release/parts",
+            "release/steps",
+        ],
+    )?;
+    if paths.is_empty() {
+        return Ok(());
+    }
+    let listing = String::from_utf8(paths).map_err(io)?;
+    let mut files = std::collections::BTreeSet::new();
+    for line in listing.lines() {
+        let Some((meta, name)) = line.split_once('\t') else {
+            return Err("分件目录格式无效".into());
+        };
+        if !meta.starts_with("100644 blob ") {
+            return Err("分件库只支持普通文件".into());
+        }
+        files.insert(name);
+    }
+    if !files.remove("release/catalog.json") || !files.remove("release/catalog.sha256") {
+        return Err("发布库缺少分件索引或摘要".into());
+    }
+    let checksum = String::from_utf8(blob(dir, commit, "catalog.sha256")?).map_err(io)?;
+    let hash = checksum
+        .strip_suffix('\n')
+        .ok_or("分件索引摘要格式无效")?
+        .to_owned();
+    receipt.catalog_sha256 = Some(hash.clone());
+    receipt.check_update(old)?;
+    let bytes = blob(dir, commit, "catalog.json")?;
+    let lib = receipt.parse_index(&bytes, root)?;
+    let mut required = std::collections::BTreeSet::new();
+    for e in super::rows(&lib["catalog"], "parts") {
+        required.insert(format!(
+            "release/parts/{}.json",
+            super::text(e, "part_sha256")?
+        ));
+        if let Some(step) = e["step_sha256"].as_str() {
+            required.insert(format!("release/steps/{step}.step"));
+        }
+    }
+    if !required.iter().map(String::as_str).eq(files) {
+        return Err("分件索引与发布目录不一致，保留原版本".into());
+    }
+    git(
+        Channel::Owner,
+        dir,
+        &["update-ref", &format!("refs/pcbcraft/{commit}"), commit],
+    )?;
+    let mut out = tempfile::NamedTempFile::new_in(dir).map_err(io)?;
+    out.write_all(&bytes).map_err(io)?;
+    out.as_file().sync_all().map_err(io)?;
+    out.persist(dir.join(format!("{hash}.json"))).map_err(io)?;
+    Ok(())
+}
+
 fn fetch(channel: Channel, root: &Path, old: Option<&Receipt>) -> Fallible<Receipt> {
     let directory = channel.directory();
     let temp = tempfile::tempdir().map_err(io)?;
     let git = |dir: &Path, args: &[&str]| git(channel, dir, args);
-    let dir = temp.path();
+    let cache = root.join("registry");
+    let _guard;
+    let dir = if channel == Channel::Owner {
+        _guard = managed::writer_lock(&cache)?;
+        cache.as_path()
+    } else {
+        temp.path()
+    };
     git(dir, &["init", "--bare", "--quiet", "--template="])?;
     // Fetch only the commit and trees. Avoid downloading raw vendor files,
     // review material and alternative models from sources/ and candidates/.
@@ -201,12 +355,15 @@ fn fetch(channel: Channel, root: &Path, old: Option<&Receipt>) -> Fallible<Recei
             &format!("{commit}:{directory}/manifest.json"),
         ],
     )?;
-    let receipt = Receipt {
+    let mut receipt = Receipt {
         commit,
+        catalog_sha256: None,
         manifest: serde_json::from_slice(&bytes).map_err(io)?,
     };
     if channel == Channel::Open {
         receipt.manifest.check_open(true)?;
+    } else {
+        stage_index(root, dir, &mut receipt, old)?;
     }
     apply(root, old, &receipt, || {
         git(
@@ -227,12 +384,10 @@ fn apply(
     new: &Receipt,
     read: impl FnOnce() -> Fallible<Vec<u8>>,
 ) -> Fallible<()> {
-    new.validate()?;
-    let m = &new.manifest;
-    if let Some(old) = old {
-        m.can_follow(&old.manifest)?;
-    }
-    if let Some(sha) = &m.sha256 {
+    new.check_update(old)?;
+    if new.catalog_sha256.is_none()
+        && let Some(sha) = &new.manifest.sha256
+    {
         let home = root.join(sha);
         if managed::load_from(&home)?.is_none() {
             let staging = tempfile::tempdir().map_err(io)?;
@@ -359,6 +514,7 @@ mod tests {
     fn release(version: u64, bytes: Option<&[u8]>) -> Receipt {
         Receipt {
             commit: "a".repeat(40),
+            catalog_sha256: None,
             manifest: Manifest {
                 format: "pcbcraft.library-release/1".into(),
                 revision: version,
@@ -366,6 +522,23 @@ mod tests {
                 sha256: bytes.map(|b| format!("{:x}", Sha256::digest(b))),
             },
         }
+    }
+    #[test]
+    fn legacy_receipts_can_upgrade_once_but_index_rewrites_cannot_downgrade() {
+        let unindexed = release(4, Some(b"v4"));
+        let old = serde_json::to_value(&unindexed).unwrap();
+        assert!(old.get("catalog_sha256").is_none());
+        let mut first: Receipt = serde_json::from_value(old).unwrap();
+        first.catalog_sha256 = Some("a".repeat(64));
+        first.check_update(Some(&unindexed)).unwrap();
+        assert!(unindexed.check_update(Some(&first)).is_err());
+        let mut revised = release(4, Some(b"v4"));
+        revised.catalog_sha256 = Some("b".repeat(64));
+        assert!(revised.check_update(Some(&first)).is_err());
+        revised.manifest.revision += 1;
+        revised.check_update(Some(&first)).unwrap();
+        revised.catalog_sha256 = Some("../other".into());
+        assert!(revised.validate().is_err());
     }
     #[test]
     fn first_read_uses_the_embedded_release_without_git_or_disk_installation() {

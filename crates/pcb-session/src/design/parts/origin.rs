@@ -212,7 +212,9 @@ fn source(bundle: &Value, key: &str, lib: &Value) -> Value {
         out["library_id"] = integrated["library_id"].clone();
         out["revision"] = integrated["revision"].clone();
         out["library_sha256"] = integrated["source_sha256"].clone();
-        if let Ok(raw) = super::raw_part(lib, id) {
+        if let Some(e) = super::indexed::entry(lib, id) {
+            mismatch = !super::indexed::compare(lib, e, bundle, &hash, &mut out);
+        } else if let Ok(raw) = super::raw_part(lib, id) {
             let expected = digest(&super::bound(lib, raw));
             let local = &lib["local_bodies"]["items"][id];
             let matches_local = super::bodies::matches(lib, raw, bundle, &hash);
@@ -225,10 +227,10 @@ fn source(bundle: &Value, key: &str, lib: &Value) -> Value {
             } else {
                 json!(expected)
             };
-            if !mismatch && hash == key && !invalid {
-                out["baseline"] = json!(true);
-                out["status"] = json!("unreviewed");
-            }
+        }
+        if !mismatch && out["expected_model_key"] == hash && hash == key && !invalid {
+            out["baseline"] = json!(true);
+            out["status"] = json!("unreviewed");
         }
     } else if let Some(template) =
         rows(baseline(), "items").find(|v| v["part_id"] == id && v["model_key"] == hash)

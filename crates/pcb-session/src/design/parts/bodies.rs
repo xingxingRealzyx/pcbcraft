@@ -1,6 +1,8 @@
 //! Machine-local 3D supplements. Never change the GitHub `IntLib`, its receipt,
 //! or any electrical resources. Only the requested STEP is read on placement.
-use super::{Fallible, Value, bound, digest, json, managed, native, raw_part, text};
+#[cfg(test)]
+use super::raw_part;
+use super::{Fallible, Value, bound, digest, json, managed, native, text};
 use managed::{directory, disk, regular, sha, writer_lock};
 use serde::Deserialize;
 use std::{
@@ -146,7 +148,7 @@ fn with_body(lib: &Value, raw: &Value, body: &Value) -> Fallible<Value> {
     Ok(b)
 }
 
-fn combined(lib: &Value, raw: &Value, body: &Value, step: String) -> Fallible<Value> {
+pub(super) fn combined(lib: &Value, raw: &Value, body: &Value, step: String) -> Fallible<Value> {
     let mut b = with_body(lib, raw, body)?;
     b["resources"][STEP] = Value::String(step);
     native::check_resources(&b)?;
@@ -207,9 +209,17 @@ fn validate(lib: &Value, pack: &Pack) -> Fallible<Value> {
         if items.get(id).is_some() {
             return Err(format!("三维补充包有重复的器件 {id}"));
         }
-        let b = combined(lib, raw_part(lib, id)?, &item.body, item.step.clone())
+        let (raw, _) = super::indexed::resolve(lib, id)?;
+        let b = combined(lib, &raw, &item.body, item.step.clone())
             .map_err(|e| format!("{id} · {e}"))?;
-        items[id] = json!({"model_key":digest(&b),"body":item.body});
+        let key = digest(&b);
+        if let Some(e) = super::indexed::entry(lib, id)
+            && e["body_mode"] == "supplement"
+            && e["model_key"] != key
+        {
+            return Err(format!("{id} 本机补充不能替换正式发布的三维资源"));
+        }
+        items[id] = json!({"model_key":key,"body":item.body});
     }
     Ok(items)
 }

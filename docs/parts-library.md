@@ -4,7 +4,7 @@
 
 公开版将原生 IntLib 和发布清单编入程序，首次读取时校验摘要、资源、几何和引脚映射。内嵌版本的 `commit` 为 null，可通过 `release_revision` 和 `library.sha256` 标识版本。通用器件没有厂商料号、原厂图纸复核或实物适配承诺，投产前请自行核对。
 
-仅点击「同步器件库」或运行 `pcb parts sync` 时才需 Git 和网络。公开渠道从 `xingxingRealzyx/pcbcraft` 的 `main` 读取 `library/open/`。为兼容改名前的缓存，继续使用用户目录下的 `.pcbcraft/github/xingxingRealzyx/pcbcraft-public/`。显式同步拒绝降版、同版本更换内容或发布空清单。已同步的版本会保留到下次主动同步。同步失败保留原版本，已安装缓存损坏时会报错，不会静默改用另一套器件。
+公开基础库仅在点击「同步器件库」或运行 `pcb parts sync` 时才需 Git 和网络。公开渠道从 `xingxingRealzyx/pcbcraft` 的 `main` 读取 `library/open/`。为兼容改名前的缓存，继续使用用户目录下的 `.pcbcraft/github/xingxingRealzyx/pcbcraft-public/`。显式同步拒绝降版、同版本更换内容或发布空清单。已同步的版本会保留到下次主动同步。同步失败保留原版本，已安装缓存损坏时会报错，不会静默改用另一套器件。
 
 ## 本地演示库
 
@@ -32,7 +32,11 @@ npm ci --prefix frontend
 
 独立授权库由维护者另行管理，不随本仓库分发。若原有用户目录下已有 `.pcbcraft/github/xingxingRealzyx/pcbcraft-library/release.json`，或授权套件编译时锁定了私有快照，则沿用该渠道，优先读取已安装版本。仅点击「同步器件库」或执行 `pcb parts sync` 时才从 `xingxingRealzyx/pcbcraft-library` 的 `main` 分支获取发布清单。授权套件在没有缓存时会验证随包快照的版本、SHA-256 和原生器件。
 
-初次同步后，可离线使用上次核对过的版本。使用「同步器件库」或 `pcb parts sync` 获取更新。`parts.list` 返回仓库、提交、清单版本、库名、库摘要和可用器件。原理图、PCB 的实例来自内嵌的模型快照。更换正式库不会自动改图、换料或替换焊盘。
+授权库支持两种发布方式。只有旧清单时，同步会下载并验证完整的 IntLib。含分件索引时，同步会固定同一提交的清单、`catalog.json` 与 `catalog.sha256`，检查目录引用、版本与摘要。索引残缺、降版或同版替换会阻止更新。公开基础库和离线套件的初始化方式不变。
+
+分件列表、搜索和旧工程的来源审核均可离线使用。首次检查、放置、绑定或导出未缓存的器件时，Git 会从固定提交读取单件和对应的 STEP。相同内容跨器件和版本复用。离线前可逐一执行 `pcb parts inspect --part-id <料号>` 缓存所需器件。缺少已登记的资源时会报错，避免断网改变模型。使用「同步器件库」或 `pcb parts sync` 获取更新。
+
+`parts.list` 返回仓库、提交、清单版本、库名、库摘要和可用器件。原理图、PCB 的实例来自内嵌的模型快照。更换正式库不会自动改图、换料或替换焊盘。
 
 例如，同步后用 `pcb parts inspect --part-id C25804` 可查到两个 `passive` 引脚。旧工程仍引用原模型时，从「器件来源」查看差异，在原理图复核后按需重新绑定，再运行 ERC。模型指纹与公共库一致仍需核对实际供电模式及复用引脚。
 
@@ -55,7 +59,7 @@ pcb parts inspect --part-id C55601453
 
 已存在的本机 STEP 补充包按正式库 SHA-256 隔离，只为缺失三维的型号提供资源，不能覆盖已发布的模型。`pcb parts bodies` 可查询当前关联。提供 `--path` 时默认只预览，需显式提供 `--preview false --expected-current <当前摘要或none> --expected-sha256 <补充包摘要>` 才能应用。解除关联时先用 `--remove` 预览。已保存工程的模型保持原样。
 
-`parts.list` 的 `local_bodies.total` 仅计本机补充数量，第 4 版通常为 0。判断模型可用性应查 `parts.inspect` 或 `parts.audit` 的 `origin.facets.body`。只有本机补充的模型才带有 `origin.local_body_sha256`。单件导出仅包含正式快照的资源，转交时请核查供应商资料的使用范围。
+`parts.list` 的 `local_bodies.total` 仅计本机补充数量，第 4 版通常为 0。判断模型可用性应查 `parts.inspect` 或 `parts.audit` 的 `origin.facets.body`。为保留旧工程的模型标识，分件中沿用补充绑定的 STEP 也带有 `origin.local_body_sha256`。同一版本已安装的补充包可复用相同的模型。单件导出仅包含兼容 IntLib 快照的资源，转交时请核查供应商资料的使用范围。
 
 ## 跨项目查找
 

@@ -7,6 +7,7 @@ mod catalog;
 mod easyeda;
 mod github;
 mod import;
+mod indexed;
 mod land_review;
 mod managed;
 mod native;
@@ -276,10 +277,16 @@ fn raw_part<'a>(lib: &'a Value, id: &str) -> Fallible<&'a Value> {
         .ok_or_else(|| format!("当前自有器件库没有 {id}，请先审核并发布此器件"))
 }
 
-fn lookup(lib: &Value, data: &Value, p: &Value) -> Fallible<(Value, Value)> {
-    let raw = raw_part(lib, text(p, "part_id")?)?;
-    let bundle = bodies::attach(lib, raw)?;
-    let part = read_part(raw)?;
+struct Selection<'a> {
+    detail: Value,
+    bundle: Value,
+    raw: std::borrow::Cow<'a, Value>,
+}
+
+fn lookup<'a>(lib: &'a Value, data: &Value, p: &Value) -> Fallible<Selection<'a>> {
+    let (raw, supplement) = indexed::resolve(lib, text(p, "part_id")?)?;
+    let bundle = indexed::attach(lib, &raw, supplement)?;
+    let part = read_part(&raw)?;
     let mut detail = part.details(data);
     detail["land_review"] =
         land_review::compare(&part, &raw["manifest"]["part"]["land_reference"])?;
@@ -293,7 +300,11 @@ fn lookup(lib: &Value, data: &Value, p: &Value) -> Fallible<(Value, Value)> {
     {
         return Err("器件库内容已变化，请重新预览".into());
     }
-    Ok((detail, bundle))
+    Ok(Selection {
+        detail,
+        bundle,
+        raw,
+    })
 }
 
 fn list(lib: &Value, p: &Value) -> Fallible<Value> {
@@ -305,8 +316,10 @@ fn list(lib: &Value, p: &Value) -> Fallible<Value> {
         .transpose()?
         .map(str::to_lowercase);
     let mut items = Vec::new();
-    for b in rows(lib, "bundles") {
-        let row = read_part(b)?.summary();
+    let native = rows(lib, "bundles").map(|b| read_part(b).map(|part| part.summary()));
+    let indexed = rows(&lib["catalog"], "parts").map(|entry| Ok(entry["summary"].clone()));
+    for row in native.chain(indexed) {
+        let row = row?;
         if let Some(folder) = &category {
             let path = row["category"].as_str().unwrap_or("").to_lowercase();
             if !path
@@ -386,7 +399,11 @@ fn place(s: &mut DesignSession, idx: usize, m: &str, p: &Value, lib: &Value) -> 
         return Err("仅支持在原理图中放置或绑定器件".into());
     }
     doc.writable()?;
-    let (details, bundle) = lookup(lib, &doc.file.data, p)?;
+    let Selection {
+        detail: details,
+        bundle,
+        ..
+    } = lookup(lib, &doc.file.data, p)?;
     let name = text(lib, "library_id")?;
     if m == "parts.bind" {
         return exchange::bind_bundle(s, idx, p, &bundle, name);
@@ -419,8 +436,8 @@ pub(super) fn request(s: &mut DesignSession, m: &str, p: &Value) -> Fallible<Val
         "parts.sync" => return list(&library(s, true)?, p),
         "parts.export" => {
             let lib = library(s, false)?;
-            lookup(&lib, &Value::Null, p)?;
-            return native::export(p, raw_part(&lib, text(p, "part_id")?)?);
+            let selection = lookup(&lib, &Value::Null, p)?;
+            return native::export(p, &selection.raw);
         }
         "parts.list" | "parts.inspect" | "parts.audit" | "parts.place" | "parts.bind" => (),
         _ => return Err(format!("未知器件命令 {m}")),
@@ -444,7 +461,7 @@ pub(super) fn request(s: &mut DesignSession, m: &str, p: &Value) -> Fallible<Val
     let lib = library(s, false)?;
     match m {
         "parts.list" => list(&lib, p),
-        "parts.inspect" => lookup(&lib, data, p).map(|v| v.0),
+        "parts.inspect" => lookup(&lib, data, p).map(|v| v.detail),
         _ => place(s, idx.ok_or("请打开原理图")?, m, p, &lib),
     }
 }
