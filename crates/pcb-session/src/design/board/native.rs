@@ -137,11 +137,11 @@ fn bounds(center: Point, o: &Value, rotation: Angle) -> Result<GraphicKind> {
 fn footprint(o: &Value) -> Result<Footprint> {
     let layer = surface(o)?;
     let key = s(o, "id", "");
-    let graphics = if o["w"].is_number() && o["h"].is_number() {
+    let graphics = if let Some(([dx, dy], [w, h])) = crate::design::footprint_body(o) {
         vec![Graphic {
             filled: false,
             id: id(&format!("{key}/assembly_outline")),
-            kind: bounds(Point::default(), o, Angle::ZERO)?,
+            kind: bounds(Point::new(dx, -dy), &json!({"w":w,"h":h}), Angle::ZERO)?,
             width: Nm(100_000),
             layer: LayerId(if layer.0 == 0 { 35 } else { 33 }),
         }]
@@ -426,21 +426,26 @@ pub(super) fn convert(file: &DesignFile) -> Result<(Document, Vec<Value>)> {
             }
             "zone" | "keepout" => doc.zones.push(zone(o, net, &layers)?),
             "outline" | "silk" => doc.graphics.push(graphic(o)?),
-            "text" => doc.texts.push(Text {
-                id: eid,
-                kind: String::new(),
-                text: s(o, "text", s(o, "name", "")).into(),
-                layer: layer(o, "F.SilkS")?,
-                at: at(o)?,
-                rotation: angle(o),
-                size: (Nm(1_000_000), Nm(1_000_000)),
-                thickness: Nm(150_000),
-                hidden: false,
-                unlocked: false,
-                mirrored: false,
-                h_align: pcb_ir::HAlign::default(),
-                v_align: pcb_ir::VAlign::default(),
-            }),
+            "text" => {
+                let face = layer(o, "F.SilkS")?;
+                doc.texts.push(Text {
+                    id: eid,
+                    kind: String::new(),
+                    text: s(o, "text", s(o, "name", "")).into(),
+                    layer: face,
+                    at: at(o)?,
+                    rotation: angle(o),
+                    size: (Nm(1_000_000), Nm(1_000_000)),
+                    thickness: Nm(150_000),
+                    hidden: false,
+                    unlocked: false,
+                    mirrored: o["mirrored"]
+                        .as_bool()
+                        .unwrap_or(matches!(face.0, 2 | 3 | 7 | 15 | 33)),
+                    h_align: pcb_ir::HAlign::default(),
+                    v_align: pcb_ir::VAlign::default(),
+                });
+            }
             ty => {
                 return Err(format!(
                     "图元 {key}（{ty}）不支持 KiCad 转换，未生成制造输出"
@@ -616,4 +621,35 @@ pub(super) fn write_source(file: &DesignFile, path: &Path, format: &str) -> Resu
     }
     fs::write(path, source).map_err(|e| e.to_string())?;
     Ok(diagnostics)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn back_projection_keeps_world_pads_and_mirrors_local_body_and_silk_once() {
+        let file = DesignFile::new(
+            "pcb",
+            "Offset.PcbDoc".into(),
+            json!({"objects":[
+                {"type":"footprint","id":"f","name":"J1","layer":"Bottom Layer","rotation":90,
+                 "x":10_000_000,"y":7_000_000,"w":8_000_000,"h":5_000_000,
+                 "body_size_nm":[4_000_000,2_000_000],"body_offset_nm":[2_000_000,1_000_000]},
+                {"type":"pad","id":"p","parent":"f","number":"1","layer":"B.Cu",
+                 "x":9_000_000,"y":5_000_000,"w":500_000,"h":500_000},
+                {"type":"text","id":"s","text":"ABC","layer":"Bottom Overlay"},
+                {"type":"text","id":"t","text":"ABC","layer":"B.SilkS","mirrored":false}
+            ]}),
+        );
+        let (doc, _) = convert(&file).unwrap();
+        let fp = &doc.footprints[0];
+        assert!(doc.texts[0].mirrored && !doc.texts[1].mirrored);
+        let GraphicKind::Rect { start, end } = fp.graphics[0].kind else {
+            panic!("expected a rectangle")
+        };
+        assert_eq!(start, Point::new(-4_000_000, -2_000_000));
+        assert_eq!(end, Point::new(0, 0));
+        assert_eq!(fp.pads[0].offset, Point::new(-2_000_000, -1_000_000));
+    }
 }

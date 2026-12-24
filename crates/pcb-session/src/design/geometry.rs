@@ -1,14 +1,16 @@
 //! Editing primitives. All persistent coordinates and lengths are integer nanometres.
 mod clearance;
 mod diagnostics;
+mod footprint;
 mod placement;
 use super::{DesignFile, text};
 pub(super) use clearance::{
     blockers as route_blockers, covers, measure_clearance, route_check, route_check_with_edge,
 };
-pub(super) use clearance::{check as check_copper, check_changes, connectivity_contacts, rotate};
+pub(super) use clearance::{check as check_copper, check_board, connectivity_contacts, rotate};
 pub(super) use clearance::{pad_overlaps_polygon, projected_gaps};
 pub(super) use diagnostics::locate as locate_diagnostics;
+pub(super) use footprint::{Placement, project_child};
 pub(super) use placement::local_body;
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, HashSet};
@@ -23,16 +25,6 @@ pub(super) fn layer_name(raw: &str) -> &str {
 }
 pub(super) fn bottom(o: &Value) -> bool {
     layer_name(o["layer"].as_str().unwrap_or_default()) == "B.Cu"
-}
-
-// A footprint may have copper on both faces. Preserve the relative face
-// instead of assigning all its children to the new component layer.
-pub(super) fn opposite_layer(o: &Value) -> Value {
-    if bottom(o) {
-        json!("Top Layer")
-    } else {
-        json!("Bottom Layer")
-    }
 }
 
 fn allowed(kind: &str, ty: &str) -> bool {
@@ -154,6 +146,11 @@ fn valid_object(o: &Value, kicad: bool) -> Result<(), String> {
         {
             return Err(format!("{key} 需要字符串"));
         }
+    }
+    if matches!(o["type"].as_str(), Some("component" | "footprint"))
+        && o.get("dnp").is_some_and(|v| !v.is_boolean())
+    {
+        return Err("dnp 必须为布尔值".into());
     }
     if o.get("locked").is_some_and(|v| !v.is_boolean()) {
         return Err("locked 必须为布尔值".into());
@@ -300,47 +297,17 @@ fn transform_children(
     before: &Value,
     after: &Value,
 ) -> Result<(), String> {
-    let pair = |o: &Value| {
-        (
-            i128::from(field_nm(o, "x", 0)),
-            i128::from(field_nm(o, "y", 0)),
-        )
-    };
-    let a = pair(before);
-    let b = pair(after);
-    let degrees = (field_nm(after, "rotation", 0).rem_euclid(360)
-        - field_nm(before, "rotation", 0).rem_euclid(360))
-    .rem_euclid(360);
-    if a == b && degrees == 0 && before["layer"] == after["layer"] {
+    if ["x", "y", "rotation", "layer"]
+        .iter()
+        .all(|&k| before[k] == after[k])
+    {
         return Ok(());
     }
-    for pad in xs.iter_mut().filter(|o| o["parent"] == id) {
-        if pad["locked"] == true {
-            return Err(format!("封装含锁定的子图元 {}", pad["id"]));
+    for child in xs.iter_mut().filter(|o| o["parent"] == id) {
+        if child["locked"] == true {
+            return Err(format!("封装含锁定的子图元 {}", child["id"]));
         }
-        let (x, y) = pair(pad);
-        let (rx, ry) = clearance::rotate((x - a.0, y - a.1), degrees);
-        pad["x"] = json!(i64::try_from(b.0 + rx).map_err(|_| "X 坐标超出范围")?);
-        pad["y"] = json!(i64::try_from(b.1 + ry).map_err(|_| "Y 坐标超出范围")?);
-        if degrees != 0 {
-            pad["rotation"] =
-                json!((field_nm(pad, "rotation", 0).rem_euclid(360) + degrees).rem_euclid(360));
-        }
-        if pad["type"] == "pad"
-            && bottom(before) != bottom(after)
-            && matches!(
-                layer_name(pad["layer"].as_str().unwrap_or_default()),
-                "F.Cu" | "B.Cu"
-            )
-        {
-            pad["layer"] = if bottom(pad) == bottom(before) {
-                after["layer"].clone()
-            } else {
-                opposite_layer(pad)
-            };
-        } else if pad["layer"] == before["layer"] && before["layer"] != after["layer"] {
-            pad["layer"] = after["layer"].clone();
-        }
+        project_child(child, before, after)?;
     }
     Ok(())
 }
@@ -647,7 +614,7 @@ pub(super) fn validate(id: &str, file: &DesignFile) -> Value {
         check_rules(o, &file.data["rules"], &mut issues);
     }
     if file.kind == "pcb" {
-        clearance::check(xs, &file.data["rules"], &mut issues);
+        clearance::check_board(&file.data, None, &mut issues);
         if file.data["imported_kicad"] != true {
             board_bounds(xs, &mut issues);
             placement::check(xs, &mut issues);

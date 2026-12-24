@@ -74,8 +74,9 @@ export function previewPackage(o: Obj, pads: Obj[]) {
   const contacts = pads.map((pad) => {
     const dx = (pad.x - o.x) / MM,
       dy = (pad.y - o.y) / MM;
-    const x = dx * Math.cos(rot) + dy * Math.sin(rot);
-    const y = sign * (dy * Math.cos(rot) - dx * Math.sin(rot));
+    // Undo board yaw first. World-space pads already include the back-side flip.
+    const x = sign * (dx * Math.cos(rot) + dy * Math.sin(rot));
+    const y = dy * Math.cos(rot) - dx * Math.sin(rot);
     const a = radians((pad.rotation ?? 0) - (o.rotation ?? 0));
     const width = (pad.w ?? 0) / MM,
       height = (pad.h ?? 0) / MM;
@@ -115,6 +116,20 @@ export function previewPackage(o: Obj, pads: Obj[]) {
     mesh.position.set(x, y, z + dz / 2);
     group.add(mesh);
   };
+  // A reviewed local body envelope takes precedence over package-name guesses.
+  // The parent assembly applies the back-side transform to this centre once.
+  if (
+    Array.isArray(o.body_size_nm) &&
+    o.body_size_nm.length === 2 &&
+    o.body_size_nm.every((d) => Number.isFinite(d) && d > 0)
+  ) {
+    const [x, y] = Array.isArray(o.body_offset_nm) ? o.body_offset_nm : [0, 0];
+    const [width, depth] = o.body_size_nm.map((d) => d / MM);
+    const height = Number(o.height_nm) / MM || Math.max(0.3, Math.min(2, depth * 0.6));
+    box(x / MM, y / MM, 0.012, width, depth, height, material('#566978', 0.08), 0.07);
+    group.userData.kind = 'bounds';
+    return group;
+  }
   if (known && /^(?:R|C|L|LED)_(?:0402|0603|0805|1206)/.test(part)) {
     const len = w * 0.2,
       height = h * 0.65;

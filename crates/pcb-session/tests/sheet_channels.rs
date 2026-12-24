@@ -232,7 +232,7 @@ fn variants_follow_identity_through_refresh_bom_and_pcb_eco() {
     let report = run(&mut s, "sheet.eco", eco.clone());
     assert_eq!(
         report["changes"],
-        json!([{"action":"update","reference":"R9"}])
+        json!([{"action":"update","reference":"R9","dnp":false}])
     );
     eco["expected_revision"] = report["sheet_revision"].clone();
     eco["board_revision"] = report["board_revision"].clone();

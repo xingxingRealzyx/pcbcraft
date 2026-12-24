@@ -111,11 +111,19 @@ pub(crate) fn overlaps(pad: &Value, aperture: &Aperture) -> Result<bool, String>
         .ok_or_else(|| "无法核对钢网与焊盘的重叠区域".into())
 }
 
-// Keep local coordinates untouched. Both the board editor and ECO store the
-// resolved physical face, including any originally back-side window.
+// Instances store the physical face and local top-view points prior to rotation.
+// Reflect them exactly once here so every exporter can use the same polygon.
 pub(super) fn flip(owner: &mut Value) -> Result<(), String> {
     if let Some(raw) = owner.get_mut("paste_apertures") {
         for region in raw.as_array_mut().ok_or("钢网开窗必须为数组")? {
+            for point in region["points_nm"].as_array_mut().ok_or("钢网轮廓无效")? {
+                point[0] = json!(
+                    point[0]
+                        .as_i64()
+                        .and_then(i64::checked_neg)
+                        .ok_or("钢网坐标越界")?
+                );
+            }
             region["layer"] = match region["layer"].as_str() {
                 Some("F.Paste") => json!("B.Paste"),
                 Some("B.Paste") => json!("F.Paste"),

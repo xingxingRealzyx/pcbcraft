@@ -1,7 +1,6 @@
 //! Preview and atomically apply schematic changes to an existing board.
-use super::{DesignSession, board_data, geometry, rows, text, xy};
+use super::{DesignSession, board_data, geometry, rows, text};
 use crate::design::paste;
-use pcb_ir::{Angle, Point};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -19,26 +18,8 @@ fn movable(v: &Value) -> Result<(), String> {
     Ok(())
 }
 fn project_pad(pad: &mut Value, from: &Value, into: &Value) -> Result<(), String> {
-    let (x, y) = xy(pad);
-    let (a, b) = xy(from);
-    let (ox, oy) = xy(into);
-    let rot = i32::try_from(into["rotation"].as_i64().unwrap_or(0).rem_euclid(360)).unwrap_or(0);
-    let local = Point::new(
-        x.checked_sub(a).ok_or("焊盘坐标越界")?,
-        y.checked_sub(b).ok_or("焊盘坐标越界")?,
-    );
-    let placed = pcb_render::build::rotate(local, Angle::from_deg(-rot));
-    pad["x"] = json!(ox.checked_add(placed.x.raw()).ok_or("焊盘位置越界")?);
-    pad["y"] = json!(oy.checked_add(placed.y.raw()).ok_or("焊盘位置越界")?);
+    geometry::project_child(pad, from, into)?;
     pad["parent"] = into["id"].clone();
-    if geometry::bottom(from) != geometry::bottom(into) {
-        pad["layer"] = geometry::opposite_layer(pad);
-    }
-    if rot != 0 {
-        pad["rotation"] = json!(
-            (pad["rotation"].as_i64().unwrap_or_default().rem_euclid(360) + i64::from(rot)) % 360
-        );
-    }
     Ok(())
 }
 fn merge_model(
@@ -52,10 +33,13 @@ fn merge_model(
     for k in ["name", "value", "library", "model_key", "w", "h"] {
         fp[k] = desired[k].clone();
     }
-    // Only a schematic explicitly managing population overrides board-local DNP.
+    // A missing schematic flag leaves the board-local choice intact.
+    // Explicit false also matters when restoring the base assembly variant.
     if let Some(state) = desired.get("dnp") {
         fp["dnp"] = state.clone();
     }
+    let dnp = fp["dnp"] == true;
+    let population_changed = (existing["dnp"] == true) != dnp;
     if existing["model_key"] != desired["model_key"] {
         paste::project(desired, &mut fp)?;
     }
@@ -101,7 +85,11 @@ fn merge_model(
     }
     if change {
         movable(existing)?;
-        delta.push(json!({"action":"update","reference":fp["name"]}));
+        let mut update = json!({"action":"update","reference":fp["name"]});
+        if population_changed {
+            update["dnp"] = json!(dnp);
+        }
+        delta.push(update);
     }
     Ok(result)
 }
@@ -219,7 +207,11 @@ fn changes(board: &Value, new: &Value) -> Result<(Value, Vec<Value>, Vec<String>
                 project_pad(&mut pad, fp, &added)?;
                 objects.push(pad);
             }
-            delta.push(json!({"action":"add","reference":fp["name"]}));
+            let mut add = json!({"action":"add","reference":fp["name"]});
+            if fp["dnp"] == true {
+                add["dnp"] = json!(true);
+            }
+            delta.push(add);
         }
     }
     for fp in old.values().filter(|o| {

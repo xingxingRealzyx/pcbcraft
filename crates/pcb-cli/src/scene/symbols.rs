@@ -153,8 +153,13 @@ fn symbol(list: &mut Vec<Shape>, pose: &Pose, name: &str) -> bool {
 }
 
 fn component(list: &mut Vec<Shape>, o: &Value, pose: &Pose, labels: bool) {
-    let w = number(o, "w", 4_000_000.);
-    let h = number(o, "h", 3_000_000.);
+    let shifted;
+    let (pose, w, h) = if let Some((offset, [w, h])) = pcb_session::design::footprint_body(o) {
+        shifted = pose.shifted(offset.map(|n| n as f64));
+        (&shifted, w as f64, h as f64)
+    } else {
+        (pose, number(o, "w", 4_000_000.), number(o, "h", 3_000_000.))
+    };
     let pins = items(&o["pins"]);
     let icon = pins.len() == 2 && symbol(list, pose, o["symbol_kind"].as_str().unwrap_or_default());
     if !icon {

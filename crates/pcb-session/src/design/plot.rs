@@ -184,6 +184,28 @@ fn stroke_color(object: &Value) -> &'static str {
         _ => "#1c424a",
     }
 }
+fn schematic_note(object: &Value, out: &mut String) {
+    let size = text_size(object, false);
+    let weight = if object["bold"] == true {
+        "bold"
+    } else {
+        "normal"
+    };
+    for (line, label) in object["text"]
+        .as_str()
+        .unwrap_or_default()
+        .lines()
+        .enumerate()
+    {
+        let _ = write!(
+            out,
+            "<text class='note' y='{}' style='font-weight:{weight};font-size:{size}px'>{}</text>",
+            line as f64 * size * 1.4,
+            esc(label)
+        );
+    }
+}
+
 fn draw(object: &Value, out: &mut String, board: bool) {
     let (x, y, w, h) = (
         pos(object, "x"),
@@ -191,6 +213,7 @@ fn draw(object: &Value, out: &mut String, board: bool) {
         pos(object, "w"),
         pos(object, "h"),
     );
+    let body = super::footprint_body(object);
     let (x2, y2) = (pos(object, "x2"), -pos(object, "y2"));
     let rot = -object["rotation"].as_f64().unwrap_or_default();
     let ink = stroke_color(object);
@@ -214,27 +237,7 @@ fn draw(object: &Value, out: &mut String, board: bool) {
         match kind {
             "component" => component(out, object, w, h),
             "text" if board => board_text(out, object),
-            "text" => {
-                let size = text_size(object, false);
-                let weight = if object["bold"] == true {
-                    "bold"
-                } else {
-                    "normal"
-                };
-                for (line, label) in object["text"]
-                    .as_str()
-                    .unwrap_or_default()
-                    .lines()
-                    .enumerate()
-                {
-                    let _ = write!(
-                        out,
-                        "<text class='note' y='{}' style='font-weight:{weight};font-size:{size}px'>{}</text>",
-                        line as f64 * size * 1.4,
-                        esc(label)
-                    );
-                }
-            }
+            "text" => schematic_note(object, out),
             "net_label" | "power" | "port" => {
                 let _ = write!(
                     out,
@@ -252,7 +255,18 @@ fn draw(object: &Value, out: &mut String, board: bool) {
                 );
             }
             "pad" | "outline" | "footprint" | "keepout" | "silk" => {
-                package(out, object, w, h, kind);
+                if let Some(([dx, dy], [width, height])) = body {
+                    let _ = write!(
+                        out,
+                        "<g transform='translate({} {})'>",
+                        dx as f64 / 1e6,
+                        -(dy as f64) / 1e6
+                    );
+                    package(out, object, width as f64 / 1e6, height as f64 / 1e6, kind);
+                    out.push_str("</g>");
+                } else {
+                    package(out, object, w, h, kind);
+                }
             }
             _ => {
                 let _ = write!(
@@ -311,6 +325,14 @@ fn plot_bounds(xs: &[&Value], board: bool) -> [f64; 4] {
             let mut cx = 0.;
             let mut cy = 0.;
             match o["type"].as_str().unwrap_or_default() {
+                "footprint" => {
+                    if let Some(([dx, dy], [width, height])) = super::footprint_body(o) {
+                        cx = dx as f64 / 1e6;
+                        cy = -(dy as f64) / 1e6;
+                        w = width as f64 / 2e6;
+                        h = height as f64 / 2e6;
+                    }
+                }
                 "component" => {
                     let chars = o["value"]
                         .as_str()
@@ -488,6 +510,20 @@ mod tests {
         assert_eq!(layer.matches(">CASE</text>").count(), 2);
         assert!(layer.contains("<rect x='-10.16' y='-3.81' width='20.32' height='7.62'"));
         assert_eq!(layer.matches("class='pin'").count(), 4);
+    }
+
+    #[test]
+    fn back_envelope_mirrors_before_rotation_with_consistent_svg_bounds() {
+        let o = json!({"type":"footprint","x":10_000_000,"y":7_000_000,"w":9_000_000,"h":8_000_000,
+            "body_size_nm":[4_000_000,2_000_000],"body_offset_nm":[2_000_000,1_000_000],
+            "layer":"Bottom Layer", "rotation":90});
+        let bounds = super::plot_bounds(&[&o], true);
+        for (got, expected) in bounds.into_iter().zip([8., -7., 10., -3.]) {
+            assert!((got - expected).abs() < 1e-9);
+        }
+        let content = svg(&json!({"objects":[o]}), true).unwrap();
+        assert!(content.contains("rotate(-90)'><g transform='translate(-2 -1)'"));
+        assert!(content.contains("width='4' height='2'"));
     }
 
     #[test]

@@ -100,8 +100,7 @@ test('refuse clobber, invalid dimensions and stale or malformed fields', (t) => 
   assert.equal(readFileSync(path, 'utf8'), 'existing');
 });
 
-test('direct headless assembly uses the STEP worker, checks rotated contacts and serializes GLB', (t) => {
-  const dir = tempDir(t);
+function stepBoard(translation_xyz = [0, 0, 0]) {
   const body = readFileSync(
     new URL('../../docs/ui-ux/NE555-器件模型/resources/SOIC-8.step', import.meta.url),
     'utf8',
@@ -114,7 +113,7 @@ test('direct headless assembly uses the STEP worker, checks rotated contacts and
           body: {
             status: 'ready',
             source: { path: 'body', sha256: sha(body) },
-            translation_xyz: [0, 0, 0],
+            translation_xyz,
             rotation_xyz: [0, 0, 0],
           },
         },
@@ -122,6 +121,12 @@ test('direct headless assembly uses the STEP worker, checks rotated contacts and
       resources: { body },
     },
   };
+  return doc;
+}
+
+test('direct headless assembly uses the STEP worker, checks rotated contacts and serializes GLB', (t) => {
+  const dir = tempDir(t);
+  const doc = stepBoard();
   const inspection = run('render.assembly', doc, { path: join(dir, 'report.json') });
   const data = JSON.parse(inspection.bytes);
   assert.equal(data.format, 'pcbcraft.assembly/1');
@@ -144,6 +149,46 @@ test('direct headless assembly uses the STEP worker, checks rotated contacts and
       name,
     );
 });
+test('bottom mounting reflects local X before rotation for STEP, explicit and inferred bodies', (t) => {
+  const dir = tempDir(t);
+  const doc = stepBoard([0.8, 0.3, 0.1]);
+  const [, , top, back] = doc.data.objects;
+  top.rotation = 90;
+  Object.assign(back, { rotation: 90, layer: 'B.Cu' });
+  doc.data.objects.push(
+    { ...back, id: 'spare', name: 'spare', dnp: true },
+    {
+      ...back, id: 'declared', name: 'declared', model_key: undefined,
+      w: 1_000_000, h: 1_000_000, body_size_nm: [3_000_000, 2_000_000],
+      body_offset_nm: [800_000, 300_000], height_nm: 1_200_000,
+    },
+    { ...back, id: 'inferred', name: 'inferred', model_key: undefined, layer: 'Bottom Layer' },
+    {
+      type: 'pad', id: 'p', parent: 'inferred', layer: 'B.Cu',
+      x: -300_000, y: -800_000, w: 500_000, h: 900_000,
+    },
+  );
+  const { r, bytes } = run('render.glb', doc, { path: join(dir, 'faces.glb'), estimates: true });
+  assert.equal(r.step_count, 2);
+  const { nodes } = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)));
+  assert.ok(!nodes.some((n) => n.name === 'spare'));
+  // Matrices in the board frame are column-major, in mm. The root node
+  // converts the whole assembly to metres. Check the actual serialized poses.
+  for (const name of ['U1', 'U2', 'declared', 'inferred']) {
+    const part = nodes.find((n) => n.name === name);
+    const m = part.matrix;
+    const offset = nodes[part.children[0]].matrix.slice(12, 15);
+    const point = [0, 1, 2].map((i) =>
+      m[12 + i] + m[i] * offset[0] + m[i + 4] * offset[1] + m[i + 8] * offset[2],
+    );
+    const sign = name === 'U1' ? 1 : -1;
+    assert.ok(Math.abs(point[0] + 0.3) < 1e-6, name);
+    assert.ok(Math.abs(point[1] - sign * 0.8) < 1e-6, name);
+    assert.ok(sign * point[2] > 0.8, name);
+    assert.ok(Math.abs(m[10] - sign) < 1e-6, name);
+  }
+});
+
 test('ground overlay selects a reached inner plane and records its depth', (t) => {
   const dir = tempDir(t);
   const layers = Array.from({ length: 64 }, (_, i) =>

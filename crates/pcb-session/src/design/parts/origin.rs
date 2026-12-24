@@ -270,13 +270,11 @@ pub(super) fn describe(details: &mut Value, bundle: &Value, lib: &Value) {
 pub(super) fn pad_matches(fp: &Value, pad: &Value, land: &Value) -> Fallible<bool> {
     let nm = exchange::nm;
     let angle = |o: &Value| o["rotation"].as_i64().unwrap_or_default().rem_euclid(360);
-    let (dx, dy) = geometry::rotate(
-        (
-            i128::from(nm(&land["xy_mm"][0])?),
-            i128::from(nm(&land["xy_mm"][1])?),
-        ),
-        angle(fp),
-    );
+    let placement = geometry::Placement::of(fp);
+    let (dx, dy) = placement.offset((
+        i128::from(nm(&land["xy_mm"][0])?),
+        i128::from(nm(&land["xy_mm"][1])?),
+    ));
     let near = |k: &str, delta: i128| {
         fp[k]
             .as_i64()
@@ -306,7 +304,7 @@ pub(super) fn pad_matches(fp: &Value, pad: &Value, land: &Value) -> Fallible<boo
         && pad["w"] == nm(&land["size_mm"][0])?
         && pad["h"] == nm(&land["size_mm"][1])?
         && layer == geometry::layer_name(pad["layer"].as_str().unwrap_or_default())
-        && angle(pad) == (angle(fp) + angle(land)) % 360
+        && angle(pad) == placement.orientation(land)
         && [
             "shape",
             "mount",

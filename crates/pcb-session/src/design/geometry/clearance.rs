@@ -695,16 +695,66 @@ pub(in crate::design) fn connectivity_contacts(
     (contacts, unknown)
 }
 
-pub(in crate::design) fn check(xs: &[Value], rules: &Value, out: &mut Vec<Value>) {
-    check_inner(xs, rules, None, out);
+// A single physical land can consist of several primitives. An unconnected
+// pin has no net to identify those siblings. Resolve its identity through the
+// bound symbol-to-land map, never by matching blank nets or a name suffix.
+struct OpenLand<'a> {
+    owner: &'a str,
+    number: &'a str,
+    terminal: &'a str,
+    primitive: &'a str,
 }
-pub(in crate::design) fn check_changes(
-    xs: &[Value],
-    rules: &Value,
-    changed: &std::collections::HashSet<&str>,
+fn open_lands<'a>(
+    xs: &'a [Value],
+    models: &'a Value,
+) -> std::collections::HashMap<&'a str, OpenLand<'a>> {
+    use std::collections::HashMap;
+    if !models.is_object() || !xs.iter().any(|o| o["intentional_nc"] == true) {
+        return HashMap::new();
+    }
+    let parents: HashMap<_, _> = xs
+        .iter()
+        .filter(|o| o["type"] == "footprint")
+        .filter_map(|o| Some((o["id"].as_str()?, o["model_key"].as_str()?)))
+        .collect();
+    xs.iter()
+        .filter(|o| o["type"] == "pad" && o["intentional_nc"] == true && o["net"] == "")
+        .filter_map(|o| {
+            let owner = o["parent"].as_str().filter(|s| !s.is_empty())?;
+            let key = *parents.get(owner)?;
+            let number = o["number"].as_str().filter(|s| !s.is_empty())?;
+            let primitive = o["land_id"].as_str().filter(|s| !s.is_empty())?;
+            let map = models[key]["manifest"]["facets"]["land"]["pin_pad_map"].as_array()?;
+            let mut links = map.iter().filter(|m| m["land_pad"] == primitive);
+            let terminal = links.next()?["symbol_pin"]
+                .as_str()
+                .filter(|s| !s.is_empty())?;
+            if links.next().is_some() {
+                return None;
+            }
+            Some((
+                o["id"].as_str()?,
+                OpenLand {
+                    owner,
+                    number,
+                    terminal,
+                    primitive,
+                },
+            ))
+        })
+        .collect()
+}
+pub(in crate::design) fn check(xs: &[Value], rules: &Value, out: &mut Vec<Value>) {
+    check_inner(xs, rules, &Value::Null, None, out);
+}
+pub(in crate::design) fn check_board(
+    data: &Value,
+    changed: Option<&std::collections::HashSet<&str>>,
     out: &mut Vec<Value>,
 ) {
-    check_inner(xs, rules, Some(changed), out);
+    if let Some(xs) = data["objects"].as_array() {
+        check_inner(xs, &data["rules"], &data["models"], changed, out);
+    }
 }
 fn copper_parts(xs: &[Value], include_zones: bool) -> Vec<Copper<'_>> {
     // Keep each filled triangle's own bounds for the broad phase. A full
@@ -733,9 +783,25 @@ fn copper_parts(xs: &[Value], include_zones: bool) -> Vec<Copper<'_>> {
     copper.sort_by_key(|o| o.left);
     copper
 }
+fn same_open_land(
+    a: &Copper<'_>,
+    b: &Copper<'_>,
+    open: &std::collections::HashMap<&str, OpenLand<'_>>,
+) -> bool {
+    let lookup = |shape: &Copper<'_>| shape.id.as_str().and_then(|id| open.get(id));
+    let (Some(x), Some(y)) = (lookup(a), lookup(b)) else {
+        return false;
+    };
+    x.owner == y.owner
+        && x.number == y.number
+        && x.terminal == y.terminal
+        && x.primitive != y.primitive
+}
+
 fn check_inner(
     xs: &[Value],
     rules: &Value,
+    models: &Value,
     changed: Option<&std::collections::HashSet<&str>>,
     out: &mut Vec<Value>,
 ) {
@@ -744,6 +810,7 @@ fn check_inner(
     let via_in_pad = rules["forbid_via_in_pad"] == true;
     let clearance = 2 * i128::from(max_gap);
     let copper = copper_parts(xs, changed.is_none());
+    let open = open_lands(xs, models);
     let mut emitted = std::collections::HashSet::new();
     for (idx, a) in copper.iter().enumerate() {
         for b in &copper[idx + 1..] {
@@ -759,6 +826,9 @@ fn check_inner(
                         && !ids.contains(b.id.as_str().unwrap_or_default())
                 })
             {
+                continue;
+            }
+            if !open.is_empty() && same_open_land(a, b, &open) {
                 continue;
             }
             if !a.keepout && !b.keepout && a.net == b.net && (!a.net.is_empty() || a.id == b.id) {
@@ -1252,6 +1322,48 @@ mod tests {
         let path = json!({"type":"track","x":0,"y":far+2,"width":2,
             "pts":[[0,far+2],[1,far+2],[2,far-1]]});
         assert_eq!(line.gap(&Copper::from(&path).unwrap(), 0), Ordering::Less);
+    }
+
+    #[test]
+    fn compound_open_land_needs_the_same_instance_number_and_bound_terminal() {
+        let a = json!({"id":"a","type":"pad","x":0,"y":0,"w":500_000,"h":500_000,"parent":"q","land_id":"left","number":"P","net":"","intentional_nc":true});
+        let mut b = a.clone();
+        b["id"] = json!("b");
+        b["land_id"] = json!("right");
+        b["x"] = json!(500_001);
+        let data = json!({"objects":[a,b,{"type":"footprint","id":"q","model_key":"K"},{"type":"footprint","id":"z","model_key":"K"}],
+          "models":{"K":{"manifest":{"facets":{"land":{"pin_pad_map":[
+          {"symbol_pin":"pin3","land_pad":"left"},{"symbol_pin":"pin3","land_pad":"right"}]}}}}},
+          "rules":{"clearance":150_000}});
+        let changed = std::collections::HashSet::from(["b"]);
+        for scope in [None, Some(&changed)] {
+            let check = |d: &Value| {
+                let mut issues = vec![];
+                check_board(d, scope, &mut issues);
+                issues
+            };
+            assert!(check(&data).is_empty());
+            for (key, value) in [
+                ("number", json!("Q")),
+                ("parent", json!("z")),
+                ("net", json!("VCC")),
+                ("intentional_nc", json!(false)),
+                ("land_id", json!("missing")),
+                ("land_id", json!("left")),
+            ] {
+                let mut d = data.clone();
+                d["objects"][1][key] = value;
+                assert_eq!(check(&d)[0]["code"], "COPPER_CLEARANCE");
+            }
+            let mut d = data.clone();
+            d["objects"][1]["x"] = json!(100);
+            assert!(check(&d).is_empty());
+            d["models"]["K"]["manifest"]["facets"]["land"]["pin_pad_map"][1]["symbol_pin"] =
+                json!("pin4");
+            assert_eq!(check(&d)[0]["code"], "COPPER_SHORT");
+            d["models"] = Value::Null;
+            assert_eq!(check(&d)[0]["code"], "COPPER_SHORT");
+        }
     }
 
     fn issues(board: &Value, layer: &str, a: (i64, i64), b: (i64, i64)) -> Vec<Value> {

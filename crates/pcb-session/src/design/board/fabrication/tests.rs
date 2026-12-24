@@ -481,6 +481,14 @@ fn dnp_removes_only_its_automatic_and_independent_stencil_features() {
     file.data["objects"][3]["dnp"] = json!(true);
     export(&file, "gerber", skipped.path()).unwrap();
     export(&file, "drill", skipped.path()).unwrap();
+    // The release reader must accept the matching stencil and reject one
+    // from a different population variant, even with identical copper.
+    let cam = tempfile::tempdir().unwrap();
+    super::export_rs274x(&file, cam.path()).unwrap();
+    export(&file, "drill", cam.path()).unwrap();
+    super::verify_plots(&file, cam.path()).unwrap();
+    file.data["objects"][3]["dnp"] = json!(false);
+    assert!(super::verify_plots(&file, cam.path()).is_err());
     let back = "Board-B_Paste.gbr";
     assert!(fitted.path().join("Board-F_Paste.gbr").exists());
     assert!(!skipped.path().join("Board-F_Paste.gbr").exists());
@@ -500,4 +508,30 @@ fn dnp_removes_only_its_automatic_and_independent_stencil_features() {
             );
         }
     }
+}
+
+#[test]
+fn dnp_is_visible_in_board_bom_but_not_in_position_or_step() {
+    let mut file = board();
+    file.data["objects"][2]["dnp"] = json!(true);
+    let dir = tempfile::tempdir().unwrap();
+    let bom = dir.path().join("parts.csv");
+    let pos = dir.path().join("positions.csv");
+    let step = dir.path().join("assembly.step");
+    assert_eq!(export(&file, "bom", &bom).unwrap()["parts"], 2);
+    let rows = fs::read_to_string(bom).unwrap();
+    assert!(
+        rows.lines()
+            .any(|r| r.starts_with("\"J1\"") && r.ends_with(",DNP"))
+    );
+    assert!(
+        rows.lines()
+            .any(|r| r.starts_with("\"R1\"") && r.ends_with(",Fit"))
+    );
+    assert_eq!(export(&file, "position", &pos).unwrap()["placements"], 1);
+    let rows = fs::read_to_string(pos).unwrap();
+    assert!(rows.contains("\"R1\"") && !rows.contains("\"J1\""));
+    assert_eq!(export(&file, "step", &step).unwrap()["envelopes"], 1);
+    let model = fs::read_to_string(step).unwrap();
+    assert!(model.contains("ENVELOPE R1") && !model.contains("ENVELOPE J1"));
 }

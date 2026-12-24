@@ -225,6 +225,13 @@ impl Pose {
         }
     }
 
+    pub fn shifted(&self, offset: Pt) -> Self {
+        Self {
+            pos: self.place(offset),
+            ..*self
+        }
+    }
+
     pub fn place(&self, [x, y]: Pt) -> Pt {
         [
             self.pos[0] + x * self.cos - y * self.sin,
@@ -372,4 +379,21 @@ pub(super) fn object(o: &Value, board: bool, labels: bool) -> Result<Vec<Shape>>
         shapes.push(pose.land(dx, dy, dx.min(dy)).role(Role::Hole));
     }
     Ok(shapes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn back_envelope_hit_and_render_use_the_same_mirrored_local_centre() {
+        let part = serde_json::json!({"type":"footprint","x":10_000_000,"y":7_000_000,
+            "w":10_000_000,"h":6_000_000,"body_size_nm":[4_000_000,2_000_000],
+            "body_offset_nm":[2_000_000,1_000_000],"rotation":90,"layer":"B.Cu"});
+        let shapes = object(&part, true, false).unwrap();
+        assert_eq!(
+            Bounds::of(&shapes).unwrap().nm(),
+            [7_935_000, 2_935_000, 10_065_000, 7_065_000]
+        );
+    }
 }

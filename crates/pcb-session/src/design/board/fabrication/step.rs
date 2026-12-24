@@ -260,13 +260,21 @@ pub(super) fn write(file: &DesignFile, holes: &Holes, path: &Path) -> Result<Val
             continue;
         }
         let name = part["name"].as_str().unwrap_or("?");
-        if part.get("w").is_none() || part.get("h").is_none() {
+        let envelope = if part.get("body_size_nm").is_some() {
+            let ([dx, dy], [w, h]) =
+                super::geometry::local_body(part).ok_or("封装本体尺寸或偏置无效")?;
+            let rotation = super::angle(part)?;
+            let (x, y) = super::place(super::at(part)?, (dx, dy), rotation);
+            profile(&json!({"x":x,"y":y,"w":w,"h":h,"rotation":rotation}))?
+        } else if part.get("w").is_some() && part.get("h").is_some() {
+            profile(part)?
+        } else {
             diagnostics.push(
                 json!({"code":"MISSING_ENVELOPE","object_id":part["id"],"severity":"warning",
                 "message":format!("{name} 缺少包络尺寸，STEP 已跳过此器件。")}),
             );
             continue;
-        }
+        };
         let height = dim(part, "height_nm", 1_000_000)?;
         let (base, top) = if bottom(part)? {
             (low - height, low)
@@ -283,12 +291,7 @@ pub(super) fn write(file: &DesignFile, holes: &Holes, path: &Path) -> Result<Val
                 }
             })
             .collect();
-        scene.prism(
-            &format!("ENVELOPE {label}"),
-            &vec![profile(part)?],
-            base,
-            top,
-        );
+        scene.prism(&format!("ENVELOPE {label}"), &vec![envelope], base, top);
         diagnostics.push(
             json!({"code":"PACKAGE_ENVELOPE","object_id":part["id"],"severity":"warning",
             "message":format!("{name} 使用 {} mm 高的封装包络，未装配供应商模型。",mm(height))}),
@@ -300,4 +303,34 @@ pub(super) fn write(file: &DesignFile, holes: &Holes, path: &Path) -> Result<Val
         json!({"diagnostics":diagnostics,"envelopes":count,"board_solids":boundaries.len()-1,
         "log":format!("STEP AP214 机械预览，板厚 {} mm，{} 个孔槽，{count} 个器件包络。缺少高度时按 1 mm，未包含焊盘和器件实体细节。",mm(thickness),holes.len())}),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn back_envelope_follows_declared_centre_and_size_after_rotation() {
+        let file = DesignFile::new(
+            "pcb",
+            "Offset.PcbDoc".into(),
+            json!({"board_thickness_nm":1_600_000, "objects":[
+                {"id":"e","type":"outline","x":0,"y":0,"w":40_000_000,"h":40_000_000},
+                {"id":"f","name":"J1","type":"footprint","x":10_000_000,"y":7_000_000,
+                 "w":10_000_000,"h":6_000_000,"body_size_nm":[4_000_000,2_000_000],
+                 "body_offset_nm":[2_000_000,1_000_000],"rotation":90,"layer":"B.Cu"}
+            ]}),
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("offset.step");
+        super::super::export(&file, "step", &path).unwrap();
+        let text = fs::read_to_string(path).unwrap();
+        for x in [8, 10] {
+            for y in [3, 7] {
+                assert!(text.contains(&format!(
+                    "CARTESIAN_POINT('',({x}.000000,{y}.000000,-1.800000))"
+                )));
+            }
+        }
+    }
 }

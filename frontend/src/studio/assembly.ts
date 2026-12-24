@@ -157,7 +157,9 @@ export async function assemble(
       ...profile.local(o.x, o.y),
       (back ? -1 : 1) * (profile.thickness / 2 + 0.006),
     );
-    part.rotation.set(back ? Math.PI : 0, 0, radians(o.rotation), 'ZYX');
+    // Rotate about local Y to reflect both X and Z before board-space yaw.
+    // This preserves mesh handedness and flips the registered STEP offset too.
+    part.rotation.set(0, back ? Math.PI : 0, radians(o.rotation), 'ZYX');
     group.add(part);
     part.updateMatrix();
     const dimensions = localBounds.getSize(new T.Vector3());

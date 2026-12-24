@@ -95,33 +95,70 @@ fn footprint(doc: &Value) -> &Value {
     objects.iter().find(|o| o["type"] == "footprint").unwrap()
 }
 
-fn check_plot(dir: &Path, side: &str) {
+fn placed_windows(layer: &str, mirrored: bool) -> Value {
+    let mut result = windows(layer);
+    if mirrored {
+        for region in result.as_array_mut().unwrap() {
+            for xy in region["points_nm"].as_array_mut().unwrap() {
+                xy[0] = json!(-xy[0].as_i64().unwrap());
+            }
+        }
+    }
+    result
+}
+
+fn check_plot(dir: &Path, side: &str, mirrored: bool) {
     let read =
         |layer: &str| fs::read_to_string(dir.join(format!("Board-{side}_{layer}.gbr"))).unwrap();
     let paste = read("Paste");
     // Footprint (2, -1) mm, rotated 90 degrees. Check each closed contour,
     // including the inset corner of the first window and the gap between them.
     assert_eq!(paste.matches("G36*").count(), 2, "{paste}");
-    assert!(
-        paste.contains(concat!(
-            "G36*\nX1238000Y-2270000D02*\nX1238000Y-1254000D01*\n",
-            "X1746000Y-1254000D01*\nX1746000Y-1762000D01*\n",
-            "X2508000Y-1762000D01*\nX2508000Y-2270000D01*\n",
-            "X1238000Y-2270000D01*\nG37*"
-        )),
-        "{paste}"
-    );
-    assert!(
-        paste.contains(concat!(
-            "G36*\nX1238000Y-746000D02*\nX1238000Y270000D01*\n",
-            "X2508000Y270000D01*\nX2508000Y-746000D01*\n",
-            "X1238000Y-746000D01*\nG37*"
-        )),
-        "{paste}"
-    );
+    if mirrored {
+        assert!(
+            paste.contains(concat!(
+                "G36*\nX1238000Y270000D02*\nX1238000Y-746000D01*\n",
+                "X1746000Y-746000D01*\nX1746000Y-238000D01*\n",
+                "X2508000Y-238000D01*\nX2508000Y270000D01*\n",
+                "X1238000Y270000D01*\nG37*"
+            )),
+            "{paste}"
+        );
+        assert!(
+            paste.contains(concat!(
+                "G36*\nX1238000Y-1254000D02*\nX1238000Y-2270000D01*\n",
+                "X2508000Y-2270000D01*\nX2508000Y-1254000D01*\n",
+                "X1238000Y-1254000D01*\nG37*"
+            )),
+            "{paste}"
+        );
+    } else {
+        assert!(
+            paste.contains(concat!(
+                "G36*\nX1238000Y-2270000D02*\nX1238000Y-1254000D01*\n",
+                "X1746000Y-1254000D01*\nX1746000Y-1762000D01*\n",
+                "X2508000Y-1762000D01*\nX2508000Y-2270000D01*\n",
+                "X1238000Y-2270000D01*\nG37*"
+            )),
+            "{paste}"
+        );
+        assert!(
+            paste.contains(concat!(
+                "G36*\nX1238000Y-746000D02*\nX1238000Y270000D01*\n",
+                "X2508000Y270000D01*\nX2508000Y-746000D01*\n",
+                "X1238000Y-746000D01*\nG37*"
+            )),
+            "{paste}"
+        );
+    }
+    let second = if mirrored {
+        "X2000000Y-3540000D03*"
+    } else {
+        "X2000000Y1540000D03*"
+    };
     assert_eq!(paste.matches("D03*").count(), 1, "{paste}");
     assert!(paste.contains("R,0.457200X0.457200*%"));
-    assert!(paste.contains("X2000000Y1540000D03*"));
+    assert!(paste.contains(second));
     let other = if side == "F" { "B" } else { "F" };
     let opposite = dir.join(format!("Board-{other}_Paste.gbr"));
     if opposite.exists() {
@@ -132,20 +169,21 @@ fn check_plot(dir: &Path, side: &str) {
         let plot = read(layer);
         assert_eq!(plot.matches("D03*").count(), 2);
         assert!(plot.contains("X2000000Y-1000000D03*"));
+        assert!(plot.contains(second));
         assert!(!plot.contains("G36*"));
     }
 }
 
-fn check_side(s: &mut DesignSession, output: &Path, side: &str) {
+fn check_side(s: &mut DesignSession, output: &Path, side: &str, mirrored: bool) {
     let doc = run(s, "document.get", json!({}));
     assert_eq!(
         footprint(&doc)["paste_apertures"],
-        windows(&format!("{side}.Paste"))
+        placed_windows(&format!("{side}.Paste"), mirrored)
     );
     let audit = run(s, "parts.audit", json!({}));
     assert_eq!(audit["counts"]["baseline"], 1, "{audit}");
     run(s, "board.export", json!({"format":"gerber","path":output}));
-    check_plot(output, side);
+    check_plot(output, side, mirrored);
 }
 
 #[test]
@@ -182,7 +220,7 @@ fn split_windows_survive_library_board_and_rotated_gerber_round_trip() {
 
         let mut reopened = session();
         run(&mut reopened, "document.open", json!({"path":path}));
-        check_side(&mut reopened, &dir.join("plots"), side);
+        check_side(&mut reopened, &dir.join("plots"), side, false);
         let opposite = if side == "F" { "B" } else { "F" };
         for (layer, active, name) in [
             ("Bottom Layer", opposite, "flipped"),
@@ -193,7 +231,7 @@ fn split_windows_survive_library_board_and_rotated_gerber_round_trip() {
                 "object.update",
                 json!({"id":fp["id"],"changes":{"layer":layer}}),
             );
-            check_side(&mut reopened, &dir.join(name), active);
+            check_side(&mut reopened, &dir.join(name), active, name == "flipped");
         }
 
         // Deleting just the independent windows must invalidate the instance.
@@ -268,7 +306,7 @@ fn eco_replaces_windows_on_an_already_flipped_footprint() {
         if part == "Plain" {
             assert!(fp.get("paste_apertures").is_none());
         } else {
-            assert_eq!(fp["paste_apertures"], windows("B.Paste"));
+            assert_eq!(fp["paste_apertures"], placed_windows("B.Paste", true));
         }
         let audit = run(&mut s, "parts.audit", json!({}));
         assert_eq!(audit["counts"]["baseline"], 1, "{audit}");

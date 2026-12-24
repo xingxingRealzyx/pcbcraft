@@ -381,7 +381,7 @@ pub(super) fn route_violation(before: &Value, after: &Value) -> Option<Value> {
     {
         geometry::check_rules(o, &after["rules"], &mut issues);
     }
-    geometry::check_changes(objects, &after["rules"], &changed, &mut issues);
+    geometry::check_board(after, Some(&changed), &mut issues);
     copper::audit(after, &mut issues, Some(&changed));
     constraints::audit(after, &mut issues);
     let mut old_counts = Vec::new();

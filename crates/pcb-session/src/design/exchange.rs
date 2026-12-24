@@ -1,4 +1,6 @@
 //! Electrical exchange between schematic instances, sealed component models and PCB land patterns.
+#[cfg(test)]
+mod dnp_tests;
 mod eco;
 pub(super) use eco::verify_links;
 mod erc;
@@ -456,31 +458,35 @@ fn board_data(sheet: &Value) -> Result<Value, String> {
 }
 fn bom(data: &Value) -> Result<Value, String> {
     let mut omitted = Vec::new();
-    let mut groups: BTreeMap<(String, String), Vec<String>> = BTreeMap::new();
+    let mut groups: BTreeMap<(String, String, bool), Vec<String>> = BTreeMap::new();
     for o in rows(data, "objects").filter(|o| o["type"] == "component") {
-        if let Some(v) = o.get("dnp") {
-            if v.as_bool().ok_or("原理图不装配标记须为布尔值")? {
-                omitted.push(text(o, "name")?);
-                continue;
-            }
+        let dnp = match o.get("dnp") {
+            Some(v) => v.as_bool().ok_or("原理图不装配标记须为布尔值")?,
+            None => false,
+        };
+        if dnp {
+            omitted.push(text(o, "name")?);
         }
         groups
             .entry((
                 o["value"].as_str().unwrap_or("").into(),
                 o["component_id"].as_str().unwrap_or("").into(),
+                dnp,
             ))
             .or_default()
             .push(o["name"].as_str().unwrap_or("").into());
     }
-    let items: Vec<_> = groups
-        .into_iter()
-        .map(|((value, id), mut refs)| {
-            refs.sort();
-            json!({"value":value,"component_id":id,"quantity":refs.len(),"references":refs})
-        })
-        .collect();
+    let mut items = Vec::new();
+    let mut dnp_items = Vec::new();
+    for ((value, id, dnp), mut refs) in groups {
+        refs.sort();
+        let dest = if dnp { &mut dnp_items } else { &mut items };
+        dest.push(json!({"value":value,"component_id":id,"quantity":refs.len(),"references":refs}));
+    }
     omitted.sort_unstable();
-    Ok(json!({"items":items,"dnp":omitted, "variant":data["assembly_variants"]["active"]}))
+    Ok(
+        json!({"items":items,"dnp_items":dnp_items,"dnp":omitted,"variant":data["assembly_variants"]["active"]}),
+    )
 }
 fn preview(doc: &super::Document, p: &Value) -> Result<Value, String> {
     doc.writable()?;

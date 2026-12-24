@@ -134,6 +134,7 @@ fn render_object(
         "component" => {
             let name = libname(o)?;
             let reference = text(o, "name")?;
+            let dnp = if o["dnp"] == true { "yes" } else { "no" };
             let value = o["value"].as_str().unwrap_or("");
             let model = &data["models"][text(o, "model_key")?];
             let land = geometry_resource(model, "land")?;
@@ -161,7 +162,7 @@ fn render_object(
                 .map_err(|e| e.to_string())?;
             }
             format!(
-                "(symbol (lib_id \"PCBCraft:{name}\") (at {at} {rot}) (unit 1) (in_bom yes) (on_board yes) (uuid {uid}) {props} {pins} (instances (project {} (path \"/{sheet}\" (reference {}) (unit 1)))))",
+                "(symbol (lib_id \"PCBCraft:{name}\") (at {at} {rot}) (unit 1) (in_bom yes) (on_board yes) (dnp {dnp}) (uuid {uid}) {props} {pins} (instances (project {} (path \"/{sheet}\" (reference {}) (unit 1)))))",
                 quoted(project),
                 quoted(reference)
             )

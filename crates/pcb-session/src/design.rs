@@ -35,6 +35,13 @@ use std::sync::Arc;
 pub use storage::{DesignFile, read_design, write_design, write_new_document};
 use uuid::Uuid;
 pub use workflow::validate_task_policy;
+
+/// Mounted body (local centre and size, nm), shared by DRC and renderers.
+/// The back-face reflection is included. Callers only apply yaw and translation.
+pub fn footprint_body(o: &Value) -> Option<([i64; 2], [i64; 2])> {
+    geometry::local_body(o)
+}
+
 /// Validate a complete rule snapshot without creating a board.
 pub fn validate_routing_rules(rules: &Value, layer_count: usize) -> Result<(), String> {
     if !(2..=64).contains(&layer_count) || layer_count % 2 != 0 {
