@@ -1,6 +1,7 @@
 //! Standard library coordinates use a screen Y axis, but positive PAD angles
 //! already denote physical counterclockwise rotation. Check point arrays and
 //! slots by inverse rotation into each pad's own unrotated coordinate system.
+mod arc;
 mod stencil;
 
 use super::{Fallible, Geometry, MM, Point, Value, catalog, field, json, scalar};
@@ -120,9 +121,10 @@ fn margins(fields: &[&str], pad: &mut Value) -> Fallible<()> {
             continue;
         };
         let value = scalar(raw)?;
-        // Standard uses this exact sentinel to suppress an SMD's automatic
-        // paste. Confirm the replacement after collecting all shapes.
-        if i == 17 && pad["mount"] == "smd" && value.to_bits() == (-393.7008_f64).to_bits() {
+        // Standard serializes the "no automatic paste" marker at two
+        // precisions. Accept just these values, never arbitrary shrinkage.
+        // Stencil::attach still requires a same-side opening for each pad.
+        if i == 17 && pad["mount"] == "smd" && matches!(value, -393.7008 | -393.7) {
             pad["paste"] = json!(false);
         } else {
             set_margin(pad, key, value * MM)?;

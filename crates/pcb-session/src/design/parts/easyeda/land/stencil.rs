@@ -1,8 +1,8 @@
-//! Absolute, closed, straight-sided `SOLIDREGION`s on the two paste layers.
-use super::{Fallible, Geometry, Value, field, json, scalar};
+//! Absolute, closed `SOLIDREGION`s on the two paste layers.
+use super::{Fallible, Geometry, Value, arc::Arc, field, json, scalar};
 use crate::design::paste;
 
-fn coordinate(rest: &mut &str) -> Fallible<f64> {
+fn token<'a>(rest: &mut &'a str) -> Fallible<&'a str> {
     let end = rest
         .find([',', ' ', '\n', '\r', '\t'])
         .unwrap_or(rest.len());
@@ -14,30 +14,69 @@ fn coordinate(rest: &mut &str) -> Fallible<f64> {
             return Err("EasyEDA 钢网轮廓坐标不完整".into());
         }
     }
-    scalar(number)
+    Ok(number)
+}
+
+fn coordinate(rest: &mut &str) -> Fallible<f64> {
+    scalar(token(rest)?)
+}
+
+fn flag(rest: &mut &str) -> Fallible<bool> {
+    match token(rest)? {
+        "0" => Ok(false),
+        "1" => Ok(true),
+        _ => Err("EasyEDA 钢网圆弧标记只能为 0 或 1".into()),
+    }
 }
 
 fn polygon(path: &str, geo: &Geometry<'_>) -> Fallible<Vec<[i64; 2]>> {
-    let path = path
+    let mut path = path
         .trim()
         .strip_prefix('M')
         .and_then(|s| s.strip_suffix(['Z', 'z']))
-        .ok_or("EasyEDA 钢网需要单条闭合的 M/L/Z 直线轮廓")?;
+        .ok_or("EasyEDA 钢网需要单条闭合的 M/L/A/Z 轮廓")?;
     let mut points = Vec::new();
-    for line in path.split('L') {
-        // SVG allows consecutive coordinate pairs to share a command.
-        let mut rest = line.trim();
+    let mut current = [0.; 2];
+    let mut command = 'M';
+    loop {
+        let (args, tail) = path.split_at(path.find(['L', 'A']).unwrap_or(path.len()));
+        let mut rest = args.trim();
+        // A second pair after M is an implicit line. Each repeated arc
+        // consumes its own radii, rotation, flags and absolute endpoint.
         loop {
-            let xy = [coordinate(&mut rest)?, coordinate(&mut rest)?];
-            points.push(geo.local(xy)?.map(|mm| (mm * 1e6).round() as i64));
-            // Allow one explicit closing vertex.
-            if points.len() > paste::MAX_VERTICES + 1 {
+            let remaining = paste::MAX_VERTICES + 1 - points.len();
+            if remaining == 0 {
                 return Err("EasyEDA 钢网轮廓顶点过多".into());
+            }
+            let mut push = |xy| {
+                points.push(geo.local(xy)?.map(|mm| (mm * 1e6).round() as i64));
+                Ok(())
+            };
+            let pair = |s: &mut &str| -> Fallible<_> { Ok([coordinate(s)?, coordinate(s)?]) };
+            if command == 'A' {
+                let arc = Arc {
+                    radii: pair(&mut rest)?,
+                    rotation: coordinate(&mut rest)?,
+                    large: flag(&mut rest)?,
+                    sweep: flag(&mut rest)?,
+                    end: pair(&mut rest)?,
+                };
+                let end = arc.end;
+                arc.append(current, remaining, push)?;
+                current = end;
+            } else {
+                current = pair(&mut rest)?;
+                push(current)?;
             }
             if rest.is_empty() {
                 break;
             }
         }
+        if tail.is_empty() {
+            break;
+        }
+        command = char::from(tail.as_bytes()[0]);
+        path = &tail[1..];
     }
     if points.first() == points.last() {
         points.pop();

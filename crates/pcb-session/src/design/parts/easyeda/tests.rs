@@ -281,7 +281,7 @@ fn suppressed_paste_requires_a_replacement_on_the_correct_side_and_pad() {
         assert!(convert_shapes(&shapes).is_err(), "{shapes:?}");
     }
     assert!(convert_shapes(&[CUSTOM_PAD, WINDOW, &remote]).is_err());
-    for margin in ["-2", "-393.7", "-393.70081"] {
+    for margin in ["-2", "-393.69999", "-393.7001", "-393.70081"] {
         let invalid = CUSTOM_PAD.replace("-393.7008", margin);
         assert!(convert_shapes(&[&invalid, WINDOW]).is_err(), "{margin}");
     }
@@ -289,6 +289,98 @@ fn suppressed_paste_requires_a_replacement_on_the_correct_side_and_pad() {
     let land = convert_shapes(&[&normal, WINDOW]).unwrap();
     assert_eq!(land["pads"][0]["paste"], true);
     assert_eq!(land["paste_apertures"].as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn standard_suppression_markers_require_the_same_physical_checks() {
+    for margin in ["-393.7008", "-393.7", "-393.7000"] {
+        let pad = CUSTOM_PAD.replace("-393.7008", margin);
+        let land = convert_shapes(&[WINDOW, &pad]).unwrap();
+        assert_eq!(land["pads"][0]["paste"], false);
+        assert!(land["pads"][0].get("solder_paste_margin").is_none());
+        assert_eq!(land["pads"][0]["solder_mask_margin"], 50_800);
+        assert!(convert_shapes(&[&pad]).is_err());
+        assert!(convert_shapes(&[&pad, &WINDOW.replace("~5~", "~6~")]).is_err());
+        let tangent = "SOLIDREGION~5~~M4002 3000L4003 3000L4002 3001Z~solid";
+        assert!(convert_shapes(&[&pad, tangent]).is_err());
+        assert!(convert_shapes(&[&pad, &pad.replace("4000", "4010"), WINDOW]).is_err());
+        assert!(convert_shapes(&[&pad.replace("0.2000", margin), WINDOW]).is_err());
+    }
+}
+
+#[test]
+fn circular_stencil_retains_endpoints_sweep_area_and_layer() {
+    let pad = CUSTOM_PAD
+        .replace("-393.7008", "-393.7")
+        .replace("~1~~1~", "~2~~1~");
+    let region =
+        "SOLIDREGION~6~~M3999,3001A1,1 0 0 1 3999,2999L4001 2999A1 1 0 0 1 4001 3001Z~solid";
+    let land = convert_shapes(&[&pad, region]).unwrap();
+    assert_eq!(land["pads"][0]["paste"], false);
+    let windows = crate::design::paste::apertures(&land).unwrap();
+    assert_eq!(windows.len(), 1);
+    assert!(windows[0].bottom);
+    let points = &windows[0].points;
+    assert_eq!(points[0], [-254_000, -254_000]);
+    assert_eq!(points.last(), Some(&[254_000, -254_000]));
+    assert!(points.contains(&[-254_000, 254_000]));
+    assert!(points.contains(&[254_000, 254_000]));
+    // Arc chords must stay within 100 nm plus integer rounding of the cap.
+    let mut area2 = 0_i64;
+    for (a, b) in points.iter().zip(points.iter().cycle().skip(1)) {
+        area2 += a[0] * b[1] - b[0] * a[1];
+        if a[0].signum() == b[0].signum() {
+            let x = ((a[0] + b[0]).abs() as f64) / 2. - 254_000.;
+            let y = (a[1] + b[1]) as f64 / 2.;
+            assert!((x.hypot(y) - 254_000.).abs() <= 101.);
+        }
+    }
+    let expected = (4. + std::f64::consts::PI) * 254_000_f64.powi(2);
+    assert!((-area2 as f64 / 2. / expected - 1.).abs() < 0.0003);
+}
+
+#[test]
+fn rotated_elliptical_arcs_handle_repetition_and_large_arc_selection() {
+    // Two half-ellipses share one A command. Start and end coincide only
+    // across the two arcs, so the explicit closing vertex must be removed.
+    let oval = "SOLIDREGION~5~~M4000,2998A2 1 90 0 0 4000 3002 2 1 90 0 0 4000 2998z~solid";
+    let land = convert_shapes(&[CUSTOM_PAD, oval]).unwrap();
+    let windows = crate::design::paste::apertures(&land).unwrap();
+    let points = &windows[0].points;
+    assert_eq!(points[0], [0, 508_000]);
+    assert!(points[1][0] < 0);
+    assert!(points.contains(&[0, -508_000]));
+    assert!(
+        points
+            .iter()
+            .all(|&[x, y]| ((2. * x as f64).hypot(y as f64) - 508_000.).abs() < 2.)
+    );
+    let sector = "SOLIDREGION~5~~M4001 3000A1 1 0 1 1 4000 2999Z~solid";
+    let land = convert_shapes(&[CUSTOM_PAD, sector]).unwrap();
+    let windows = crate::design::paste::apertures(&land).unwrap();
+    assert!(
+        windows[0]
+            .points
+            .iter()
+            .any(|&[x, y]| x < -253_899 && y.abs() < 8_000)
+    );
+}
+
+#[test]
+fn invalid_arcs_cannot_silently_become_straight_lines_or_partial_windows() {
+    for arc in [
+        "0 1 0 0 1 4001 3000",
+        "-1 1 0 0 1 4001 3000",
+        "1 1 0 0 1 3999 3000",
+        "1 1 0 0 2 4001 3000",
+        "1 1 0 0.5 0 4001 3000",
+        "1 1 0 0 1 4001",
+        "1 1 0 0 1 4001 3000,",
+        "10000 10000 0 1 1 4001 3000",
+    ] {
+        let region = format!("SOLIDREGION~5~~M3999 3000A{arc}L4000 3001Z~solid");
+        assert!(convert_shapes(&[CUSTOM_PAD, &region]).is_err(), "{arc}");
+    }
 }
 
 #[test]
