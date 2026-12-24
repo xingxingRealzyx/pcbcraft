@@ -1,10 +1,10 @@
 # PCBCraft
 
-[English](README.en.md) · [安装与校验](INSTALL.md) · [GitHub Releases](https://github.com/xingxingRealzyx/pcbcraft-public/releases) · [贡献指南](CONTRIBUTING.md)
+[English](README.en.md) · [安装与校验](INSTALL.md) · [GitHub Releases](https://github.com/xingxingRealzyx/pcbcraft/releases) · [贡献指南](CONTRIBUTING.md)
 
 [GPL-3.0-only](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md) · [官网](https://pcbcraft.ai/) · [EMCraft](https://github.com/xingxingRealzyx/emcraft-public) · [CircuitCraft](https://github.com/xingxingRealzyx/circuitcraft) · [ArrayCraft](https://github.com/xingxingRealzyx/arraycraft)
 
-[![ci](https://github.com/xingxingRealzyx/pcbcraft-public/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xingxingRealzyx/pcbcraft-public/actions/workflows/ci.yml)
+[![ci](https://github.com/xingxingRealzyx/pcbcraft/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xingxingRealzyx/pcbcraft/actions/workflows/ci.yml)
 
 PCBCraft 是基于 Rust 和 Tauri 的原生电子设计工具。从原理图、器件库、2～64 层偶数铜层 PCB 到规则检查、制造文件、整板三维和过程回放均可独立运行。KiCad 用于生态兼容和可选的外部复核。
 
@@ -13,8 +13,8 @@ PCBCraft 是基于 Rust 和 Tauri 的原生电子设计工具。从原理图、�
 使用 Git、rustup 和平台编译工具，仓库会选择 Rust 1.92.0。本仓库的 `main` 是公开开发主线。首次构建会下载依赖，下面的示例无需访问私有器件库。Apple 芯片 Mac 可按[安装指南](INSTALL.md)使用公开预览包。
 
 ```sh
-git clone https://github.com/xingxingRealzyx/pcbcraft-public.git
-cd pcbcraft-public
+git clone https://github.com/xingxingRealzyx/pcbcraft.git
+cd pcbcraft
 cargo build --locked -p pcb-cli
 root="$PWD"
 out=$(mktemp -d)

@@ -1,6 +1,6 @@
 # PCBCraft · macOS installation / macOS 安装
 
-**Apple silicon · macOS 13+** · [Releases](https://github.com/xingxingRealzyx/pcbcraft-public/releases) · [Build from source](https://github.com/xingxingRealzyx/pcbcraft-public/blob/main/README.en.md) · [源码构建](https://github.com/xingxingRealzyx/pcbcraft-public/blob/main/README.md)
+**Apple silicon · macOS 13+** · [Releases](https://github.com/xingxingRealzyx/pcbcraft/releases) · [Build from source](https://github.com/xingxingRealzyx/pcbcraft/blob/main/README.en.md) · [源码构建](https://github.com/xingxingRealzyx/pcbcraft/blob/main/README.md)
 
 Use the public preview for Apple silicon Macs. Windows and Intel Mac installers are not included in this release. If the assets below are unavailable, follow the source build guide.
 
@@ -22,6 +22,10 @@ shasum -a 256 -c SHA256SUMS
 Expect `OK` for the ZIP. To verify the GitHub Actions build attestation, use a signed-in GitHub CLI with attestation support. Stop if a check fails.
 
 ZIP 应显示 `OK`。还可使用已登录且支持构建证明的 GitHub CLI 复核发布来源。校验失败请停止安装。
+
+The preview.1 attestation records the original repository name, `pcbcraft-public`. Keep that name in both flags when verifying this release.
+
+**仅适用于 preview.1**。这版构建证明记录了改名前的仓库名，校验时下方两个参数都保留 `pcbcraft-public`。
 
 ```sh
 gh attestation verify PCBCraft-0.1.0-preview.1-macos-arm64.zip \

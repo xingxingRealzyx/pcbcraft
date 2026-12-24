@@ -20,7 +20,7 @@ license = "GPL-3.0-only"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
-repository = "https://github.com/xingxingRealzyx/pcbcraft-public"
+repository = "https://github.com/xingxingRealzyx/pcbcraft"
 
 [workspace.dependencies]
 # ---- 内部 crate ----

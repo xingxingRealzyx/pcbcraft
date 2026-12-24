@@ -23,7 +23,7 @@ mkdir -p "$pkg"/{bin,examples}
 # Keep the signed product separate from build tools, caches and user data.
 cp LICENSE THIRD_PARTY_NOTICES.md INSTALL.md "$pkg/"
 cp -R third-party "$pkg/"
-printf '%s %s\nhttps://github.com/xingxingRealzyx/pcbcraft-public/tree/%s\n' \
+printf '%s %s\nhttps://github.com/xingxingRealzyx/pcbcraft/tree/%s\n' \
   "$name" "$version" "$(git rev-parse HEAD)" > "$pkg/SOURCE.txt"
 cp docs/examples/routing.ndjson release/first-board.sh "$pkg/examples/"
 chmod 644 "$pkg/examples/first-board.sh"

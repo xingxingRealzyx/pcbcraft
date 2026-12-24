@@ -1,6 +1,6 @@
 # Contributing to PCBCraft
 
-[简体中文](#中文贡献指南) · [Install](INSTALL.md) · [Open issues](https://github.com/xingxingRealzyx/pcbcraft-public/issues)
+[简体中文](#中文贡献指南) · [Install](INSTALL.md) · [Open issues](https://github.com/xingxingRealzyx/pcbcraft/issues)
 
 Development happens on the public `main` branch. Anyone can reproduce the [first example](README.en.md) from a clean checkout. No separate supplier repository or private keys are required.
 

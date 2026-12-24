@@ -1,8 +1,8 @@
 # PCBCraft
 
-[简体中文](README.md) · [Install](INSTALL.md) · [Contribute](CONTRIBUTING.md) · [Website](https://pcbcraft.ai/en/) · [Releases](https://github.com/xingxingRealzyx/pcbcraft-public/releases)
+[简体中文](README.md) · [Install](INSTALL.md) · [Contribute](CONTRIBUTING.md) · [Website](https://pcbcraft.ai/en/) · [Releases](https://github.com/xingxingRealzyx/pcbcraft/releases)
 
-[![CI](https://github.com/xingxingRealzyx/pcbcraft-public/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xingxingRealzyx/pcbcraft-public/actions/workflows/ci.yml)
+[![CI](https://github.com/xingxingRealzyx/pcbcraft/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xingxingRealzyx/pcbcraft/actions/workflows/ci.yml)
 
 PCBCraft is a native schematic and PCB editor with a Rust design engine, a Tauri desktop workbench and a command-line interface. You can take a schematic through layout, routing, design checks and fabrication export, or run those operations from a script. Native projects support even copper layer counts from 2 to 64.
 
@@ -13,8 +13,8 @@ For a prebuilt Apple silicon preview, follow [Install and run](INSTALL.md). To b
 Run these commands in a macOS or Linux shell. The example uses a fresh directory so previous exports stay intact.
 
 ```sh
-git clone https://github.com/xingxingRealzyx/pcbcraft-public.git
-cd pcbcraft-public
+git clone https://github.com/xingxingRealzyx/pcbcraft.git
+cd pcbcraft
 cargo build --locked -p pcb-cli
 root="$PWD"
 out=$(mktemp -d)
@@ -71,7 +71,7 @@ See the [format notes](FORMAT.md), [architecture roadmap](ROADMAP.md) and [FigCr
 
 ## Development and licensing
 
-The `main` branch of [this public repository](https://github.com/xingxingRealzyx/pcbcraft-public) is the development branch for PCBCraft. See [Contributing](CONTRIBUTING.md) for test commands and the review process. Use a small, redistributable example in public reports. Keep private projects, restricted supplier data and credentials out of issues and pull requests.
+The `main` branch of [this public repository](https://github.com/xingxingRealzyx/pcbcraft) is the development branch for PCBCraft. See [Contributing](CONTRIBUTING.md) for test commands and the review process. Use a small, redistributable example in public reports. Keep private projects, restricted supplier data and credentials out of issues and pull requests.
 
 Original code is released under [GNU GPL version 3 only](LICENSE) (`GPL-3.0-only`), without warranty. Dependencies and third-party assets retain their own terms. See the [third-party notices](THIRD_PARTY_NOTICES.md). Separately obtained part libraries, models and datasets are outside this license.
 

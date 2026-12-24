@@ -4,7 +4,7 @@
 
 公开版将原生 IntLib 和发布清单编入程序，首次读取时校验摘要、资源、几何和引脚映射。内嵌版本的 `commit` 为 null，可通过 `release_revision` 和 `library.sha256` 标识版本。通用器件没有厂商料号、原厂图纸复核或实物适配承诺，投产前请自行核对。
 
-仅点击「同步器件库」或运行 `pcb parts sync` 时才需 Git 和网络。公开渠道从 `xingxingRealzyx/pcbcraft-public` 的 `main` 读取 `library/open/`，缓存位于用户目录下的 `.pcbcraft/github/xingxingRealzyx/pcbcraft-public/`。显式同步拒绝降版、同版本更换内容或发布空清单。已同步的版本会保留到下次主动同步。同步失败保留原版本，已安装缓存损坏时会报错，不会静默改用另一套器件。
+仅点击「同步器件库」或运行 `pcb parts sync` 时才需 Git 和网络。公开渠道从 `xingxingRealzyx/pcbcraft` 的 `main` 读取 `library/open/`。为兼容改名前的缓存，继续使用用户目录下的 `.pcbcraft/github/xingxingRealzyx/pcbcraft-public/`。显式同步拒绝降版、同版本更换内容或发布空清单。已同步的版本会保留到下次主动同步。同步失败保留原版本，已安装缓存损坏时会报错，不会静默改用另一套器件。
 
 ## 本地演示库
 

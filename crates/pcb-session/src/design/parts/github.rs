@@ -24,13 +24,14 @@ impl Channel {
     fn url(self) -> &'static str {
         match self {
             Self::Owner => REPOSITORY,
-            Self::Open => "https://github.com/xingxingRealzyx/pcbcraft-public",
+            Self::Open => "https://github.com/xingxingRealzyx/pcbcraft",
         }
     }
 
     fn cache(self, home: &Path) -> PathBuf {
         home.join("github/xingxingRealzyx").join(match self {
             Self::Owner => "pcbcraft-library",
+            // Keep existing OpenBasics receipts and rollback checks across the repository rename.
             Self::Open => "pcbcraft-public",
         })
     }
