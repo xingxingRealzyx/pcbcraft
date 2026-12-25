@@ -2,10 +2,11 @@
 mod clearance;
 mod diagnostics;
 mod footprint;
-mod placement;
+pub(super) mod placement;
 use super::{DesignFile, text};
 pub(super) use clearance::{
-    blockers as route_blockers, covers, measure_clearance, route_check, route_check_with_edge,
+    blockers as route_blockers, covers, measure_clearance, net_gap, route_check,
+    route_check_with_edge, touches,
 };
 pub(super) use clearance::{check as check_copper, check_board, connectivity_contacts, rotate};
 pub(super) use clearance::{pad_overlaps_polygon, projected_gaps};
@@ -621,7 +622,7 @@ pub(super) fn check_rules(o: &Value, rules: &Value, out: &mut Vec<Value>) {
     }
 }
 
-fn board_bounds(xs: &[Value], out: &mut Vec<Value>) {
+pub(super) fn board_bounds(xs: &[Value], out: &mut Vec<Value>) {
     let mut outlines = xs
         .iter()
         .filter(|o| o["type"] == "outline" && o["w"].is_i64() && o["h"].is_i64());

@@ -35,6 +35,7 @@ type Entry = (&'static str, Effect, Preview, &'static str, &'static str);
 
 #[rustfmt::skip]
 const WORKSPACE: &[Entry] = &[
+    ("application.list", Read, No, "part_id?", "读取当前正式库的应用设计"),
     ("parts.bodies", File, Default, "path? remove? preview? expected_sha256? expected_current?", "查询、预览或应用与当前发布库指纹匹配的本机 STEP 补充包，remove 仅解除关联，已保存工程不变"),
     ("parts.sync", File, No, "", "从自有 GitHub 发布仓库同步器件库，失败时保留上次版本"),
     ("parts.build", Export, No, "path library_id items", "将立创 EDA、KiCad 及原生器件编为待审核的 IntLib 或单件 PcbPart，不启用"),
@@ -83,6 +84,13 @@ const DOCUMENT: &[Entry] = &[
     ("object.remove", Edit, No, "id", "按 ID 删除对象"),
     ("object.remove_many", Edit, No, "ids", "在一次编辑中删除多个对象"),
 
+    ("application.instances", Read, No, "", "列出文档内的应用设计和工况快照"),
+    ("application.preview", Read, No, "template inputs? prefix? nets? x? y? rotation?", "计算外围参数、选件、接线与相对布局，返回预览指纹"),
+    ("application.instantiate", Edit, No, "template inputs? prefix? nets? x? y? rotation? preview_key expected_revision", "按复核模板在原理图一次放置自有库器件及网络"),
+    ("application.layout", Edit, No, "template inputs? prefix? nets? x? y? rotation? preview_key expected_revision", "将未布线的应用区域放到已预览的位置"),
+    ("application.audit", Read, No, "template? inputs? prefix? nets? x? y? rotation?", "按实际引脚、器件和铜路复验一个或全部应用设计"),
+    ("application.route", Edit, Default, "id prefix? mode? grid_nm? preview? preview_key?", "按实际应用网络优先试布去耦和开关路径，或回放已复核的参考铜线"),
+    ("application.capture", Read, No, "id prefix?", "提取当前 PCB 应用区域的相对布局和布线，作为待复核版本"),
     ("parts.list", Read, No, "query? category?", "按分类目录及其子目录筛选自有器件库，空格分隔的关键词可跨字段匹配"),
     ("parts.audit", Read, No, "", "按位号追溯原理图与 PCB 的模型包、基线及五类资源"),
     ("parts.inspect", Read, No, "part_id", "查看器件的符号、封装与引脚映射"),

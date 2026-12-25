@@ -76,12 +76,16 @@ impl Config {
     }
     fn for_net(mut self, data: &Value, net: &str, fixed: bool, layers: &[String]) -> Result<Self> {
         let rules = &data["rules"];
+        // A reviewed application can request a larger minimum. Explicit user
+        // settings still go through board validation and application DRC.
+        let recommended = crate::design::application::recommended_width(data, net);
         for (i, l) in layers.iter().enumerate() {
             let rule = |key| layer_rule(rules, net, l, key);
             let max = rule("max_track_width");
             self.gap[i] = self.gap[i].max(rule("clearance"));
             if !fixed {
-                self.width[i] = routing::default_width(rules, net, l, self.width[i]);
+                self.width[i] =
+                    routing::default_width(rules, net, l, self.width[i].max(recommended));
             }
             let width = self.width[i];
             if !automatic_layer(data, net, l)

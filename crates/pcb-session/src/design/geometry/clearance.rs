@@ -1303,6 +1303,53 @@ fn outside(outline: &Value, candidates: &[Copper<'_>]) -> Option<Value> {
     None
 }
 
+/// Closest actual same-layer copper edges, rounded down to whole nm.
+/// A missing plane or incomplete routing must not become an infinite pass.
+pub(in crate::design) fn net_gap(data: &Value, a: &str, b: &str) -> Option<i64> {
+    let selected: Vec<_> = data["objects"]
+        .as_array()?
+        .iter()
+        .filter(|o| o["net"] == a || o["net"] == b)
+        .cloned()
+        .collect();
+    let shapes = copper_parts(&selected, true);
+    let mut limit = 40_000_000_000_i128;
+    let mut measured = false;
+    let mut candidates = 0usize;
+    for (i, c) in shapes.iter().enumerate() {
+        for t in &shapes[i + 1..] {
+            if t.left - c.right >= 2 * limit {
+                break;
+            }
+            if !c.shares_layer(t)
+                || t.net == c.net
+                || t.bottom - c.top >= 2 * limit
+                || c.bottom - t.top >= 2 * limit
+            {
+                continue;
+            }
+            candidates += 1;
+            if candidates > 100_000 {
+                return None;
+            }
+            if c.gap(t, 2 * limit).is_lt() {
+                limit = i128::from(c.gap_floor_nm(t, limit));
+                measured = true;
+                if limit == 0 {
+                    return Some(0);
+                }
+            }
+        }
+    }
+    measured.then_some(limit as i64)
+}
+pub(in crate::design) fn touches(a: &Value, b: &Value) -> bool {
+    let (Some(x), Some(y)) = (Copper::from(a), Copper::from(b)) else {
+        return false;
+    };
+    x.shares_layer(&y) && !x.gap(&y, 0).is_gt()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

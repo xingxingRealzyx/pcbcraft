@@ -1,4 +1,5 @@
 //! Shared multi-document editor used by the desktop, CLI and agent adapters.
+mod application;
 mod array_placements;
 mod board;
 pub mod catalog;
@@ -1107,6 +1108,7 @@ impl DesignSession {
             | "sheet.bom" => {
                 return exchange::request(self, method, p);
             }
+            s if s.starts_with("application.") => return application::request(self, method, p),
             s if s.starts_with("parts.") => return parts::request(self, method, p),
             "project.create" | "document.recover_copy" | "project.link_board" => {
                 return workbench::request(self, method, p);

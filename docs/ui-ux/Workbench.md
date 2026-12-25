@@ -4,6 +4,7 @@
 
 | 功能 | 可编辑源文件 | 预览 |
 | --- | --- | --- |
+| A01–A18 · 应用设计、方案导入与签核、物料与网络、布局、试布、现图检查与候选提取 | [PCBCraft-Applications.figcraft](PCBCraft-Applications.figcraft) | [画板](PCBCraft-Applications.png) |
 | 差分对多次换层与预算 | [PCBCraft-PairTransitions.figcraft](PCBCraft-PairTransitions.figcraft) | [画板](PCBCraft-PairTransitions.png) |
 | 差分端点路径与分支 | [PCBCraft-EndpointPaths.figcraft](PCBCraft-EndpointPaths.figcraft) | [画板](PCBCraft-EndpointPaths.png) |
 | 外部模型结构预检与端点测量状态 | [PCBCraft-ModelCompatibility.figcraft](PCBCraft-ModelCompatibility.figcraft) | [画板](PCBCraft-ModelCompatibility.png) |

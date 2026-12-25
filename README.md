@@ -61,6 +61,8 @@ OpenBasics 涵盖电阻、电容、电感、LED、2.54 mm 排针和测试点，�
 
 ## 设计工作流
 
+[应用电路](docs/application-design.md)支持从已审核模板计算外围选型、生成原理图、布局试布及按实际铜路复核。可从[原厂手册和评估板](docs/application-import.md)提取候选。
+
 [布线工作流](docs/routing-workbench.md)将走线风格、总线匹配、去耦回路和目标阻抗接入设计规则。使用[逐网复核](docs/routing-style.md)检查结果，再处理[铜区、热焊盘与泪滴](docs/copper-finishing.md)。AI 新建整板时先[制定验收计划](docs/design-workflow.md#整板验收)。
 
 在新建 PCB、工程模板或原理图转板时选择 2、4、6 至 64 的偶数铜层。通过「设计 → 叠层管理」查看或编辑铜层用途、层高、铜厚和介电常数。详见[叠层与过孔](./docs/native-eda.md#叠层与过孔)。

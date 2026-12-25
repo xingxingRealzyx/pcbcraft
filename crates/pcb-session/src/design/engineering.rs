@@ -1,7 +1,7 @@
 //! Operations on the native, revisioned design. Plans only publish after a
 //! successful check. A preview can never edit the source or its undo history.
 pub(super) mod bundles;
-mod bypass;
+pub(super) mod bypass;
 mod constraints;
 mod copper;
 pub(super) mod detours;
@@ -290,6 +290,7 @@ pub(super) fn drc_with_pours(
         quality::audit(data, issues);
         right_angle::audit(data, issues);
         channel::audit(data, issues);
+        super::application::diagnostics(data, issues);
         let groups = bundles::audit(data, issues);
         let bypass = bypass::audit(data, issues);
         if !groups.is_empty() {

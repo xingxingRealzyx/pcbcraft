@@ -240,6 +240,27 @@ fn changes(board: &Value, new: &Value) -> Result<(Value, Vec<Value>, Vec<String>
     let mut merged = board.clone();
     merged["objects"] = json!(objects);
     merged["nets"] = new["nets"].clone();
+    let mut applications = new.get("applications").cloned().unwrap_or(json!([]));
+    for a in applications.as_array_mut().ok_or("应用记录异常")? {
+        if let Some(old) = board["applications"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|old| old["binding"].is_string() && old["binding"] == a["binding"])
+        {
+            for k in ["x", "y", "rotation"] {
+                if let Some(v) = old.get(k) {
+                    a[k] = v.clone();
+                }
+            }
+        }
+    }
+    if board.get("applications").cloned().unwrap_or(json!([])) != applications {
+        delta.push(
+            json!({"action":"applications","count":applications.as_array().map_or(0,Vec::len)}),
+        );
+        merged["applications"] = applications;
+    }
     if let Some(models) = new["models"].as_object() {
         if merged["models"].is_null() {
             merged["models"] = json!({});

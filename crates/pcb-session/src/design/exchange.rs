@@ -454,7 +454,12 @@ fn board_data(sheet: &Value) -> Result<Value, String> {
     if objs.is_empty() {
         return Err("原理图中没有可传递的器件".into());
     }
-    Ok(json!({"objects":objs,"models":sheet["models"],"nets":nl["nets"],"grid_nm":250_000}))
+    let mut board =
+        json!({"objects":objs,"models":sheet["models"],"nets":nl["nets"],"grid_nm":250_000});
+    if let Some(apps) = sheet.get("applications") {
+        board["applications"] = apps.clone();
+    }
+    Ok(board)
 }
 fn bom(data: &Value) -> Result<Value, String> {
     let mut omitted = Vec::new();

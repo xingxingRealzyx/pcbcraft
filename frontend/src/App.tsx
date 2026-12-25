@@ -64,6 +64,7 @@ import {
 const BoardStudio = lazy(() => import('./BoardStudio'));
 const SimulationPanel = lazy(() => import('./SimulationPanel'));
 const CircuitSimulation = lazy(() => import('./CircuitSimulation'));
+const ApplicationDesign = lazy(() => import('./ApplicationDesign'));
 
 import { t } from './i18n';
 import { usePreferences, lengthText, type Shortcut } from './preferences';
@@ -904,6 +905,9 @@ export default function App() {
                 !editor,
               ),
               c('栅格设置…', 'ui/grid-2x2', () => setDialog('grid'), !editor || !editable),
+              ...(!imported && (doc?.kind === 'pcb' || doc?.kind === 'sch')
+                ? [c(t('应用设计…', 'Application design…'), 'ui/boxes', () => setDialog('application'))]
+                : []),
               ...(doc?.kind === 'pcb'
                 ? [
                     c(
@@ -1827,6 +1831,18 @@ export default function App() {
       )}
       {dialog === 'channels' && doc?.kind === 'sch' && !imported && (
         <Channels key={doc.id} doc={doc} workspace={ws} close={() => setDialog('')} refresh={refresh} />
+      )}
+      {dialog === 'application' && (doc?.kind === 'sch' || doc?.kind === 'pcb') && !imported && (
+        <Suspense fallback={<div role="status">{t('处理中…', 'Working…')}</div>}>
+          <ApplicationDesign
+            key={doc.id}
+            doc={doc}
+            editable={editable}
+            close={() => setDialog('')}
+            refresh={refresh}
+            notify={setNotice}
+          />
+        </Suspense>
       )}
       {dialog === 'panelize' && doc?.kind === 'pcb' && !imported && (
         <Panelize key={doc.id} doc={doc} close={() => setDialog('')} notify={setNotice} />

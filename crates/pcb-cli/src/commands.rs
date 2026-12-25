@@ -156,6 +156,7 @@ fn group_name(group: &str) -> &str {
         "history" => "记录修订与导出回放",
         "library" => "资源管理、编译和提取",
         "object" => "图元查询、增删改和批量操作",
+        "application" => "参数化应用电路、布局与复验",
         "parts" => "选件、导入、放置和替换",
         "project" => "创建工程、关联板图与多页保存",
         "preferences" => "读取或修改工作台的语言、主题、快捷键和恢复设置",
@@ -359,7 +360,16 @@ fn design_from_options(entry: &Value, args: &clap::ArgMatches) -> Result<Cli, St
             if obj.contains_key(field) {
                 return Err(format!("重复参数 {field}"));
             }
-            obj.insert(field.to_string(), value(field, raw)?);
+            let arg = if field == "template"
+                && entry["method"]
+                    .as_str()
+                    .is_some_and(|m| m.starts_with("application."))
+            {
+                input(raw)?
+            } else {
+                value(field, raw)?
+            };
+            obj.insert(field.to_string(), arg);
         }
     }
     Ok(Cli {

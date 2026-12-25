@@ -8,6 +8,7 @@ mod spice;
 #[cfg(test)]
 mod tests;
 mod topology;
+pub(super) use topology::nominal;
 
 use super::{DesignSession, Document, exchange, parts};
 use serde::{Deserialize, Serialize};

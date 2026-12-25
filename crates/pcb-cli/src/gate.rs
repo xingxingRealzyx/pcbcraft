@@ -308,6 +308,56 @@ fn mark_antenna_task(scope: &mut Value, antenna: &Value) {
     }
 }
 
+fn application_checks(
+    s: &mut DesignSession,
+    sch: &Value,
+    pcb: &Value,
+    sheet: &Value,
+    board: &Value,
+) -> Result<Option<(Value, Value)>, String> {
+    let application_audits =
+        if sch["data"].get("applications").is_some() || pcb["data"].get("applications").is_some() {
+            Some((
+                s.request("application.audit", sheet.clone())?,
+                s.request("application.audit", board.clone())?,
+            ))
+        } else {
+            None
+        };
+    Ok(application_audits)
+}
+
+fn apply_application_checks(
+    application_audits: Option<(Value, Value)>,
+    report: &mut Value,
+    inputs: &mut Value,
+) -> Result<(), String> {
+    if let Some((sheet_apps, board_apps)) = application_audits {
+        let bindings = |apps: &Value| {
+            rows(&apps["items"])
+                .iter()
+                .map(|a| a["binding"].clone())
+                .collect::<Vec<_>>()
+        };
+        let pass = sheet_apps["passed"] == true
+            && board_apps["passed"] == true
+            && bindings(&sheet_apps) == bindings(&board_apps)
+            && bindings(&sheet_apps).iter().all(Value::is_string);
+        report["applications"] = json!({"sheet":sheet_apps,"board":board_apps,"passed":pass});
+        inputs["applications_sha256"] = json!(hash(&report["applications"])?);
+        report["stages"]["applications"] = json!(if pass { "PASS" } else { "HOLD" });
+        if !pass {
+            report["passed"] = json!(false);
+            report["status"] = json!("HOLD");
+            report["blockers"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!("applications"));
+        }
+    }
+    Ok(())
+}
+
 fn verify(
     req: &Request,
     plan: &Value,
@@ -347,6 +397,7 @@ fn verify(
     let nets = s.request("sheet.netlist", sheet.clone())?;
     let parts = json!({"sheet":s.request("parts.audit",sheet.clone())?,
                      "board":s.request("parts.audit",board.clone())?});
+    let application_audits = application_checks(&mut s, sch, pcb, &sheet, &board)?;
     let mut link = sheet;
     link["board_id"] = pcb["id"].clone();
     let eco = s.request("sheet.eco", link)?;
@@ -396,6 +447,7 @@ fn verify(
     report["antenna"] = antenna;
     report["rf"] = rf;
     requirements::apply(req, requirement_review, &mut report, &mut inputs)?;
+    apply_application_checks(application_audits, &mut report, &mut inputs)?;
     let fingerprint = hash(&json!([
         inputs,
         baseline["simulation"],
@@ -708,4 +760,36 @@ fn check_rules(
         }
     }
     changes
+}
+
+#[cfg(test)]
+mod application_tests {
+    use super::{apply_application_checks, json};
+    #[test]
+    fn saved_design_requires_the_same_application_on_both_sides() {
+        let audit = |binding, passed| json!({"items":[{"binding":binding}],"passed":passed});
+        let baseline = json!({"passed":true,"status":"PASS","stages":{},"blockers":[]});
+        let mut original = baseline.clone();
+        let mut inputs = json!({});
+        apply_application_checks(None, &mut original, &mut inputs).unwrap();
+        assert_eq!(original, baseline);
+        assert_eq!(inputs, json!({}));
+        for (key, passed, expected) in [
+            ("one", true, true),
+            ("two", true, false),
+            ("one", false, false),
+        ] {
+            let mut report = baseline.clone();
+            apply_application_checks(
+                Some((audit("one", true), audit(key, passed))),
+                &mut report,
+                &mut inputs,
+            )
+            .unwrap();
+            assert_eq!(report["passed"], expected);
+            assert_eq!(report["applications"]["passed"], expected);
+            assert_eq!(report["blockers"].as_array().unwrap().is_empty(), expected);
+            assert!(inputs["applications_sha256"].is_string());
+        }
+    }
 }

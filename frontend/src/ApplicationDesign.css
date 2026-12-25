@@ -1,0 +1,378 @@
+.dialog.wide:has(.application-design) {
+  width: min(960px, 95vw);
+  overflow: hidden;
+}
+.dialog.wide[open]:has(.application-design) {
+  display: flex;
+  flex-direction: column;
+}
+.app-scroll {
+  overflow: auto;
+  min-height: 0;
+}
+.application-design {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  min-inline-size: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.application-design button,
+.app-footer button {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.application-design :is(button[aria-pressed='true'], nav button[aria-pressed='true']) {
+  background: var(--selection);
+  color: var(--blue);
+  border-color: transparent;
+}
+.application-design :is(input:not([hidden]), select) {
+  width: 100%;
+  height: 32px;
+  min-width: 0;
+  font-size: 13px;
+}
+.dialog .application-design label {
+  min-width: 0;
+  font-size: 12px;
+  gap: 4px;
+  margin: 0;
+}
+.app-picker {
+  padding: 13px 20px 14px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  border-bottom: 1px solid var(--line);
+}
+.app-actions {
+  margin-top: 10px;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.app-actions select {
+  flex: 1 1 200px;
+}
+.app-actions button {
+  white-space: nowrap;
+}
+.app-instance {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 20px;
+  font-size: 12px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+.app-instance span {
+  min-width: 82px;
+}
+.app-instance ~ .app-workspace {
+  height: min(456px, calc(95vh - 259px));
+}
+.app-route {
+  padding: 14px;
+  background: var(--bg);
+  color: var(--ink);
+  margin-top: 14px;
+  border-radius: 6px;
+}
+.app-empty,
+.app-paste {
+  padding: 20px;
+}
+.app-paste textarea {
+  display: block;
+  resize: vertical;
+  min-height: 100px;
+  width: 100%;
+  height: min(25vh, 170px);
+  margin: 6px 0 12px;
+  padding: 10px;
+  font:
+    12px/1.6 ui-monospace,
+    monospace;
+}
+.app-paste button {
+  margin-right: 8px;
+}
+.app-error {
+  color: var(--danger);
+  padding: 10px 20px;
+  max-height: 17vh;
+  overflow: auto;
+  flex: none;
+}
+.app-workspace {
+  display: grid;
+  grid-template-columns: 290px minmax(0, 1fr);
+  height: min(456px, calc(95vh - 210px));
+  min-height: 190px;
+}
+.app-inputs,
+.app-main {
+  overflow: auto;
+  min-width: 0;
+  padding: 14px 20px 18px;
+}
+.app-inputs {
+  background: var(--bg);
+  border-right: 1px solid var(--line);
+}
+.app-inputs .app-disclose {
+  display: none;
+}
+.application-design h3 {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0 0 13px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.application-design h3:not(:first-child) {
+  margin-top: 20px;
+}
+.app-inputs #app-fields h3 {
+  margin-bottom: 10px;
+}
+.app-inputs #app-fields h3:not(:first-child) {
+  margin-top: 15px;
+}
+.app-fields,
+.app-calculated {
+  display: grid;
+  gap: 11px 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.app-main nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  background: var(--panel);
+  gap: 4px;
+  position: sticky;
+  top: -14px;
+  margin: -14px -2px 0;
+  padding: 14px 2px 5px;
+}
+.app-main nav button {
+  background: transparent;
+  color: var(--text);
+  border-color: transparent;
+  min-width: 56px;
+}
+.app-main nav button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.app-main nav span {
+  margin-left: auto;
+}
+.app-main table {
+  table-layout: fixed;
+  font-size: 13px;
+  color: var(--ink);
+}
+.app-main th,
+.app-main td {
+  text-align: left;
+  vertical-align: top;
+  padding: 8px 9px;
+  border: none;
+}
+.app-main td {
+  border-bottom: 1px solid var(--line);
+}
+.app-main th {
+  font-size: 12px;
+  color: var(--muted);
+}
+.app-main th:first-child {
+  width: 19%;
+}
+.app-main th:nth-last-child(3) {
+  width: 29%;
+}
+.app-main th:last-child:nth-child(5) {
+  width: 15%;
+}
+.application-design small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.app-calculated > div {
+  padding: 10px 13px;
+  background: var(--bg);
+  border-radius: 6px;
+}
+.app-calculated strong {
+  display: block;
+  font-size: 16px;
+  color: var(--ink);
+  margin: 3px 0;
+  font-weight: 600;
+}
+.app-evidence,
+.app-check {
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  line-height: 1.7;
+}
+.app-evidence,
+.app-check,
+.app-main table,
+.app-calculated {
+  user-select: text;
+}
+.app-evidence > div {
+  color: var(--blue);
+  margin: 4px 0;
+}
+.app-check {
+  display: flex;
+  gap: 16px;
+  align-items: baseline;
+}
+.application-design :is(.app-pass, .app-review, .app-fail) {
+  flex: none;
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 4px 9px;
+  border-radius: 5px;
+  background: color-mix(in srgb, currentColor 10%, var(--panel));
+}
+.app-pass,
+.app-good,
+.app-main td.app-good {
+  color: var(--good);
+}
+.app-review,
+.app-warning,
+.app-main td.app-warning {
+  color: var(--warn);
+}
+.app-fail {
+  color: var(--danger);
+}
+.app-map {
+  margin: 0 0 16px;
+  background-color: var(--bg);
+  border-radius: 6px;
+  background-image:
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 30px 30px;
+}
+.app-map svg {
+  width: 100%;
+  display: block;
+}
+.app-map figcaption {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 3px 12px 7px;
+}
+.dialog .app-footer {
+  flex: none;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 14px 20px;
+  background: var(--panel);
+}
+.app-footer span {
+  margin-right: auto;
+  flex: 1 1 140px;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+@media (max-width: 845px) {
+  .app-workspace,
+  .app-instance ~ .app-workspace {
+    display: block;
+    height: auto;
+    min-height: 0;
+    flex: none;
+  }
+  .app-inputs {
+    padding: 0;
+    margin: 12px 16px 0;
+    border: none;
+    border-radius: 6px;
+  }
+  .app-inputs .app-disclose {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 10px;
+    background: var(--bg);
+    border-color: transparent;
+    color: var(--ink);
+    font-size: 13px;
+  }
+  .app-inputs #app-fields {
+    padding: 10px 12px 15px;
+  }
+  .app-inputs #app-fields:not(.expanded),
+  .app-inputs #app-fields > h3:first-child {
+    display: none;
+  }
+  .app-fields {
+    grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  }
+  .app-main {
+    padding: 14px 16px;
+    overflow: visible;
+  }
+  .app-main nav {
+    position: static;
+  }
+  .app-main nav button {
+    padding: 0 8px;
+    min-width: 46px;
+  }
+  .app-picker {
+    padding: 10px 16px;
+  }
+  .app-instance {
+    padding: 8px 16px;
+  }
+  .dialog .app-footer {
+    padding: 10px 16px;
+  }
+}
+@media (max-width: 530px) {
+  .app-main :is(th, td) {
+    font-size: 11px;
+    padding: 6px 3px;
+  }
+  .app-calculated {
+    grid-template-columns: 1fr;
+  }
+  .app-footer span {
+    flex-basis: 100%;
+  }
+  .app-footer button {
+    font-size: 12px;
+    padding: 0 8px;
+  }
+}

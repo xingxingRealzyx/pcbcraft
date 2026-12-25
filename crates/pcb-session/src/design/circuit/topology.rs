@@ -71,7 +71,7 @@ impl Circuit {
 
 // Same SI convention as craft-library nominal. The native R_0603 template
 // predates the unit field and uses "10k" without an ohm sign.
-pub(super) fn nominal(kind: &str, value: &str) -> Option<(&'static str, f64)> {
+pub(in crate::design) fn nominal(kind: &str, value: &str) -> Option<(&'static str, f64)> {
     let (element, raw) = match kind {
         "resistor" => ("R", value.strip_suffix('Ω').unwrap_or(value)),
         "capacitor" => ("C", value.strip_suffix('F')?),

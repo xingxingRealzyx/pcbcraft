@@ -233,7 +233,7 @@ fn library_home(s: &DesignSession) -> Fallible<std::path::PathBuf> {
     isolated(s)?.map_or_else(managed::home, Ok)
 }
 
-fn library(s: &DesignSession, sync: bool) -> Fallible<Value> {
+pub(super) fn library(s: &DesignSession, sync: bool) -> Fallible<Value> {
     let mut lib = base_library(s, sync)?;
     bodies::load(&library_home(s)?, &mut lib)?;
     Ok(lib)
@@ -307,7 +307,32 @@ fn lookup<'a>(lib: &'a Value, data: &Value, p: &Value) -> Fallible<Selection<'a>
     })
 }
 
-fn list(lib: &Value, p: &Value) -> Fallible<Value> {
+pub(super) fn application_part(lib: &Value, id: &str) -> Fallible<Value> {
+    Ok(lookup(lib, &Value::Null, &json!({"part_id":id}))?.detail)
+}
+pub(super) fn applications(s: &DesignSession) -> Fallible<Value> {
+    let lib = base_library(s, false)?;
+    let mut entry = github::applications(&lib)?;
+    if entry.get("format").is_some() {
+        entry["origin"] = json!("release");
+        return Ok(entry);
+    }
+    if let Some(hash) = lib["sha256"].as_str().filter(|h| github::valid_hash(h, 64)) {
+        let dir = library_home(s)?.join("applications");
+        let path = dir.join(format!("{hash}.json"));
+        if managed::directory(&dir)?
+            && let Some(info) = managed::regular(&path)?
+        {
+            if info.len() > 16 * 1024 * 1024 {
+                return Err("本地应用目录超过 16 MiB".into());
+            }
+            entry = github::application_index(&lib, &std::fs::read(&path).map_err(managed::disk)?)?;
+            entry["origin"] = json!("local");
+        }
+    }
+    Ok(entry)
+}
+pub(super) fn list(lib: &Value, p: &Value) -> Fallible<Value> {
     let q = p["query"].as_str().unwrap_or("").to_lowercase();
     let terms: Vec<_> = q.split_whitespace().collect();
     let category = p
@@ -393,7 +418,13 @@ pub(super) fn from_open_library(s: &mut DesignSession, idx: usize, p: &Value) ->
     place(s, idx, "parts.place", &args, &lib)
 }
 
-fn place(s: &mut DesignSession, idx: usize, m: &str, p: &Value, lib: &Value) -> Fallible<Value> {
+pub(super) fn place(
+    s: &mut DesignSession,
+    idx: usize,
+    m: &str,
+    p: &Value,
+    lib: &Value,
+) -> Fallible<Value> {
     let doc = &s.docs[idx];
     if doc.file.kind != "sch" {
         return Err("仅支持在原理图中放置或绑定器件".into());

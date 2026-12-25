@@ -6,6 +6,8 @@ AI 整板工程先用 `pcb project requirements` [收集和复核需求](design-
 
 走线前用 `pcb board routing-plan` 检查工序，使用 `pcb board impedance` 反算约束。整组试布、应用和逐网复核见[布线工作流](routing-workbench.md)。[风格报告与整理](routing-style.md)及[铜区与泪滴](copper-finishing.md)均可直接在 CLI 执行。
 
+[应用电路](application-design.md)介绍参数化选型、原理图、相对布局、试布、检查和复用。
+
 [器件库工作流](parts-library.md) 介绍首次同步、立创 EDA 和 KiCad 导入、原生单件、候选审核发布与逐位号溯源。
 
 `pcb sheet simulate` 默认预检原理图。可用 `--supply` 指定独立直流供电，交流激励另支持 `bias_v`。通过 `--study` 传入[参数扫描、容差角点或蒙特卡洛](circuit-simulation.md#参数研究)配置，确认预检指纹后执行。局部试算先核对开路端点，有 SPICE 子电路时先核对来源与端口，再传 `--preview false` 和 `--expected-fingerprint` 调用本机 CircuitCraft。详见[原理图电路仿真与 AIR 31 复位支路示例](circuit-simulation.md)。

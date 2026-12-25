@@ -57,7 +57,7 @@ fn distance(a: [i64; 2], b: [i64; 2]) -> f64 {
 // A straight, completely covered sheet chord between two plated access points
 // gives a conservative geometric route. Reach vias on a track stub or a second
 // proven fill chord on the pad face. Count both stubs and both layer changes.
-fn length(
+pub(in crate::design) fn length(
     data: &Value,
     scene: &Value,
     net: &str,

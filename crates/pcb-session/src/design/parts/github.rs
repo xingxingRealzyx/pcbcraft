@@ -230,6 +230,66 @@ pub(super) fn object(lib: &Value, path: &str) -> Fallible<Vec<u8>> {
     blob(&dir, commit, path)
 }
 
+// Optional sidecar in the same pinned commit. Legacy and open catalogs remain usable.
+pub(super) fn applications(lib: &Value) -> Fallible<Value> {
+    let empty = json!({"items":[]});
+    let Some(root) = lib["cache_root"].as_str() else {
+        return Ok(empty);
+    };
+    let dir = Path::new(root).join("registry");
+    let commit = super::text(lib, "commit")?;
+    if !valid_hash(commit, 40)
+        || !managed::directory(&dir)?
+        || managed::regular(&dir.join("HEAD"))?.is_none()
+    {
+        return Ok(empty);
+    }
+    let _guard = managed::writer_lock(&dir)?;
+    let content = git(
+        Channel::Owner,
+        &dir,
+        &[
+            "ls-tree",
+            "--name-only",
+            commit,
+            "--",
+            "release/applications.json",
+        ],
+    )?;
+    if content.is_empty() {
+        return Ok(empty);
+    }
+    let bytes = blob(&dir, commit, "applications.json")?;
+    application_index(lib, &bytes)
+}
+pub(super) fn application_index(lib: &Value, bytes: &[u8]) -> Fallible<Value> {
+    if bytes.len() > 16 * 1024 * 1024 {
+        return Err("应用目录超过 16 MiB".into());
+    }
+    let index: Value = serde_json::from_slice(bytes).map_err(io)?;
+    if index["format"] != crate::design::application::INDEX_FORMAT
+        || index["library_sha256"] != lib["sha256"]
+        || !index["items"].is_array()
+    {
+        return Err("应用清单与当前器件库版本不符".into());
+    }
+    let mut ids = std::collections::BTreeSet::new();
+    for item in super::rows(&index, "items") {
+        let t = &item["template"];
+        if !ids.insert(super::text(item, "id")?)
+            || t["format"] != crate::design::application::FORMAT
+            || t["state"] != "reviewed"
+            || ["id", "title", "revision"]
+                .iter()
+                .any(|k| item[*k] != t[*k])
+            || !super::rows(t, "parts")
+                .any(|b| b["part_id"].is_string() && b["part_id"] == item["part_id"])
+        {
+            return Err("无效或重复的应用清单条目".into());
+        }
+    }
+    Ok(index)
+}
 fn stage_index(
     root: &Path,
     dir: &Path,
@@ -277,6 +337,22 @@ fn stage_index(
     receipt.check_update(old)?;
     let bytes = blob(dir, commit, "catalog.json")?;
     let lib = receipt.parse_index(&bytes, root)?;
+    // Fetch the optional, pinned design index during sync, not on first offline use.
+    if !git(
+        Channel::Owner,
+        dir,
+        &[
+            "ls-tree",
+            "--name-only",
+            commit,
+            "--",
+            "release/applications.json",
+        ],
+    )?
+    .is_empty()
+    {
+        application_index(&lib, &blob(dir, commit, "applications.json")?)?;
+    }
     let mut required = std::collections::BTreeSet::new();
     for e in super::rows(&lib["catalog"], "parts") {
         required.insert(format!(

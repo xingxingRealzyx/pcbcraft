@@ -8,6 +8,7 @@
 
 | 入口与稿件 | 操作与验收 |
 | --- | --- |
+| [设计 → 应用设计](PCBCraft-Applications.figcraft) | 原理图中选择器件库方案、打开文件或粘贴 JSON，核对工况、端口、公式、器件及依据。只有与当前库签核方案一致的文件才可应用。缺件和过期预览不能写入。转 PCB 后核对布局、参考与自动试布、未连通拦截和实测结果。提取候选只生成本地草稿，须由器件库维护者复核发布并同步后才可应用。中英文、浅深色与窄窗回归见 [application-design.test.mjs](../../frontend/scripts/application-design.test.mjs) |
 | [差分对 → 换层绕障](PCBCraft-PairTransitions.figcraft) | 在交错障碍间以每网 2 次试算，失败时保留原板。改选 4 次后检查层序、金色过孔和试算结果。变更上限使预览失效，重新试算并应用后可一次撤销 |
 | [设计规则 → 差分与回流 → 测量明细](PCBCraft-EndpointPaths.figcraft) | 多端网络手选两组收发端，检查孔深、线长差、分支和估算时延。切换端点应清除前次结果。未设限值时不显示达标 |
 | [原理图电路仿真 → 外部模型预检](PCBCraft-ModelCompatibility.figcraft) | 选择器件和 UTF-8 文件。核对摘要、端口、物理行号及结构诊断。切换入口或位号使旧结果失效。模型覆盖、工程和库保持原样 |

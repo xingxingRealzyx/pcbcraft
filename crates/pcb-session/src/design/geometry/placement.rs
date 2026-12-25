@@ -146,7 +146,7 @@ impl<'a> Body<'a> {
     }
 }
 
-pub(super) fn check(objects: &[Value], issues: &mut Vec<Value>) {
+pub(in crate::design) fn check(objects: &[Value], issues: &mut Vec<Value>) {
     let mut bodies = objects.iter().filter_map(Body::read).collect::<Vec<_>>();
     bodies.sort_by_key(|b| (b.side, b.bounds[0]));
     for (i, body) in bodies.iter().enumerate() {
