@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { lighting } from './lighting';
+import { fitDepthRange } from './depth';
 import type { Doc } from '../model';
 import { boardProfile, type Profile } from './profile';
 import { substrate, type Surface } from './substrate';
@@ -46,7 +47,7 @@ export function scene(
   const abort = new AbortController();
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false });
   const world = new T.Scene();
-  const camera = new T.PerspectiveCamera(32, 1, 0.15, 10000);
+  const camera = new T.PerspectiveCamera(32, 1);
   const studio = lighting(renderer, world, profile);
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = false;
@@ -65,6 +66,7 @@ export function scene(
   world.add(selected);
   const draw = () => {
     if (abort.signal.aborted) return;
+    fitDepthRange(camera, studio.bounds);
     studio.aim(camera);
     renderer.render(world, camera);
   };

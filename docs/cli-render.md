@@ -17,6 +17,7 @@ pcb system info
 - 已有 Chromium 或 Chrome 时，可改用 `PCBC_CHROMIUM` 指定可执行文件，省去浏览器下载。例如 macOS 可设置 `export PCBC_CHROMIUM="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`。
 - 源码构建默认使用 `frontend/scripts/headless-render.mjs`。移动仓库后，可用 `PCBCRAFT_RENDERER` 指向该脚本。请同时保留对应版本的前端源码与依赖。`pcb system info` 可核对脚本位置，`renderer_installed` 只检查脚本是否存在。
 - PNG 和视频需要 WebGL 2，可使用 Chromium 的软件渲染。装配检查与 GLB 导出直接处理三维几何，无需 WebGL 上下文。STEP 资源使用本地 OCCT WebAssembly 解析。
+- 离屏渲染器按 8 MiB 分块传输原始文档快照，避免大型装配超过 Chromium 单条消息的容量。分块在本机内存中完成，保留全部模型资源和位号。
 - 视频还需要 FFmpeg。默认从 `PATH` 查找 `ffmpeg`，也可设置 `PCBC_FFMPEG`。MP4 使用 `libx264`，WebM 使用 `libvpx-vp9`。
 - `simulation.compare` 和原生二维导出 `render.2d` 无需上述可选依赖。
 
@@ -41,6 +42,8 @@ pcb render video --open "$board" --fps 24 --seconds 6 --path orbit.mp4
 | `render.glb` | `.glb`，仅导出可见几何与材质，使用米制、Y 轴向上，附带完整装配摘要。 |
 | `render.video` | `.mp4` 或 `.webm`，摄像机绕板一周，可叠加仿真结果。逐帧送入编码器，输出无音轨。 |
 | `render.field` | `.png`，将指定仿真网格投影至板面并附数值图例。默认顶视、隐藏器件。 |
+
+三维预览、PNG 和旋转视频每帧按可见装配范围更新相机裁剪面，缩放或旋转时可分辨紧邻的表面。对 STEP 中贴在实体外侧、厚度不超过 2 µm 的独立薄层，渲染器按局部轴向和支撑范围识别印字，只对朝外三角面做光栅化深度偏移。该处理保留顶点、装配位置和干涉检查结果。若两个实际零件共面或相交，仍需检查模型和装配。GLB 查看器使用自己的深度设置。
 
 装配检查使用旋转包围盒做干涉初筛，允许 1 µm 的网格舍入误差。`kind` 为 `step` 时表示已校验并载入绑定的 STEP，`parametric` 和 `bounds` 分别表示参数化估算与包围盒估算。`problem` 说明模型缺失或降级原因。`contact_count=0` 仍需结合模型覆盖率和机械公差进行复核。
 

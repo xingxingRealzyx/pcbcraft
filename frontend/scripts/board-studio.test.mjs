@@ -193,7 +193,8 @@ test(
           },
           load(id) {
             if (id === '/test-board.js')
-              return `import {createElement} from 'react';
+              return `export {Mesh, PlaneGeometry, MeshBasicMaterial} from 'three';
+          import {createElement} from 'react';
           import {createRoot} from 'react-dom/client';
           import '/src/style.css';
           import Studio from '/src/BoardStudio.tsx';
@@ -225,6 +226,54 @@ test(
       route.fulfill({ contentType: 'text/html', body: '<div id="root"></div>' }),
     );
     await page.goto(server.resolvedUrls.local[0] + 'studio.html');
+    // Draw the farther plane last, so a depth tie reveals the wrong colour.
+    // Test the actual WebGL buffer on both sides of a rotating board.
+    const failures = await page.evaluate(async () => {
+      const { scene, defaults } = await import('/src/studio/scene.ts');
+      const { Mesh, PlaneGeometry, MeshBasicMaterial } = await import('/test-board.js');
+      const canvas = document.createElement('canvas');
+      canvas.style.cssText = 'width:160px;height:160px';
+      document.body.append(canvas);
+      const doc = {
+        data: {
+          board_thickness_nm: 1600000,
+          objects: [{ type: 'outline', x: 0, y: 0, w: 80000000, h: 60000000 }],
+        },
+      };
+      const studio = scene(doc, canvas, { ...defaults }, (board) => {
+        for (const side of [1, -1]) {
+          for (const front of [true, false]) {
+            const plane = new Mesh(
+              new PlaneGeometry(30, 30),
+              new MeshBasicMaterial({ color: front ? 0x00ff00 : 0xff0000, toneMapped: false }),
+            );
+            plane.position.z = side * (front ? 1.801 : 1.8);
+            if (side < 0) plane.rotation.x = Math.PI;
+            plane.renderOrder = front ? 1 : 2;
+            board.add(plane);
+          }
+        }
+      });
+      const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      ctx.canvas.width = ctx.canvas.height = 160;
+      const bad = [];
+      try {
+        await studio.ready;
+        for (const view of ['iso', 'reverse']) {
+          studio.prepareFrames(view, true);
+          for (let i = 0; i < 12; i++) {
+            studio.frame(ctx, view, i / 12);
+            const data = ctx.getImageData(76, 76, 8, 8).data;
+            if (data.some((c, n) => n % 4 === 1 && c < 245)) bad.push([view, i]);
+          }
+        }
+      } finally {
+        studio.dispose();
+        canvas.remove();
+      }
+      return bad;
+    });
+    assert.deepEqual(failures, [], 'rear surface leaked through the 1 µm marking');
     const geom = await page.evaluate(async (doc) => {
       await import('/test-board.js');
       const { boardProfile } = window;

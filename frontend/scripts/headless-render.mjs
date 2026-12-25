@@ -139,7 +139,18 @@ async function render(request, target, ext) {
   try {
     const origin = 'https://pcbcraft.invalid';
     files.set('/', { body: '<!doctype html><body></body>', contentType: 'text/html' });
-    files.set('/input.json', { body: JSON.stringify(request), contentType: mime['.json'] });
+    // A single intercepted response travels base64-encoded through Chromium's
+    // 100 MiB DevTools pipe. Keep STEP-heavy snapshots below that per-message
+    // limit and decode UTF-8 only after reassembling the original bytes.
+    const input = Buffer.from(JSON.stringify(request));
+    const chunkSize = 8 * 1024 * 1024;
+    const chunks = Math.ceil(input.length / chunkSize);
+    for (let i = 0; i < chunks; i++) {
+      files.set('/input/' + i, {
+        body: input.subarray(i * chunkSize, (i + 1) * chunkSize),
+        contentType: 'application/octet-stream',
+      });
+    }
     const context = await browser.newContext({ deviceScaleFactor: 1, serviceWorkers: 'block' });
     await context.route('**/*', (route) => {
       const url = new URL(route.request().url());
@@ -148,13 +159,18 @@ async function render(request, target, ext) {
     });
     const page = await context.newPage();
     await page.goto(origin);
-    const summary = await page.evaluate(async () => {
+    const summary = await page.evaluate(async (count) => {
       const { prepare } = await import('/entry.js');
-      const { method, document: doc, params } = await (await fetch('/input.json')).json();
+      const parts = [];
+      for (let i = 0; i < count; i++) {
+        const response = await fetch('/input/' + i);
+        parts.push(await response.blob());
+      }
+      const { method, document: doc, params } = await new Response(new Blob(parts)).json();
       const job = await prepare(method, doc, params);
       window.readExport = job.read;
       return job.summary;
-    });
+    }, chunks);
     files.clear();
     const read = async (frame) => {
       const bytes = await page.evaluate((sample) => window.readExport(sample), frame);

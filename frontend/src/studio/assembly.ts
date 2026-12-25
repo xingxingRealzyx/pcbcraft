@@ -6,6 +6,7 @@ import { stepWorker, type StepMesh } from '../stepMesh';
 import type { Doc, Obj } from '../model';
 import { bottom, radians, type Profile } from './profile';
 import { previewPackage } from './packages';
+import { separateMarkings } from './markingDepth';
 import { stepMaterials } from './stepMaterials';
 
 type Model = {
@@ -67,13 +68,15 @@ async function readStep(
       };
     });
     const group = new T.Group();
-    for (const m of meshes) {
+    const solids = meshes.map((m) => {
       const geo = new T.BufferGeometry();
       geo.setAttribute('position', new T.BufferAttribute(m.positions, 3));
       geo.setIndex(new T.BufferAttribute(m.indices, 1));
       geo.computeVertexNormals();
-      group.add(new T.Mesh(geo, material(m, geo)));
-    }
+      return new T.Mesh(geo, material(m, geo));
+    });
+    separateMarkings(solids);
+    for (const solid of solids) group.add(solid);
     if (new T.Box3().setFromObject(group).isEmpty())
       throw Error(t('STEP 无有效实体', 'STEP contains no usable solids'));
     return group;

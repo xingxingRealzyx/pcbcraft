@@ -112,8 +112,10 @@ export function lighting(renderer: T.WebGLRenderer, world: T.Scene, profile: Pro
   const card = shadowCard(profile, span);
   world.add(card);
   const keys = [1, -1].map((side) => {
-    const key = new T.DirectionalLight(0xfff6e9, 2.75);
-    key.position.set(-0.92, 1.25, -0.42).multiplyScalar(side * span * 2);
+    // Keep the reflected key off the default orbit. Otherwise a broad
+    // planar face can flash white as the camera crosses the light.
+    const key = new T.DirectionalLight(0xfff6e9, 3.1);
+    key.position.set(-0.94, 1.62, -1.89).multiplyScalar(side * span * 2);
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
     key.shadow.radius = 4;
@@ -128,6 +130,7 @@ export function lighting(renderer: T.WebGLRenderer, world: T.Scene, profile: Pro
   const meshBox = new T.Box3();
   const direction = new T.Vector3();
   return {
+    bounds,
     refresh(board: T.Group) {
       // Fit tall packages too. The shadow maps stay valid during camera
       // motion and only need a redraw after assembly or visibility changes.

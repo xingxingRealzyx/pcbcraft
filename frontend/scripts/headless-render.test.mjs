@@ -124,6 +124,20 @@ function stepBoard(translation_xyz = [0, 0, 0]) {
   return doc;
 }
 
+test('a split UTF-8 character and subsequent STEP data survive chunked export', (t) => {
+  const dir = tempDir(t);
+  const method = 'render.assembly';
+  const doc = { padding: '', ...stepBoard(), name: '电源板.PcbDoc' };
+  const params = { path: join(dir, 'split.json') };
+  const input = JSON.stringify({ method, document: doc, params });
+  const start = Buffer.byteLength(input.slice(0, input.indexOf(doc.name)));
+  // The first byte of 电 should be the final byte of the first 8 MiB part.
+  doc.padding = 'x'.repeat(8 * 1024 * 1024 - start - 1);
+  const { r } = run(method, doc, params);
+  assert.equal(r.name, doc.name);
+  assert.equal(r.step_count, 2);
+});
+
 test('direct headless assembly uses the STEP worker, checks rotated contacts and serializes GLB', (t) => {
   const dir = tempDir(t);
   const doc = stepBoard();
