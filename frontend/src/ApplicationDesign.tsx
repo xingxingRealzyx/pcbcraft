@@ -350,15 +350,17 @@ export default function ApplicationDesign({
     if (!canApply || !current) return;
     setTask('apply');
     try {
-      const result = await request<{ applied: boolean }>(
-        routing ? 'application.route' : board ? 'application.layout' : 'application.instantiate',
-        {
-          ...current.payload,
-          expected_revision: current.revision,
-          preview_key: current.result.preview_key,
-          ...(routing ? { preview: false } : {}),
-        },
-      );
+      const params = {
+        ...current.payload,
+        expected_revision: current.revision,
+        preview_key: current.result.preview_key,
+      };
+      const result = routing
+        ? await request<{ applied: boolean }>('application.route', { ...params, preview: false })
+        : await request<{ applied: boolean }>(
+            board ? 'application.layout' : 'application.instantiate',
+            params,
+          );
       if (result.applied !== true)
         throw Error(t('未应用修改，请重新预览。', 'No changes applied. Preview again.'));
       setReview(undefined);
