@@ -8,12 +8,15 @@
 
 ## 先冻结要求
 
-AI 建板前准备[验收计划](examples/design-plan.json)。将最终采用的**完整板级规则**放进顶层 `routing_rules`，包括网络类、作用域、工艺下限、参考面、差分对、风格及例外。用 `pcb project plan` 固定这份计划。建板后用同一个对象设置 `document.rules`，该命令替换整套规则。每次验收和发布逐字段比较保存板图和原计划，`rule_lock.changes` 列出新增、删除、修改。使用新风格、时钟、总线或去耦约束却未提供快照时保持 HOLD。没有这些约束的旧计划仍可复核，报告会标明 NOT_CONFIGURED。
+AI 建板前准备[验收计划](examples/design-plan.json)。将最终采用的**完整板级规则**放进顶层 `routing_rules`，包括网络类、作用域、工艺下限、参考面、差分对、风格及例外。用 `pcb project plan` 固定这份计划。建板后用同一个对象设置 `document.rules`，该命令替换整套规则。每次验收和发布逐字段比较保存板图和原计划，`rule_lock.changes` 列出新增、删除、修改。使用布线质量策略、风格、时钟、总线或去耦约束却未提供快照时保持 HOLD。没有这些约束的旧计划仍可复核，报告会标明 NOT_CONFIGURED。
 
 下例是需要合入现有规则的片段。命令行坐标和尺寸均为整数纳米，时间为皮秒，容量为法拉。按器件、叠层及制造条件确定数值。
 
 ```json
 {
+  "routing_quality": {"warnings": "hold"},
+  "avoid_acute_angles": true,
+  "min_segment_length": 100000,
   "clock_nets": ["FLASH_CLK"],
   "routing_groups": [{
     "name": "GPIO", "nets": ["GPIO8","GPIO9","GPIO10","GPIO11"],
@@ -29,6 +32,14 @@ AI 建板前准备[验收计划](examples/design-plan.json)。将最终采用的
 }
 ```
 
+## 布线质量验收
+
+每次整板 DRC 计算同一份 `routing_quality`。默认 `warnings: "hold"` 保留编辑时的警告等级，复核和制造输出会被阻止。旧工程未声明该字段时同样生效，无需改写原计划。选择 `"error"` 还会在整板 DRC 中把警告升级为错误，并保留 `original_severity`。两种策略都要求完整连通、零错误和零未解决警告。规则文件不能关闭此检查。
+
+- `board.drc.valid` 只反映是否有错误。以 `routing_quality.passed` 判定布线质量，按 `by_code` 汇总数和 `diagnostics` 中的网络、对象与坐标定位。锐角、过短线段、差分失耦、回流中断以及其他警告一律需要处理。回流投影缺口也可能来自过孔避空，先查参考面和实际回流结构。
+- 即使飞线为零，仍有问题时 `board.routing_plan.next` 返回 `repair`，`board.routing_audit.valid` 为假。指定单网只筛选明细，整板结论保持不变。未完成布线时按工序继续。修复后重铺再复核。
+- `info` 不计入错误和警告。多端差分拓扑提示仍须按专项要求补齐显式 SI 工况。只有 [整板验收](design-workflow.md#整板验收) 通过才能交付。
+
 ## 分阶段布线
 
 ```sh
@@ -41,6 +52,7 @@ pcb board routing-audit --open "$board" --result audit.json
 - `routing-plan` 可接收 `rules` 草稿或一个[模板标识](../rules/routing-profiles.json)。模板只更新列出的字段。命令返回合并规则、未连接数量、测量结果、诊断和建议的下一步。草稿不会改板。
 - 在工程工具中选择「自动布线 → 仅试布当前工序」或传 `staged:true`。先处理供电、地和已声明的去耦，再处理时钟、差分对、总线及其他信号。差分时钟按对布线。普通批次需完整连通本阶段，差分和总线一次处理一对或一组。预算耗尽、阻挡、复检出现新错误时整批退出。调整布局、布线走廊或拆线重布后再试。仍可手工布线。
 - `next` 依据当前几何判断进度。它无法替代器件朝向、功能分区、机械和接口复核。完成布线后重铺并按计划逐层验铜。单独的工序检查通过不构成制造放行。
+- 原生板的单次 `pcb drc`、`board.drc` 和 `board.routing_audit` 检查会先输出诊断，再在布线质量未达标时返回非零退出码。批处理请使用 `"expect":{"/routing_quality/passed":true}` 和 `--fail-fast`。
 
 ## 同层差分绕障
 

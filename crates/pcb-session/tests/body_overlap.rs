@@ -98,7 +98,7 @@ fn skip_absent_bodies_dnp_and_opposite_faces_without_guessing_from_pads() {
 }
 
 #[test]
-fn package_preview_blocks_estimates_in_strict_mode_and_declared_bodies_always() {
+fn package_preview_holds_estimated_and_declared_overlaps_without_changing_severity() {
     let mut a = part("U2", "F.Cu", 0, 0, 0);
     let mut b = part("C22", "F.Cu", 3_000_000, 0, 0);
     for declared in [false, true] {
@@ -135,7 +135,8 @@ fn package_preview_blocks_estimates_in_strict_mode_and_declared_bodies_always() 
                 "legacy parts need binding even in warning mode"
             );
             assert!(preview["parts_error"].is_string());
-            assert_eq!(preview["manifest"]["block_warnings"], strict);
+            assert_eq!(preview["manifest"]["block_warnings"], true);
+            assert_eq!(preview["manifest"]["requested_block_warnings"], strict);
         }
     }
 }

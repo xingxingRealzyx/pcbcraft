@@ -27,7 +27,12 @@ fn fixture() -> (tempfile::TempDir, DesignSession, Value) {
     driver["tags"] = json!([]);
     driver["dataStr"]["head"]["c_para"] = json!({"pre":"U?", "name":"TEST-BUF"});
     for pin in driver["dataStr"]["shape"].as_array_mut().unwrap() {
-        *pin = json!(pin.as_str().unwrap().replace("P~show~1~", "P~show~2~"));
+        *pin = json!(
+            pin.as_str()
+                .unwrap()
+                .replace("P~show~1~", "P~show~2~")
+                .replace("~B^^", "~A^^")
+        );
     }
     fs::write(&out, driver.to_string()).unwrap();
     let built = call(
@@ -350,5 +355,42 @@ fn parallel_groups_reject_untrusted_non_outputs_and_invalid_membership() {
             .get("output_groups")
             .is_none()
     );
+    assert!(driver_conflict(&mut s));
+}
+
+#[test]
+fn standalone_terminal_alias_requires_exact_catalog_model_and_pins() {
+    let (dir, mut s, _) = fixture();
+    let t = parallel_driver();
+    install(&dir, &s, &t);
+    call(&mut s, "document.new", json!({"kind":"sch"}));
+    apply(
+        &mut s,
+        "application.instantiate",
+        json!({"template":t,"prefix":"A","nets":{"OUT":"SHARED"}}),
+    );
+    s.docs[0]
+        .file
+        .data
+        .as_object_mut()
+        .unwrap()
+        .remove("applications");
+    assert!(driver_conflict(&mut s));
+    let source = json!({"id":"buffer","ref":"U1","revision":1,"pins":["1","2"]});
+    s.docs[0].file.data["objects"][0]["output_group_source"] = source;
+    assert!(!driver_conflict(&mut s));
+    let good = s.docs[0].file.data.clone();
+    for (key, val) in [
+        ("pins", json!(["1"])),
+        ("ref", json!("U2")),
+        ("revision", json!(2)),
+        ("id", json!("other")),
+    ] {
+        s.docs[0].file.data = good.clone();
+        s.docs[0].file.data["objects"][0]["output_group_source"][key] = val;
+        assert!(driver_conflict(&mut s));
+    }
+    s.docs[0].file.data = good;
+    s.docs[0].file.data["objects"][0]["pins"][0]["name"] = json!("different");
     assert!(driver_conflict(&mut s));
 }

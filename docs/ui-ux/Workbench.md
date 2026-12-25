@@ -15,7 +15,7 @@
 | 版本对比和整板三维干涉复核 | [PCBCraft-Review.figcraft](PCBCraft-Review.figcraft) | [画板](PCBCraft-Review.png) |
 | 模型覆盖、评审交接和菜单入口 | [PCBCraft-ModelReview.figcraft](PCBCraft-ModelReview.figcraft) | [画板](PCBCraft-ModelReview.png) |
 | 差分预览与成对绕障 | [PCBCraft-PairDetours.figcraft](PCBCraft-PairDetours.figcraft) | [画板](PCBCraft-PairDetours.png) |
-| 制造预检 | [PCBCraft-Manufacturing.figcraft](PCBCraft-Manufacturing.figcraft) | [画板](PCBCraft-Manufacturing.png) |
+| 制造预检 | [PCBCraft-Manufacturing.figcraft](PCBCraft-Manufacturing.figcraft) | [画板](PCBCraft-Manufacturing.png) · [制造文件的固定检查与紧凑布局](PCBCraft-Manufacturing-Checks.png) |
 | 钻孔到贴片开窗 | [PCBCraft-ViaMask.figcraft](PCBCraft-ViaMask.figcraft) | [画板](PCBCraft-ViaMask.png) |
 | 电路仿真 | [PCBCraft-Circuit.figcraft](PCBCraft-Circuit.figcraft) | [画板](PCBCraft-Circuit.png) |
 | 仿真诊断 | [PCBCraft-Circuit-Diagnostics.figcraft](PCBCraft-Circuit-Diagnostics.figcraft) | [画板](PCBCraft-Circuit-Diagnostics.png) |

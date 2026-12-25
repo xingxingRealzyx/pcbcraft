@@ -158,7 +158,7 @@ fn check_convergence(
     w: &Window,
     samples: &[Sample],
     blockers: &mut Vec<String>,
-) -> Result<(), String> {
+) -> Result<Option<Vec<Sample>>, String> {
     let level = &raw["project"]["mesh"];
     let c = &raw["convergence"];
     let Some(coarse) = previous(level)? else {
@@ -166,7 +166,7 @@ fn check_convergence(
             return Err("预览网格没有前一档，报告的收敛对照无效".into());
         }
         blockers.push("预览仅求解一档，尚未验证空间网格收敛".into());
-        return Ok(());
+        return Ok(None);
     };
     if c["fine_mesh"] != *level
         || c["coarse_mesh"] != coarse
@@ -207,7 +207,11 @@ fn check_convergence(
     {
         blockers.push("EMCraft 相邻网格或两档时域收敛检查未通过".into());
     }
-    Ok(())
+    let usable = c["temporal_ok"] == true
+        && c["coarse_converged"] == true
+        && coarse_tail < -40.
+        && geometry_ok(&c["coarse_geometry"]);
+    Ok(usable.then_some(lower))
 }
 
 fn pattern(f: &Value) -> Result<(), String> {
@@ -310,10 +314,7 @@ fn guidance(checks: &NumericalChecks, limits_met: bool) -> Value {
     json!({"action":action,"reason":reason,"usable_for_tuning":geometry && temporal && spatial==Some(true) && fields})
 }
 
-pub(super) fn assess(raw: &Value, config: &Value) -> Result<Value, String> {
-    let p = &raw["project"];
-    let (w, limits) = check_config(p, config)?;
-    let f = &raw["fields"];
+fn check_solver(raw: &Value) -> Result<(), String> {
     if raw["solver"] != "yee-fdtd-metal-cpml"
         || raw["version"].as_str().is_none_or(|s| s.trim().is_empty())
         || !grid_valid(&raw["grid"], &raw["steps"])
@@ -325,6 +326,14 @@ pub(super) fn assess(raw: &Value, config: &Value) -> Result<Value, String> {
     {
         return Err("EMCraft 报告缺少有效的板端求解器、版本、端口或网格信息".into());
     }
+    Ok(())
+}
+
+pub(super) fn assess(raw: &Value, config: &Value) -> Result<Value, String> {
+    let p = &raw["project"];
+    let (w, limits) = check_config(p, config)?;
+    let f = &raw["fields"];
+    check_solver(raw)?;
     let target =
         Sample::deserialize(&raw["target"]).map_err(|e| format!("EMCraft 目标频点无效 · {e}"))?;
     target.check(w.target_mhz, w.z0_ohm)?;
@@ -339,7 +348,8 @@ pub(super) fn assess(raw: &Value, config: &Value) -> Result<Value, String> {
         blockers.push("端口时域衰减尚未达到 −40 dB".into());
     }
 
-    check_convergence(raw, &w, &data, &mut blockers)?;
+    let coarse = check_convergence(raw, &w, &data, &mut blockers)?;
+    let convergence_checks = blockers.len();
     let mesh_convergence = raw["convergence"]
         .is_object()
         .then_some(blockers.is_empty());
@@ -372,6 +382,18 @@ pub(super) fn assess(raw: &Value, config: &Value) -> Result<Value, String> {
     if worst.s11_db > limits.max_s11_db {
         blockers.push("工作带内最差采样 S11 超出限值".into());
     }
+    // A distinct, opt-in design screen. Keep the strict spatial convergence
+    // verdict intact even if both validated sweeps satisfy the band limits.
+    let dual_grid=coarse.and_then(|lower|{
+        let points:Vec<_>=lower.iter().filter(|s|s.mhz>=start-1e-8 && s.mhz<=stop+1e-8).collect();
+        let high=points.iter().max_by(|a,b|a.s11_db.total_cmp(&b.s11_db))?;
+        let passed=geometry && temporal && fields && blockers.len()==convergence_checks
+            && points.len()>=3 && points.first()?.mhz<=start+1e-8 && points.last()?.mhz>=stop-1e-8
+            && high.s11_db<=limits.max_s11_db && worst.s11_db<=limits.max_s11_db;
+        Some(json!({"passed":passed,"coarse_band_points":points.len(),"coarse_worst_mhz":high.mhz,
+            "coarse_worst_s11_db":high.s11_db,"coarse_tail_db":raw["convergence"]["coarse_tail_db"],
+            "fine_worst_s11_db":worst.s11_db,"spatial_convergence":mesh_convergence,"production_qualified":false}))
+    });
     let checks = NumericalChecks {
         geometry,
         temporal,
@@ -388,7 +410,7 @@ pub(super) fn assess(raw: &Value, config: &Value) -> Result<Value, String> {
     Ok(json!({
         "status":if design_passed {"DESIGN_PASS"} else {"HOLD"},
         "screening_only":true,"blockers":blockers,"advisories":advisories,"guidance":decision,
-        "design_passed":design_passed, "physical_validation":"UNMEASURED",
+        "dual_grid":dual_grid,"design_passed":design_passed, "physical_validation":"UNMEASURED",
         "solver":raw["solver"],"version":raw["version"],"mesh":p["mesh"],"grid":raw["grid"],
         "geometry":raw["geometry"], "warnings":f["warnings"],
         "port_mm":w.port_mm,"reference_ohm":w.z0_ohm,

@@ -9,9 +9,12 @@ use std::collections::BTreeMap;
 mod antenna;
 mod compare;
 mod emcraft;
+mod iteration;
 mod requirements;
 mod rf;
 mod rf_model;
+#[cfg(test)]
+mod tests;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -32,6 +35,7 @@ struct Request {
     rf_cases: Vec<rf::Case>,
     #[serde(default)]
     antenna_designs: Vec<Value>,
+    antenna_acceptance: Option<antenna::Acceptance>,
     antenna_dir: Option<String>,
     expected_antenna_sha256: Option<String>,
     candidates: Option<Vec<compare::Candidate>>,
@@ -120,6 +124,12 @@ fn requirements(req: &Request) -> Result<Value, String> {
         antenna::validate(&req.antenna_designs, Some(req))?;
         plan["antenna_designs"] = json!(req.antenna_designs);
     }
+    if let Some(policy) = &req.antenna_acceptance {
+        if req.antenna_designs.is_empty() {
+            return Err("天线验收策略需要对应的设计工况".into());
+        }
+        plan["antenna_acceptance"] = json!(policy);
+    }
     if !req.rf_cases.is_empty() {
         plan["rf_cases"] = rf::cases(req)?;
     }
@@ -147,6 +157,9 @@ fn planned(policy: &Value, mode: &str, limit: &str) -> bool {
 }
 
 pub fn run(method: &str, mut params: Value) -> Result<Value, String> {
+    if method == "project.iterate" {
+        return iteration::run(params);
+    }
     antenna::expand(&mut params)?;
     if method == "project.antenna" {
         return antenna::run(params);
@@ -201,6 +214,9 @@ pub fn run(method: &str, mut params: Value) -> Result<Value, String> {
             return Err("制定计划不使用已有工程或指纹".into());
         }
         for (mode, limit) in MODES {
+            if mode == "thermal" && req.policy["thermal_advisory"] == true {
+                continue;
+            }
             if !planned(&req.policy, mode, limit) {
                 return Err(format!(
                     "请配置 {mode} 工况及显式硬限值 {limit}，差分 SI 还需 max_skew_ps"
@@ -430,6 +446,7 @@ fn verify(
     let mut inputs = json!({"plan":plan,"library":parts["sheet"]["library"],
         "effective_policy":task["policy"],"sheet_sha256":hash(&sch["data"])?,
         "board_sha256":task["source_sha256"],"sheet_revision":sch["revision"],"board_revision":pcb["revision"]});
+    inputs["design_lock_sha256"] = iteration::design_lock(sch, pcb, &nets)?.into();
     if let Some(comparison) = preview["manifest"].get("comparison") {
         inputs["comparison"] = comparison.clone();
     }
@@ -440,12 +457,7 @@ fn verify(
     inputs["rf_evidence_sha256"] = rf["evidence_sha256"].clone();
     report["obligations"] = scope;
     inputs["antenna_evidence_sha256"] = antenna["evidence_sha256"].clone();
-    if antenna["required"] == true || rf["required"] == true {
-        report["release_scope"] = json!("PROTOTYPE_ONLY");
-        report["physical_validation"] = json!("UNMEASURED");
-    }
-    report["antenna"] = antenna;
-    report["rf"] = rf;
+    record_scope(&mut report, req, baseline, antenna, rf);
     requirements::apply(req, requirement_review, &mut report, &mut inputs)?;
     apply_application_checks(application_audits, &mut report, &mut inputs)?;
     let fingerprint = hash(&json!([
@@ -464,10 +476,25 @@ fn verify(
     report["next_stage"] = report["blockers"][0].clone();
     report["fingerprint"] = json!(fingerprint);
     report["plan_sha256"] = json!(plan_sha256);
+    report["iteration"] = iteration::guidance(&report);
     if publish {
         publish_report(&mut s, req, &mut report, export, &preview)?;
     }
     Ok(report)
+}
+
+fn record_scope(report: &mut Value, req: &Request, baseline: &Value, antenna: Value, rf: Value) {
+    if antenna["required"] == true || rf["required"] == true {
+        report["release_scope"] = json!("PROTOTYPE_ONLY");
+        report["physical_validation"] = json!("UNMEASURED");
+    }
+    if req.policy["si_envelope"].is_object() {
+        report["release_scope"] = json!("PROTOTYPE_ONLY");
+        report["si_evidence"] = json!({"kind":"estimated_envelope","production_qualified":false,
+            "bounds":req.policy["si_envelope"],"cases":rows(&baseline["simulation"]["cases"]).iter().filter(|r|r["envelope"].is_object()).count()});
+    }
+    report["antenna"] = antenna;
+    report["rf"] = rf;
 }
 
 fn publish_report(
@@ -477,7 +504,8 @@ fn publish_report(
     mut export: Value,
     preview: &Value,
 ) -> Result<(), String> {
-    if report["passed"] != true
+    if !passed(report)
+        || req.expected_fingerprint.is_none()
         || req.expected_fingerprint.as_deref() != report["fingerprint"].as_str()
     {
         return Err(format!(
@@ -492,14 +520,41 @@ fn publish_report(
     Ok(())
 }
 
+// A review or an optimization opportunity is useful in an exploration task.
+// Neither is evidence that the operating point met the delivery target.
+fn satisfied(case: &Value) -> bool {
+    let metrics = rows(&case["metrics"]);
+    case["status"] == "satisfied"
+        && case["decision"] == "satisfied"
+        && !metrics.is_empty()
+        && metrics.iter().all(|m| m["status"] == "satisfied")
+        && (case["mode"] != "si"
+            || (case["envelope"]["passed"] == true
+                && case["envelope"]["production_qualified"] == false
+                && case["action"] == "verify_driver_before_production"
+                && case["driver"]["kind"] == "estimated"
+                && case["verdict"]["qualified"] == false
+                && case["verdict"]["nominal_passed"] == true
+                && rows(&case["envelope"]["corners"]).len() == 4
+                && rows(&case["envelope"]["corners"])
+                    .iter()
+                    .all(|r| r["passed"] == true))
+            || (case["verdict"]["level"] == "PASS"
+                && case["verdict"]["qualified"] == true
+                && case["action"] == "none"))
+}
+
 fn simulation_checks(task: &Value, scope: &Value, mut check: impl FnMut(&str, bool)) {
     let sim = &task["baseline"]["simulation"];
     let explicit = rows(&task["policy"]["simulations"]);
     for (mode, limit) in MODES {
-        let count = explicit
+        if mode == "thermal" && task["policy"]["thermal_advisory"] == true {
+            continue;
+        }
+        let names = explicit
             .iter()
             .filter(|c| c["params"]["mode"] == mode)
-            .count();
+            .map(|c| &c["name"]);
         let results: Vec<_> = rows(&sim["cases"])
             .iter()
             .filter(|c| c["mode"] == mode)
@@ -513,16 +568,12 @@ fn simulation_checks(task: &Value, scope: &Value, mut check: impl FnMut(&str, bo
             mode,
             !missing
                 && planned(&task["policy"], mode, limit)
-                && count == results.len()
-                && results.iter().all(|c| {
-                    let pass = c["status"] == "satisfied" && c["decision"] == "satisfied";
-                    let advisory = mode == "si"
-                        && c["decision"] == "warning"
-                        && c["verdict"]["level"] == "WARNING"
-                        && matches!(c["action"].as_str(), Some("review" | "optimize"))
-                        && c["verdict"]["skew_exceeded"] == false
-                        && matches!(c["status"].as_str(), Some("satisfied" | "failed"));
-                    (pass || advisory) && !rows(&c["metrics"]).is_empty()
+                && names.eq(results.iter().map(|c| &c["name"]))
+                && results.into_iter().all(|r| {
+                    satisfied(r)
+                        && (r.get("envelope").is_none()
+                            || task["policy"]["si_envelope"].is_object()
+                                && task["policy"]["si_envelope"] == r["envelope"]["bounds"])
                 }),
         );
     }
@@ -548,30 +599,62 @@ fn rule_changes(expected: &Value, actual: &Value) -> Vec<Value> {
         .collect()
 }
 
-fn mismatched_pins<'a>(req: &'a Request, pcb: &Value) -> Vec<(&'a String, &'a String)> {
+fn probe_matches(pcb: &Value, nets: &Value, pad: &str, net: &str) -> bool {
+    if nets["test_points"].get(pad).is_none_or(|v| v != net) {
+        return false;
+    }
+    let mut pads = rows(&pcb["data"]["objects"])
+        .iter()
+        .filter(|o| o["type"] == "pad" && o["name"] == pad);
+    pads.next().is_some_and(|o| {
+        o["net"] == net
+            && o["parent"].is_null()
+            && o["test_point"] == true
+            && o["mount"] == "smd"
+            && o["mask"] == true
+            && o["paste"] == false
+            && matches!(o["layer"].as_str(), Some("F.Cu" | "B.Cu"))
+            && ["w", "h"]
+                .iter()
+                .all(|k| o[*k].as_u64().is_some_and(|v| v > 0))
+    }) && pads.next().is_none()
+}
+
+fn mismatched_pins<'a>(
+    req: &'a Request,
+    pcb: &Value,
+    nets: &Value,
+) -> Vec<(&'a String, &'a String)> {
     req.required_pins
         .iter()
         .filter(|(pad, net)| {
-            !rows(&pcb["data"]["objects"]).iter().any(|o| {
-                o["type"] == "pad"
-                    && o["name"] == pad.as_str()
-                    && o["net"] == net.as_str()
-                    && o["parent"].is_string()
-            })
+            !probe_matches(pcb, nets, pad, net)
+                && !rows(&pcb["data"]["objects"]).iter().any(|o| {
+                    o["type"] == "pad"
+                        && o["name"] == pad.as_str()
+                        && o["net"] == net.as_str()
+                        && o["parent"].is_string()
+                        && nets["test_points"].get(pad.as_str()).is_none()
+                })
         })
         .collect()
 }
 
-fn missing_nets<'a>(req: &'a Request, nets: &Value, conn: &Value) -> Vec<&'a String> {
+fn missing_nets<'a>(req: &'a Request, pcb: &Value, nets: &Value, conn: &Value) -> Vec<&'a String> {
     req.required_nets
         .iter()
         .filter(|n| {
-            !rows(&nets["nets"])
+            !rows(&nets["nets"]).iter().any(|v| {
+                v["name"] == n.as_str()
+                    && (rows(&v["pins"]).len() >= 2
+                        || (rows(&v["pins"]).len() == 1
+                            && req
+                                .required_pins
+                                .iter()
+                                .any(|(pad, net)| net == *n && probe_matches(pcb, nets, pad, net))))
+            }) || !rows(&conn["nets"])
                 .iter()
-                .any(|v| v["name"] == n.as_str() && rows(&v["pins"]).len() >= 2)
-                || !rows(&conn["nets"])
-                    .iter()
-                    .any(|v| v["name"] == n.as_str() && v["component_count"] == 1)
+                .any(|v| v["name"] == n.as_str() && v["component_count"] == 1)
         })
         .collect()
 }
@@ -611,21 +694,28 @@ fn verification_checks(
     }
 }
 
-fn report_status(stages: &mut Value, passed: bool, warnings: bool) -> &'static str {
-    if warnings {
-        for key in ["si", "acceptance"] {
-            if stages[key] == "PASS" {
-                stages[key] = json!("WARNING");
-            }
-        }
-    }
-    if !passed {
-        "HOLD"
-    } else if warnings {
-        "WARNING"
-    } else {
-        "PASS"
-    }
+fn passed(report: &Value) -> bool {
+    report["passed"] == true && report["status"] == "PASS" && report["blockers"] == json!([])
+}
+
+// ERC and DRC valid only mean "no errors". Require the actual diagnostic
+// records too, even if a separate manufacturing preview is already clean.
+fn clean(report: &Value) -> bool {
+    report["valid"] == true
+        && report["diagnostics"]
+            .as_array()
+            .is_some_and(|items| items.iter().all(|issue| issue["severity"] == "info"))
+}
+
+fn task_satisfied(baseline: &Value) -> bool {
+    baseline["acceptance"]["satisfied"] == true
+        && baseline["acceptance"]["status"] == "satisfied"
+        && baseline["acceptance"]["requires_review"] == false
+        && baseline["acceptance"]["blockers"] == json!([])
+        && baseline["acceptance"]["geometric_pairs"] == json!([])
+        && baseline["simulation"]["inferred"] == false
+        && baseline["simulation"]["status"] == "satisfied"
+        && baseline["simulation"]["decision"] == "satisfied"
 }
 
 fn assess(req: &Request, evidence: &Evidence<'_>) -> Value {
@@ -645,8 +735,8 @@ fn assess(req: &Request, evidence: &Evidence<'_>) -> Value {
     } = evidence;
     let baseline = &task["baseline"];
 
-    let missing = missing_nets(req, nets, conn);
-    let mismatched_pins = mismatched_pins(req, pcb);
+    let missing = missing_nets(req, pcb, nets, conn);
+    let mismatched_pins = mismatched_pins(req, pcb, nets);
     let mut blockers = vec![];
     let mut stages = json!({});
     let mut check = |name: &str, ok: bool| {
@@ -670,7 +760,7 @@ fn assess(req: &Request, evidence: &Evidence<'_>) -> Value {
     );
     check(
         "schematic",
-        erc["valid"] == true
+        clean(erc)
             && erc["pin_count"].as_u64().unwrap_or(0) > 0
             && nets["valid"] == true
             && eco["changes"] == json!([])
@@ -683,7 +773,11 @@ fn assess(req: &Request, evidence: &Evidence<'_>) -> Value {
     );
     check(
         "layout_drc",
-        baseline["valid"] == true && baseline["pair_checks_complete"] == true,
+        clean(baseline) && baseline["pair_checks_complete"] == true,
+    );
+    check(
+        "routing_quality",
+        baseline["routing_quality"]["passed"] == true,
     );
     check(
         "routing",
@@ -698,21 +792,18 @@ fn assess(req: &Request, evidence: &Evidence<'_>) -> Value {
                 || baseline["copper_pour"]["reference_passed"] == true),
     );
     verification_checks(task, scope, antenna, rf, &mut check);
-    check(
-        "acceptance",
-        (baseline["acceptance"]["satisfied"] == true
-            || baseline["acceptance"]["status"] == "warning")
-            && rows(&baseline["acceptance"]["blockers"]).is_empty()
-            && rows(&baseline["acceptance"]["geometric_pairs"]).is_empty(),
-    );
+    check("acceptance", task_satisfied(baseline));
     check(
         "fabrication",
         preview["ready"] == true && preview["manifest"]["board_sha256"] == task["source_sha256"],
     );
 
     let warnings = simulation_warnings(baseline);
+    if task["policy"]["thermal_advisory"] == true {
+        stages["thermal"] = json!("ADVISORY");
+    }
     let passed = blockers.is_empty();
-    let status = report_status(&mut stages, passed, !warnings.is_empty());
+    let status = if passed { "PASS" } else { "HOLD" };
     json!({
         "format":"pcbcraft.project-verification/1", "passed":passed,
         "status":status, "stages":stages, "blockers":blockers, "simulation_warnings":warnings,
@@ -742,6 +833,7 @@ fn check_rules(
                 "decoupling",
                 "clock_nets",
                 "routing_style",
+                "routing_quality",
             ]
             .iter()
             .any(|key| current.get(key).is_some())

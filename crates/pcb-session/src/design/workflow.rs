@@ -35,6 +35,8 @@ enum Goal {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
+// Each switch is an independent opt-in on the versioned policy.
+#[allow(clippy::struct_excessive_bools)]
 struct Policy {
     #[serde(
         skip_serializing_if = "Option::is_none",
@@ -47,6 +49,10 @@ struct Policy {
     auto_si: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     simulations: Vec<Value>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    thermal_advisory: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    si_envelope: Option<simulation::Envelope>,
     movable: BTreeSet<String>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     follow_ground_pours: bool,
@@ -82,6 +88,8 @@ impl Default for Policy {
             aesthetic_tolerance: 1,
             auto_si: true,
             simulations: Vec::new(),
+            thermal_advisory: false,
+            si_envelope: None,
             movable: BTreeSet::new(),
             follow_ground_pours: false,
             copper_pour: None,
@@ -127,6 +135,20 @@ pub(super) struct Task {
 
 fn read_policy(raw: Value, data: Option<&Value>) -> Result<Policy> {
     let policy: Policy = serde_json::from_value(raw).map_err(|e| format!("任务策略无效：{e}"))?;
+    // A task can inherit the board brief or supply its own. Protect the
+    // stored hard limit even if an exploratory task omits that item.
+    if policy.thermal_advisory
+        && policy
+            .brief
+            .iter()
+            .chain(data.and_then(|d| d.get("design_brief")))
+            .any(|brief| {
+                let env = &brief["items"]["environment"];
+                env["state"] == "required" && env.get("max_temp_c").is_some()
+            })
+    {
+        return Err("environment.max_temp_c 为硬约束，不能启用 thermal_advisory".into());
+    }
     if !(2..=12).contains(&policy.min_candidates)
         || !(policy.min_candidates..=32).contains(&policy.max_iterations)
     {
@@ -139,6 +161,9 @@ fn read_policy(raw: Value, data: Option<&Value>) -> Result<Policy> {
         pours.validate(data)?;
     }
     simulation::validate(&policy.simulations)?;
+    if let Some(bounds) = &policy.si_envelope {
+        bounds.validate(&policy.simulations)?;
+    }
     distribution::validate(&policy, data)?;
     Ok(policy)
 }
@@ -411,7 +436,7 @@ impl Task {
     fn keep_baseline(&self) -> bool {
         !distribution::compare_only(&self.policy)
             && self.policy.goal == Goal::Sufficient
-            && acceptance::acceptable(&self.baseline)
+            && acceptance::stop_exploring(&self.baseline)
     }
 
     // Signal-only trials cannot add a missing zone, change its island policy,
@@ -556,7 +581,7 @@ impl Task {
         } else if self.keep_baseline() {
             actions = vec!["keep_baseline"];
             if self.baseline["acceptance"]["status"] == "warning" {
-                actions.push("review_simulation");
+                actions = vec!["review_simulation"];
                 "warning"
             } else {
                 "satisfied"

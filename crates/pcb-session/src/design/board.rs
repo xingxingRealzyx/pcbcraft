@@ -308,27 +308,32 @@ fn export_options(format: &str) -> Result<(&'static [&'static str], bool), Strin
     Ok((args, multiple))
 }
 
-fn native_output(
+fn blocking_issue(issue: &Value) -> bool {
+    issue["severity"] != "info"
+}
+
+// Manufacturing checks (including vendor-specific checks) may add findings
+// after routing_quality was computed. Never rely on DRC validity alone.
+fn manufacturing_ready(report: &Value) -> bool {
+    report["valid"] == true
+        && report["routing_quality"]["passed"] == true
+        && report["diagnostics"]
+            .as_array()
+            .is_some_and(|items| !items.iter().any(blocking_issue))
+}
+
+fn prepare_native_output(
     d: &Document,
-    p: &Value,
-    format: &str,
-    staged: &Path,
+    strict: bool,
+    manufacturing: bool,
     diagnostics: &mut Vec<Value>,
-) -> Result<Value, String> {
+) -> Result<Document, String> {
     let mut prepared = d.preview_copy();
     super::engineering::refill(&mut prepared.file.data)?;
-    let report = super::engineering::drc(&prepared)?;
-    let file = prepared.file;
-    diagnostics.extend(
-        report["diagnostics"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .cloned(),
-    );
-    if p["strict"] == true
+    let mut report = super::engineering::drc(&prepared)?;
+    if (strict || manufacturing)
         && (report["valid"] != true
-            || !file.data["objects"]
+            || !prepared.file.data["objects"]
                 .as_array()
                 .into_iter()
                 .flatten()
@@ -336,15 +341,49 @@ fn native_output(
     {
         return Err("制造检查未通过，请先处理 DRC 错误".into());
     }
-    let result = fabrication::export(&file, format, staged)?;
-    diagnostics.extend(
-        result["diagnostics"]
+    if manufacturing && !manufacturing_ready(&report) {
+        let issue = report["diagnostics"]
             .as_array()
-            .into_iter()
-            .flatten()
-            .cloned(),
-    );
-    Ok(result)
+            .and_then(|items| items.iter().find(|issue| blocking_issue(issue)));
+        let reason = issue
+            .and_then(|d| d["message"].as_str())
+            .unwrap_or("连通性检查未完成");
+        return Err(format!(
+            "布线验收未通过，已阻止制造输出。{reason}。请检查 board.routing_audit"
+        ));
+    }
+    diagnostics.append(report["diagnostics"].as_array_mut().ok_or("缺少检查结果")?);
+    Ok(prepared)
+}
+
+fn check_output(diagnostics: &[Value]) -> Result<(), String> {
+    if let Some(issue) = diagnostics.iter().find(|issue| blocking_issue(issue)) {
+        return Err(format!(
+            "制造输出未通过检查（{}）：{}",
+            issue["code"].as_str().unwrap_or("CAM"),
+            issue["message"].as_str().unwrap_or("请复核输出诊断")
+        ));
+    }
+    Ok(())
+}
+
+// Publish only after both the refilled input and generated files pass.
+fn publish_outputs(
+    outputs: &Path,
+    staged: &Path,
+    dest: &Path,
+    multiple: bool,
+) -> Result<Vec<PathBuf>, String> {
+    let names = produced_files(outputs)?;
+    if multiple {
+        super::publish_directory(outputs, dest)?;
+        return Ok(names.iter().map(|f| dest.join(f)).collect());
+    }
+    if names.len() != 1 || !staged.is_file() {
+        return Err("未在指定路径生成单个文件".into());
+    }
+    fs::hard_link(staged, dest).map_err(|e| format!("输出文件不能写入：{e}"))?;
+    Ok(vec![dest.to_owned()])
 }
 
 fn export(d: &Document, p: &Value) -> Result<Value, String> {
@@ -369,12 +408,26 @@ fn export(d: &Document, p: &Value) -> Result<Value, String> {
     let local = origin.is_none()
         && matches!(format, "gerber" | "drill" | "position" | "svg" | "step")
         && p["engine"] != "kicad-cli";
+    // A different exporter must read the same refilled, inspected snapshot.
+    // Imported sources and draft visualizations keep their own export policy.
+    let manufacturing =
+        d.kicad_source.is_none() && matches!(format, "gerber" | "drill" | "position");
+    let prepared;
+    let file = if manufacturing || (local && format == "step") {
+        prepared = prepare_native_output(d, p["strict"] == true, manufacturing, &mut diagnostics)?;
+        &prepared.file
+    } else {
+        &d.file
+    };
     let board = if local {
         &source
     } else if let Some(path) = &origin {
         path
     } else {
-        diagnostics = native::write_source(&d.file, &source, format)?;
+        diagnostics.extend(native::write_source(file, &source, format)?);
+        if manufacturing {
+            check_output(&diagnostics)?;
+        }
         &source
     };
     let outputs = tmp.path().join("output");
@@ -393,7 +446,13 @@ fn export(d: &Document, p: &Value) -> Result<Value, String> {
             .map_err(|e| e.to_string())?;
         String::new()
     } else if local {
-        details = native_output(d, p, format, &staged, &mut diagnostics)?;
+        details = fabrication::export(file, format, &staged)?;
+        if let Some(items) = details["diagnostics"].as_array_mut() {
+            if manufacturing {
+                check_output(items)?;
+            }
+            diagnostics.append(items);
+        }
         details["log"].as_str().unwrap_or_default().to_string()
     } else if format == "kicad" {
         fs::copy(board, &staged).map_err(|e| e.to_string())?;
@@ -413,17 +472,7 @@ fn export(d: &Document, p: &Value) -> Result<Value, String> {
         run(&args, board, &staged, project)?
     };
     checked_source(d)?;
-    let names = produced_files(&outputs)?;
-    let files: Vec<PathBuf> = if multiple {
-        super::publish_directory(&outputs, &dest)?;
-        names.iter().map(|f| dest.join(f)).collect()
-    } else {
-        if names.len() != 1 || !staged.is_file() {
-            return Err("KiCad 未在指定路径生成单个文件".into());
-        }
-        fs::hard_link(&staged, &dest).map_err(|e| format!("输出文件不能写入：{e}"))?;
-        vec![dest.clone()]
-    };
+    let files = publish_outputs(&outputs, &staged, &dest, multiple)?;
     let engine = if local || format == "kicad" {
         "pcbcraft"
     } else {

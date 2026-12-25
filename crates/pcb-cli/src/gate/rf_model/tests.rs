@@ -1,4 +1,4 @@
-use super::{Value, export, json};
+use super::{Value, artwork, clip, export, json};
 
 // Coordinates straddle zero; the two triangles have opposite winding. The
 // vertical probe straddles their diagonal. Board translation and winding
@@ -135,4 +135,16 @@ fn fail_closed_on_unrepresented_copper() {
         .unwrap()
         .push(json!({"type":"text","layer":"F.Cu"}));
     assert!(export(&board, &case).is_err());
+}
+
+#[test]
+fn rotated_polygon_land_uses_real_copper_for_rf_clearance() {
+    let mut pad = json!({"type":"pad","shape":"polygon","mount":"smd","rotation":90,
+        "x":100,"y":200,"w":40,"h":20,"polygon_nm":[[-20,-10],[20,-10],[20,0],[10,10],[-20,10]]});
+    let copper = artwork::land(&pad).unwrap();
+    assert_eq!(copper.len(), 5);
+    assert!(copper.contains(&clip::Point64::new(90, 210)));
+    assert!(!copper.contains(&clip::Point64::new(90, 220)));
+    pad["w"] = json!(41);
+    assert!(artwork::land(&pad).is_err());
 }

@@ -167,6 +167,24 @@ fn routed() -> DesignSession {
 }
 
 #[test]
+fn projection_warning_holds_manufacturing_before_invoking_an_external_exporter() {
+    let mut s = routed();
+    call(&mut s, "board.teardrops", json!({"length":800_000}));
+    let dir = tempfile::tempdir().unwrap();
+    let dest = dir.path().join("fab");
+    let err = s
+        .request(
+            "board.export",
+            json!({
+                "format":"gerber","engine":"kicad-cli","path":dest
+            }),
+        )
+        .unwrap_err();
+    assert!(err.contains("TEARDROP_COMPATIBILITY"), "{err}");
+    assert!(!dest.exists());
+}
+
+#[test]
 fn teardrops_are_real_derived_copper_and_do_not_replace_a_plane() {
     let mut s = routed();
     let old = data(&mut s);

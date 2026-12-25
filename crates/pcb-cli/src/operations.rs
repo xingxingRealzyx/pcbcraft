@@ -143,37 +143,43 @@ fn describe_project(mut define: impl FnMut(&str, &str, &str, &str)) {
     define(
         "project.plan",
         "read",
-        "objective layer_count required_nets policy routing_rules? exempt_layers? required_pins? manufacturing? antenna_designs? rf_cases?",
+        "objective layer_count required_nets policy routing_rules? exempt_layers? required_pins? manufacturing? antenna_acceptance? antenna_designs? rf_cases?",
         "从需求推导验证任务，校验覆铜、内置仿真及射频工况，冻结计划指纹",
     );
     define(
         "project.antenna",
         "export",
-        "antenna_designs antenna_dir expected_antenna_sha256? mesh_only? origin_nm?",
+        "antenna_designs antenna_dir antenna_acceptance? expected_antenna_sha256? mesh_only? origin_nm?",
         "布局前生成并比较 EMCraft 天线方案，给出满足限值的设计与净空条件",
     );
     define(
         "project.simulate",
         "export",
-        "path objective layer_count required_nets policy routing_rules? exempt_layers? required_pins? manufacturing? antenna_designs? rf_cases? expected_plan_sha256 evidence_dir",
+        "path objective layer_count required_nets policy routing_rules? exempt_layers? required_pins? manufacturing? antenna_acceptance? antenna_designs? rf_cases? expected_plan_sha256 evidence_dir",
         "从已保存工程生成天线模型，在本机运行 EMCraft，将原始报告写入新目录",
     );
     define(
         "project.compare",
         "read",
-        "objective layer_count required_nets policy routing_rules? exempt_layers? required_pins? manufacturing? antenna_designs? rf_cases? antenna_dir? expected_antenna_sha256? expected_plan_sha256 candidates",
+        "objective layer_count required_nets policy routing_rules? exempt_layers? required_pins? manufacturing? antenna_acceptance? antenna_designs? rf_cases? antenna_dir? expected_antenna_sha256? expected_plan_sha256 candidates",
         "按同一冻结计划独立重验多个已保存方案，保留达标基线或比较合格候选的外观",
     );
     define(
         "project.verify",
         "read",
-        "path objective layer_count required_nets policy routing_rules? exempt_layers? required_pins? manufacturing? antenna_designs? rf_cases? antenna_dir? expected_antenna_sha256? evidence_dir? expected_evidence_sha256? previous_manifest? requirement_evidence? expected_plan_sha256?",
+        "path objective layer_count required_nets policy routing_rules? exempt_layers? required_pins? manufacturing? antenna_acceptance? antenna_designs? rf_cases? antenna_dir? expected_antenna_sha256? evidence_dir? expected_evidence_sha256? previous_manifest? requirement_evidence? expected_plan_sha256?",
         "离线复核已保存的单板工程，缺少硬性证据返回 HOLD",
+    );
+    define(
+        "project.iterate",
+        "export",
+        "path work_dir attempts? objective layer_count required_nets policy routing_rules? exempt_layers? required_pins? manufacturing? antenna_acceptance? antenna_designs? rf_cases? antenna_dir? expected_antenna_sha256? evidence_dir? expected_evidence_sha256? previous_manifest? requirement_evidence? expected_plan_sha256",
+        "在独立目录迭代修复并逐轮重验，回退退化方案，未通过不得交付",
     );
     define(
         "project.publish",
         "export",
-        "path objective layer_count required_nets policy routing_rules? exempt_layers? required_pins? manufacturing? antenna_designs? rf_cases? antenna_dir? expected_antenna_sha256? evidence_dir? expected_evidence_sha256? previous_manifest? requirement_evidence? expected_plan_sha256 expected_fingerprint destination",
+        "path objective layer_count required_nets policy routing_rules? exempt_layers? required_pins? manufacturing? antenna_acceptance? antenna_designs? rf_cases? antenna_dir? expected_antenna_sha256? evidence_dir? expected_evidence_sha256? previous_manifest? requirement_evidence? expected_plan_sha256 expected_fingerprint destination",
         "重验通过并匹配评审指纹后，将制造包写入新目录",
     );
     define(

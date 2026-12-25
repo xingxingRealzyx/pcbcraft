@@ -44,9 +44,11 @@ fn board() -> DesignSession {
     );
     s
 }
+// Isolate the SI margin fixture from geometric failures. The separate
+// zero-allowance tests below use exactly the same copper and endpoints.
 fn policy(target: f64, limit: f64) -> Value {
     json!({"movable":[],"aesthetic_target":0,
-        "differential_pairs":[{"name":"link","positive":"A","negative":"B","max_gap":250_000}],
+        "differential_pairs":[{"name":"link","positive":"A","negative":"B","max_gap":250_000,"max_uncoupled":12_000_000}],
         "simulations":[{"name":"receiver","params":{"mode":"si",
         "signal_net":"A","from_pad":"A-in","to_pad":"A-out",
         "negative_net":"B","negative_from_pad":"B-in","negative_to_pad":"B-out",
@@ -72,7 +74,7 @@ fn adopt(task: &Value) -> Value {
 }
 
 #[test]
-fn qualified_baseline_stops_with_advisories_and_cannot_be_replaced() {
+fn qualified_clean_baseline_stops_and_cannot_be_replaced() {
     let mut s = board();
     let before = call(&mut s, "document.get", json!({}));
     let task = call(&mut s, "task.auto", json!({"policy":policy(50.,100.)}));
@@ -84,13 +86,7 @@ fn qualified_baseline_stops_with_advisories_and_cannot_be_replaced() {
     assert_eq!(task["search"]["attempted"], 0);
     assert_eq!(task["search"]["stop_reason"], "satisfied");
     assert_eq!(task["next_actions"], json!(["keep_baseline"]));
-    assert!(
-        task["baseline"]["diagnostics"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|d| d["code"] == "PAIR_UNCOUPLED")
-    );
+    assert_eq!(task["baseline"]["routing_quality"]["passed"], true);
     let state = call(&mut s, "task.trial", patch(&task, 0));
     assert_eq!(state["candidates"][0]["comparison"]["improved"], false);
     let review = call(&mut s, "task.review", json!({"task_id":task["task_id"]}));
@@ -262,13 +258,10 @@ fn estimated_overshoot_does_not_trigger_a_reroute_or_a_verified_pass() {
     assert_eq!(baseline["simulation"]["status"], "failed");
     assert_eq!(baseline["simulation"]["decision"], "warning");
     assert_eq!(baseline["acceptance"]["satisfied"], false);
-    assert_eq!(baseline["acceptance"]["eligible"], true);
+    assert_eq!(baseline["acceptance"]["eligible"], false);
     assert_eq!(task["stage"], "warning");
     assert_eq!(task["search"]["attempted"], 0);
-    assert_eq!(
-        task["next_actions"],
-        json!(["keep_baseline", "review_simulation"])
-    );
+    assert_eq!(task["next_actions"], json!(["review_simulation"]));
 }
 
 // Same high-impedance receiver and 10-ohm stimulus in both trials. Only the
@@ -362,4 +355,28 @@ fn explicit_pair_skew_blocks_even_with_an_estimated_overshoot() {
     assert_eq!(case["decision"], "failed");
     assert_eq!(b["acceptance"]["eligible"], false);
     assert!(!b["acceptance"]["blockers"].as_array().unwrap().is_empty());
+}
+
+#[test]
+fn missing_breakout_budget_must_not_make_a_warning_acceptable() {
+    for goal in ["sufficient", "optimize"] {
+        let mut s = board();
+        let mut p = policy(50., 100.);
+        p["goal"] = json!(goal);
+        p["differential_pairs"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("max_uncoupled");
+        let task = create(&mut s, &p);
+        let b = &task["baseline"];
+        assert_eq!(b["valid"], true);
+        assert_eq!(b["fully_connected"], true);
+        assert_eq!(b["simulation"]["status"], "satisfied");
+        assert_eq!(b["routing_quality"]["by_code"]["PAIR_UNCOUPLED"], 2);
+        assert_eq!(b["acceptance"]["satisfied"], false);
+        assert_eq!(b["acceptance"]["eligible"], false);
+        assert_eq!(task["stage"], "explore");
+        let trial = call(&mut s, "task.trial", patch(&task, 0));
+        assert_eq!(trial["candidates"][0]["comparison"]["eligible"], false);
+    }
 }

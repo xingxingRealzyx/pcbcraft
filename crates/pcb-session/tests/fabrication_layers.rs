@@ -148,6 +148,16 @@ fn drill_groups_flash_only_spanned_planes_and_step_uses_actual_depths() {
     for n in [4, 64] {
         let mut s = board(n);
         add_vias(&mut s, n);
+        // Connect adjacent vias on their common layer before producing NC files.
+        run(
+            &mut s,
+            "object.add_many",
+            json!({"objects":[
+                {"type":"track","net":"A","layer":"In1.Cu","x":3_000_000,"y":0,"x2":4_000_000,"y2":0,"width":200_000},
+                {"type":"track","net":"A","layer":layer(n - 2, n),"x":4_000_000,"y":0,"x2":5_000_000,"y2":0,"width":200_000},
+                {"type":"track","net":"A","layer":"B.Cu","x":5_000_000,"y":0,"x2":6_000_000,"y2":0,"width":200_000}
+            ]}),
+        );
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path().join("package");
         let drills = plot(&mut s, "drill", &dir);
@@ -316,10 +326,21 @@ fn inner_plane_pours_empty_planes_and_outer_only_lands_remain_distinct() {
         json!({"net":"A","layer":"In62.Cu"}),
     );
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("gerber");
-    let result = plot(&mut session, "gerber", &dir);
-    assert_eq!(result["copper_layers"].as_array().unwrap().len(), 64);
-    let image = |key: &str| fs::read_to_string(dir.join(format!("Board-{key}_Cu.gbr"))).unwrap();
+    // This fixture deliberately omits the inner annulus. Inspect the staged
+    // plots while the isolated plane prevents a manufacturing release.
+    let result = run(
+        &mut session,
+        "board.export",
+        json!({"format":"release","preview":true,"block_warnings":false}),
+    );
+    assert_eq!(result["ready"], false);
+    assert_eq!(result["manifest"]["inspection"]["unconnected_count"], 1);
+    assert_eq!(result["manifest"]["stackup"]["layer_count"], 64);
+    let image = |key: &str| {
+        result["plots"][format!("Board-{key}_Cu.gbr")]
+            .as_str()
+            .unwrap()
+    };
     for key in ["F", "B"] {
         assert!(image(key).contains("X4000000Y0D03*"));
     }

@@ -61,7 +61,7 @@ pcb board analysis --open Core8.PcbDoc --layer In1.Cu --reference-layer In2.Cu -
 
 在板级仿真中打开「覆盖缺项」，核实未计算网络，补录未知负载与器件耗散功率及来源。两次求解后进入「工况对比」查看板图与输入摘要。相同坐标范围及网格的热图共用温标和探针。每个已保存板图按路径在本机保留最近四次结果，合计超过 24 MiB、存储不可用或未保存时提示仅在当前会话可用。重开后的历史快照仅用于比对，应用优化前应在当前板图复算。
 
-原生板在「制造输出与规则检查」运行预检，核对 Gerber、钻孔、钢网、贴装及物料清单。预检在临时副本中重铺、检查并生成文件，按实际图层和器件决定文件数。图层查看器回读本机生成的 Gerber 和 Excellon，预览数据上限共 16 MiB。预检不会在交付目录生成文件。错误始终阻止交付，警告默认阻止交付，改变策略后须重新预检。检查通过后才可生成交付包，程序会重新生成文件并核对摘要，再写入新子目录。文件格式标记和 SHA-256 校验不能代替工厂工艺复核及签发。
+原生板在「制造输出与规则检查」运行预检，核对 Gerber、钻孔、钢网、贴装及物料清单。预检在临时副本中重铺、检查并生成文件，按实际图层和器件决定文件数。图层查看器回读本机生成的 Gerber 和 Excellon，预览数据上限共 16 MiB。预检不会在交付目录生成文件。错误和警告均阻止交付，变更后须重新预检。检查通过后才可生成交付包，程序会重新生成文件并核对摘要，再写入新子目录。文件格式标记和 SHA-256 校验不能代替工厂工艺复核及签发。
 
 带[独立钢网开窗](native-library.md)的封装会随放置位置和角度更新，换面时钢网和焊盘同步换层。每个开窗在对应的 `Board-F_Paste.gbr` 或 `Board-B_Paste.gbr` 中单独输出为 `G36` 至 `G37` 区域。焊盘扩展量只作用于自动开窗。制造预检时请核对分窗间隙、凹角和面别。旋转量化后轮廓退化或越界会阻止出图。
 
@@ -84,7 +84,7 @@ JSON
 
 在原理图选中占位实例后，从检查器选择「补绑定模型」。确认预览才会写入。对已绑定器件使用「替代料复核」时，若既有引脚的编号或位置改变，须先在原理图处理连接。
 
-在集成客户端中传入 document_id 和 expected_revision。工程命令支持 preview 试算，成功后再以原修订提交。失败不会写入文档。制造单项输出使用 board.export 的 strict=true。使用方法和桌面会话权限见 [CLI 操作说明](../AGENT.md)。
+在集成客户端中传入 document_id 和 expected_revision。工程命令支持 preview 试算，成功后再以原修订提交。失败不会写入文档。原生 Gerber、钻孔和贴片坐标的单项输出同样复核重铺后的板图和输出诊断，`strict=false` 无法跳过。STEP 保留可选检查。使用方法和桌面会话权限见 [CLI 操作说明](../AGENT.md)。
 
 | 命令 | 用途与边界 |
 |---|---|
@@ -116,7 +116,7 @@ JSON
 
 在原生板上选择[嘉立创配置](manufacturing.md)可生成 RS-274X 制板压缩包、可选 BOM/CPL 和装配图。指定 `previous_manifest` 可比较交付物及压缩包内图层。通用配置保留原有 X2 输出。
 
-调用 `board.export` 并指定 `format="release"`、`preview=true` 和布尔值 `block_warnings`。在回复中检查 `ready`、`manifest.inspection` 和 `manifest.items`。正式输出时传入相同格式、文档、修订及警告策略，设置 `preview=false`，并提供预检返回的 `preview_sha256` 及尚不存在的目标目录 `path`。若内容、策略或修订发生变化，重新预检。成功后 `files` 列出交付路径，目录内的 `manifest.json` 记录各文件校验值。
+调用 `board.export` 并指定 `format="release"`、`preview=true` 和 `block_warnings=true`。旧调用传入的布尔值记在 `manifest.requested_block_warnings`，生效的 `manifest.block_warnings` 始终为真。在回复中检查 `ready`、`manifest.inspection` 和 `manifest.items`。正式输出时传入相同格式、文档、修订及警告策略，设置 `preview=false`，并提供预检返回的 `preview_sha256` 及尚不存在的目标目录 `path`。若内容、策略或修订发生变化，重新预检。成功后 `files` 列出交付路径，目录内的 `manifest.json` 记录各文件校验值。
 
 ## 验证范围
 

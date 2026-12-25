@@ -30,7 +30,7 @@
 }
 ```
 
-未配置的检查默认关闭。每个网络最多匹配一组 `overrides`，只覆盖显式给出的字段。`board.rules_report` 返回选定网络实际生效的 `routing_style`。严重性默认为 `error`，新增错误阻止交互布线、推挤、拖动和批量布线。网格自动布线按待连接端点逐项检查并记录失败原因。`warning` 保留诊断，制造发布仍遵循项目对警告的要求。低层对象编辑允许暂存未完成的设计，重新执行 DRC 可检查整板。
+未配置的检查默认关闭。每个网络最多匹配一组 `overrides`，只覆盖显式给出的字段。`board.rules_report` 返回选定网络实际生效的 `routing_style`。严重性默认为 `error`，新增错误阻止交互布线、推挤、拖动和批量布线。网格自动布线按待连接端点逐项检查并记录失败原因。`warning` 保留诊断，按[布线质量验收](routing-workbench.md#布线质量验收)阻止交付。低层对象编辑允许暂存未完成的设计，重新执行 DRC 可检查整板。
 
 | 检查项 | 配置与测量方法 | 诊断码 |
 |---|---|---|
@@ -63,7 +63,7 @@ pcb board beautify --open "$board" --net STATUS --preview true --result preview.
 pcb board optimize-topology --open "$board" --nets '["STATUS","LED"]' --preview true
 ```
 
-- `routing-report` 返回风格检查和几何统计。`routing-audit` 额外运行整板 DRC、连通性检查和参考铜投影分析。`net` 与 `nets` 二选一，省略时显示所有有名网络。筛选只影响 `nets` 明细，顶层 `valid` 始终表示本次检查范围内整板没有错误。脚本应单独读取 `diagnostics`、`waived` 与工况结果。
+- `routing-report` 返回风格检查和几何统计。`routing-audit` 额外运行整板 DRC、连通性检查和参考铜投影分析。`net` 与 `nets` 二选一，省略时显示所有有名网络。筛选只影响 `nets` 明细，风格报告的 `valid` 表示没有风格错误。布线复核的 `valid` 要求整板连通且没有错误或警告。脚本应单独读取 `diagnostics`、`waived` 与工况结果。
 - `nets[].length_nm` 按同层共线区间去重，`width_histogram` 汇总原始图元，重复铜段在两处的处理不同。`segments` 给出可定位的 `object_id`、`layer`、`width_nm`、`start_nm`、`end_nm`。同一 `walk_index` 的线段按实际连接顺序排列。焊盘、明确分支、过孔和断点会分段。`paths` 再跨过可确定进出方向的过孔，`detour_ratio` 取有定义的最大值。
 - `vias` 覆盖所有过孔及其跨层范围，`transitions` 只列具有唯一进出线的换层点。`width_change_count` 包含这些换层点的宽度变化。`bend_count` 只统计同层连续直线转角。导入的曲线附带 `curve_count` 和已有离散点，角度及平行间距分析只支持直线。复杂网络的中心线统计无法代替接触图连通检查，调时与信号质量应使用明确端点的时延和仿真结果。
 - `reference_gaps` 列出投影到参考层时缺铜的线段位置，优先选取差分对的 `reference_net`，其余默认 GND。投影数据用于定位和比较，无法证明真实电流回路满足要求。未设置参考层时也须查看 `plane_missing`。

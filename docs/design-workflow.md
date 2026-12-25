@@ -71,6 +71,41 @@ pcb project plan --params @trial-plan.json --result draft-plan.json
 
 仅为含 `note` 的类别附 `reviews`，没有文字复核时省略。仅在存在预算时附报价。若预览产生制板压缩包，必须附相同包指纹。报价和人工意见均来自外部，需审查出处与有效期。PCBCraft 校验计划、板图、包摘要、数量、币种和总额，不向板厂发送文件，也无法鉴别第三方报价或人工签字的真实性。报价变化会使上次发布指纹失效。不同网页、助手、券后价分开记录，不使用无资格领取的优惠或不匹配工艺的报价。
 
+## 迭代复验
+
+`project.verify` 的 `iteration` 给出后续动作、未通过阶段、布线问题计数、缺测项和仿真限值。收到 HOLD 后，先保留源工程，按冻结的计划在副本上修复。
+
+```sh
+pcb project iterate --params @requirements.json --path board --expected-plan-sha256 "$PLAN_SHA" --work-dir rework-01 --result iterations.json
+```
+
+工作目录必须在原工程之外且尚不存在。程序先读回原板，再执行清理和重铺，调用原生布局布线搜索和评审。只有评审推荐的方案才能在自动搜索中落盘。每个新工程独立打开并重新运行整板验收，产生 `review-00.json` 等记录。默认在有进展时继续下一轮，整板通过、策略停滞或达到 `policy.max_iterations` 时结束本批。单次搜索仍受原生任务的候选预算限制。
+
+需要手动修改器件位置、修正支路或补充证据时，把以下字段加入本次调用参数。它们不属于冻结的需求文件。
+
+```json
+{
+  "work_dir": "rework-02",
+  "attempts": [
+    {"kind": "candidate", "path": "rerouted-board"},
+    {"kind": "cleanup"},
+    {"kind": "search"}
+  ]
+}
+```
+
+显式列表按顺序执行。候选必须保持设计标识、逻辑引脚连接、器件及装配选择、层叠、板框、已锁定几何和规则。改动这些设计输入时须将变更单独复核后建立新基线。报价、文字复核、整板射频证据随对应候选提交，禁止沿用另一版板图的证据。既有通过项退化、仿真测量缺失或未取得进展时回退。核对 `history`、`retained_round` 与保留轮的诊断，继续下一批。只有整板通过才给出 `verified_path`。任何 HOLD 都返回非零退出码，不创建制造包。
+
+### 设计筛查与量产证据
+
+默认策略保持严格。用户明确同意后将相应选项写入新计划，重新冻结并进行全量复验。所有估算、缺测和超限原始值保留在报告里。
+
+- `policy.thermal_advisory=true` 使热工况只作参考，存在硬性环境温度上限时拒绝启用。
+- `policy.si_envelope={"source_tolerance_pct":10,"load_tolerance_pct":20}` 在标称值外计算源阻抗上下界与负载电容上下界的四种组合。支路电容随负载同比变化。限值、目标、偏斜、支路覆盖和明确的接收端要求仍生效。缺测、敏感参考面改变判定或任一边界超标仍拦截。估计结果保留原始 `verdict.qualified=false`，不得称为实测或量产验证。
+- 顶层 `antenna_acceptance="dual_grid_design"` 要求独立 EMCraft 的两档相邻网格在工作带内所有采样点达到限值，覆盖边界，几何检查有效，时域收敛，实板铜几何及净空与方案匹配。仍保留独立的空间收敛结果和量产前实测要求。单档预览、无效时域数据或任一档超标不能通过。
+
+裸铜探针使用已连接的原理图标签字段 `test_point` 对应 `required_pins` 内的唯一板端焊盘名。板端需显式 `test_point=true`，外层贴片、阻焊开窗、无锡膏，无父封装。无器件引脚、同名悬浮标签或未连通网络均不能通过。独立元件的并联输出声明 `output_group_source` 指定正式应用的 `id`、`revision`、`ref` 和有序 `pins`。ERC 重新解析已审核库，核对物料、模型、同名物理端子和实际网络，保留独立输出短接诊断。
+
 ## 整板验收
 
 `project.plan` 会列出 `coverage`、`missing_antenna_designs` 与 `obligations`。设计板载天线时，先[用独立 EMCraft 比较天线方案](verification-tasks.md)，再按选定几何布局。核验与发布会比对实际设计条件。整板场解可单独选用。下例适用于无需外部仿真的项目。
@@ -86,10 +121,10 @@ plan=$(jq -er .plan_sha256 plan.json)
 # 3. 从已保存工程重新验收。HOLD 时仍可读取报告，单次命令返回非零
 pcb project verify --path project --params @requirements.json \
   --expected-plan-sha256 "$plan" --result review.json
-jq '{status,stages,blockers,simulation_warnings,missing_or_disconnected_nets,mismatched_pins,copper:.baseline.copper_pour}' review.json
+jq '{status,stages,blockers,routing_quality:.baseline.routing_quality,simulation_warnings,missing_or_disconnected_nets,mismatched_pins,copper:.baseline.copper_pour}' review.json
 
 # 4. 仅在完成评审、确需输出时执行。输出到新目录
-if jq -e '.passed == true' review.json >/dev/null; then
+if jq -e '.status == "PASS" and .passed == true and .blockers == []' review.json >/dev/null; then
   pcb project publish --path project --params @requirements.json \
     --expected-plan-sha256 "$plan" --expected-fingerprint "$(jq -er .fingerprint review.json)" \
     --destination release
@@ -97,7 +132,7 @@ fi
 ```
 
 - `project.plan` 在没有板图时检查计划格式、偶数层叠层、覆铜、各仿真工况和硬限值。返回 `PLANNED` 只说明计划成立。计划指纹覆盖所有传入要求，不能替代签名或审批。保留最初的指纹，避免以修改后的计划自行覆盖原依据。
-- `project.verify` 逐项返回 `stages`。`stages.parts` 核对自有库及图板位号、器件值、模型指纹和实际引脚、焊盘。报告中的 `parts.sheet` 和 `parts.board` 可按位号追溯。已保存图纸需通过 ERC、网表、ECO，指定网络需有至少两个引脚且连通。可用 `required_pins` 指定物理焊盘名与网络。验收还检查板层数、厚度、DRC、飞线、覆铜、所有显式工况、差分 SI 覆盖、布局目标和严格的制造包预览。必测项缺失或制造警告会阻止发布。若仅有待复核的 SI 工况，整板返回 `status=WARNING` 和 `passed=true`，评审时应查看 `simulation_warnings`。其余硬性条件不通过时仍返回 `HOLD`。单独盘点旧板可以省略计划指纹，此时 `stages.plan` 和总结果均为 `HOLD`。在批处理中使用 `"expect":{"/passed":true}` 与 `--fail-fast` 阻断后续命令。
+- `project.verify` 逐项返回 `stages`。`stages.parts` 核对自有库及图板位号、器件值、模型指纹和实际引脚、焊盘。报告中的 `parts.sheet` 和 `parts.board` 可按位号追溯。已保存图纸需通过 ERC、网表、ECO，指定网络需有至少两个引脚且连通。可用 `required_pins` 指定物理焊盘名与网络。验收还检查板层数、厚度、DRC、飞线、覆铜、所有显式工况、差分 SI 覆盖、布局目标和严格的制造包预览。连通情况见 `stages.routing`，另查 `stages.routing_quality` 和 `baseline.routing_quality.by_code`。ERC、DRC 或制造检查存在错误或警告，必测项缺失、未收敛、超限或仍需复核时，整板返回 `HOLD`，不交付。检查 `simulation_warnings` 中的待核实输入。仅 `PASS` 且无阻断项、指纹一致的方案可发布。软偏好留在 `requirement_review.warnings` 供排序，选填热源缺项单列。单独盘点旧板可以省略计划指纹，此时 `stages.plan` 和总结果均为 `HOLD`。在批处理中使用 `"expect":{"/passed":true}` 与 `--fail-fast` 阻断后续命令。
 - `project.publish` 需要原计划和评审两个指纹。重新载入工程、重算全部证据及输出摘要，通过后才在同一会话用最新预览写包。任一要求变化、当前检查不合格、旧报告或目标已存在均阻断。普通 `board.export` 仍用于手工检查，不授予 AI 整板发布结论。
 - 目标板厂为嘉立创时，在计划顶层声明 [manufacturing](manufacturing.md#ai-整板验收)。验收与发布可用同一份 `previous_manifest` 比对上版，制造警告或旧清单被更改都会阻止发布。
 
@@ -179,11 +214,11 @@ cargo run -p pcb-cli -- design --batch --fail-fast < docs/design-margin.ndjson
 
 - 每个评审结果含 `simulation.cases`、`aesthetics` 和 `acceptance`。用 `metrics[].value/target/limit` 查看仿真值、目标、限值，`blockers` 与 `reasons` 解释拦截和待复核项。只有设定过的工况经过筛查。近场估算不覆盖 EMC 认证，未建模热源见 `unmodeled`，SI 模型也不计算参考铜缺口的完整电磁影响。
 - `simulation.status`、`counts` 和单项 `status` 保留标称数值结果。`simulation.decision`、`decision_counts` 和单项 `decision` 给出验收结论。对照[驱动与参考面可信度](simulation.md#驱动与参考面可信度)检查每项 SI 的 `verdict`。存在来源不明确的驱动时，即使数值达标也要复核。差分偏斜超限、明确收紧的目标未达到、无法求解及覆盖不全仍会阻断。
-- 逐项读取 `simulation.cases[].action`。显式收紧的目标未达到时，工况动作会升级为 `block`。原板仅余 `review` 时返回 `stage=warning`，保留原板并复核。若存在 `optimize`，`simulation.optimization_count` 给出可优化的工况数。仅余这两类提示时，`acceptance.eligible=true`、`requires_review=true`、`satisfied=false`。在默认目标下，如果仅因过冲重新搜索，推荐方案必须减少有依据的超限工况，并保留已有驱动、路径及接收端证据。工程比选的 `lost_qualified_cases` 记录失去依据的工况。
+- 逐项读取 `simulation.cases[].action`。显式收紧的目标未达到时，工况动作会升级为 `block`。原板仅余 `review` 时返回 `stage=warning`，保留原板并复核。若存在 `optimize`，`simulation.optimization_count` 给出可优化的工况数。仅余这两类提示时，`acceptance.eligible=false`、`requires_review=true`、`satisfied=false`。在默认目标下，如果仅因过冲重新搜索，推荐方案必须减少有依据的超限工况，并保留已有驱动、路径及接收端证据。工程比选的 `lost_qualified_cases` 记录失去依据的工况。
 - 省略工况时，默认 `auto_si=true` 会尝试从差分几何和焊盘自动生成端点预检。预检复用基线选择的端点，原始参数见 `simulation.inputs`，结果标记 `inferred=true`。无法确定端点时跳过。推断通过、未配置或关闭预检的方案都只作几何评审，状态为 `unverified`，不能据此宣称电气达标。
-- 附加 `max_gap` 单独使用时标记待核查区段，报告仍列出零容差警告。板级原规则、显式 `max_uncoupled` 和 `max_skew` 继续约束验收。用分支使原有偏斜检查失效、出现新的真实参考面缺口或丢失桥接证据会阻止推荐。未被对应显式差分 SI 覆盖的线对见 `acceptance.geometric_pairs`，保留主干未耦合及铜长差的退化保护。过孔避空与真实平面缺口分别报告。
+- 附加 `max_gap` 单独使用时遵循零容差，未耦合警告同样阻断验收。板级原规则、显式 `max_uncoupled` 和 `max_skew` 继续约束验收。用分支使原有偏斜检查失效、出现新的真实参考面缺口或丢失桥接证据会阻止推荐。未被对应显式差分 SI 覆盖的线对见 `acceptance.geometric_pairs`，保留主干未耦合及铜长差的退化保护。过孔避空与真实平面缺口分别报告。
 - 差分多端网络只有在两侧连通、可提取为树、能识别公共端和各组差分触点时，才将 `PAIR_TOPOLOGY` 列为制造参考信息。单板 DRC 的 `si_status=required` 表示仍需仿真，`si_scope` 记录端点。断线、环路及配对不明确时继续诊断。
-- 整板复验依据冻结的端点逐组核对方向一致的显式树模型 SI 工况，汇总同一线对的所有显式 SI 结果到 `si_cases` 和 `si_status`。缺测、无法求解和硬限值失败继续拦截，驱动估算按已有置信度策略保留警告。制造预检通过仅表明满足本地制造检查，整板仍需按原计划验收。
+- 整板复验依据冻结的端点逐组核对方向一致的显式树模型 SI 工况，汇总同一线对的所有显式 SI 结果到 `si_cases` 和 `si_status`。缺测、无法求解和硬限值失败继续拦截，驱动估算保留警告并阻止交付。制造预检通过仅表明满足本地制造检查，整板仍需按原计划验收。
 - 有依据的过冲优化和可通过布线改善的阻断项进入 `hotspots`。用 `search.simulation_focus` 核对仿真优先探索的网络。`review` 或仅缺少接收端时窗、硬约束依据的工况不产生重布热点。其他几何与电气要求仍可触发独立探索。差分延迟不满足目标时，搜索器可据正负两侧的传播延迟估算已有带倒角 U 形段的移动距离，优先试缩短慢侧。每次试移后重新计算全部工况，不能通过放松限值修复。
 - 原板物理合格、显式工况均满足目标、外观达标且无待复核的差分通道穿线、回流或分支长度问题时，直接返回 `stage=satisfied` 和 `keep_baseline`，无需重布。候选满足目标后仍须满足探索覆盖才能停止，`search.stop_reason=satisfied`。自动评审后 `ready` 仅表示有可供审阅的改进项，可能包含尚未验证的几何方案或外观仍可改进的中间方案。另查 `acceptance.satisfied` 判断是否满足全部已配置目标。提交始终需要单独采纳。
 - 可选 `goal="optimize"` 保留严格几何比较，仿真沿用相同的判定和余量要求。不含 `goal` 的旧检查点按该模式恢复。检查点只保留策略与试验操作，恢复时重新求解。

@@ -25,6 +25,13 @@ pub use board::{publish_directory, validate_manufacturing};
 mod exchange;
 pub use exchange::netlist as sheet_netlist;
 mod geometry;
+/// Board-space vertices shared by DRC and external electromagnetic analysis.
+pub fn polygon_pad_vertices(pad: &serde_json::Value) -> Result<Vec<[i64; 2]>, String> {
+    let width = pad["w"].as_i64().ok_or("缺少焊盘宽度")?;
+    let height = pad["h"].as_i64().ok_or("缺少焊盘高度")?;
+    pad_polygon::validate(pad, width, height)?;
+    geometry::pad_polygon(pad).ok_or_else(|| "多边形焊盘坐标无效".into())
+}
 mod obligations;
 mod storage;
 mod workbench;

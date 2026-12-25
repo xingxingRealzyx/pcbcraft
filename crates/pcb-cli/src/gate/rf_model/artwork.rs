@@ -66,6 +66,9 @@ pub(in crate::gate) fn land(obj: &Value) -> Result<Path64> {
     if obj["type"] == "via" {
         return capsule(origin, origin, nm(obj, "diameter")?);
     }
+    if obj["shape"] == "polygon" || obj.get("polygon_nm").is_some() {
+        return ring(&json!(pcb_session::design::polygon_pad_vertices(obj)?));
+    }
     let (width, height) = (nm(obj, "w")?, nm(obj, "h")?);
     if !(1..10_000_000_000).contains(&width) || !(1..10_000_000_000).contains(&height) {
         return Err("焊盘宽高超出范围".into());

@@ -143,7 +143,7 @@ fn single_ended_paths_keep_branch_evidence_and_each_limit_is_enforced() {
         json!({"type":"pad","id":"third","net":"P","layer":"F.Cu","shape":"rect","w":250_000,"h":250_000,"x":0,"y":-3_000_000}),
     ]);
     doc.file.data["objects"].as_array_mut().unwrap().push(json!({
-      "type":"zone","layer":"B.Cu","net":"GND","filled":true,
+      "type":"zone","id":"return-plane","layer":"B.Cu","net":"GND","filled":true,
       "filled_polygons":[[[-5_000_000,-4_000_000],[5_000_000,-4_000_000],[5_000_000,4_000_000],[-5_000_000,4_000_000]]]
     }));
     let test = |end: &str, limit: f64| {
@@ -175,7 +175,12 @@ fn single_ended_paths_keep_branch_evidence_and_each_limit_is_enforced() {
             ..Policy::default()
         };
         let (scope, _) = derive_tasks("fanout", &policy, &doc.file.data).unwrap();
-        let mut report = json!({"valid":true,"fully_connected":true,"pair_checks_complete":true});
+        let mut report = super::super::evaluate::evaluate(&doc, &policy, None).unwrap();
+        assert_eq!(
+            report["routing_quality"]["passed"], true,
+            "{}",
+            report["diagnostics"]
+        );
         acceptance::assess(
             &doc,
             &policy,
@@ -505,5 +510,46 @@ fn qualified_branches_can_satisfy_the_pair_without_a_geometry_waiver() {
         report["acceptance"]["status"], "satisfied",
         "{} {}",
         report["acceptance"], report["diagnostics"]
+    );
+}
+
+#[test]
+fn estimated_envelope_solves_all_corners_and_cannot_clear_real_failures() {
+    let doc = board();
+    let bounds: Envelope =
+        serde_json::from_value(json!({"source_tolerance_pct":10,"load_tolerance_pct":20})).unwrap();
+    let mut c = case("si");
+    assert!(bounds.validate(&[c.clone()]).is_err());
+    for (k, v) in [
+        ("source_ohm", 45.),
+        ("load_pf", 5.),
+        ("load_ohm", 50.),
+        ("step_v", 3.3),
+        ("rise_ns", 1.),
+    ] {
+        c["params"][k] = json!(v);
+    }
+    bounds.validate(&[c.clone()]).unwrap();
+    let r = with_envelope(&doc, &[c.clone()], Some(&bounds));
+    let first = &r["cases"][0];
+    assert_eq!(first["verdict"]["qualified"], false);
+    assert_eq!(first["envelope"]["production_qualified"], false);
+    assert_eq!(first["decision"], "satisfied", "{first}");
+    let corners = first["envelope"]["corners"].as_array().unwrap();
+    assert_eq!(corners.len(), 4);
+    assert_eq!(corners[0]["source_ohm"], 40.5);
+    assert_eq!(corners[0]["load_pf"], 4.);
+    assert_eq!(corners[3]["load_pf"], 6.);
+    assert_eq!(inspect(&doc, &[c.clone()])["decision"], "warning");
+    c["params"]["require_overshoot"] = json!(true);
+    assert_ne!(
+        with_envelope(&doc, &[c.clone()], Some(&bounds))["decision"],
+        "satisfied"
+    );
+    c["params"]["require_overshoot"] = json!(false);
+    c["params"]["max_skew_ps"] = json!(0.01);
+    assert_ne!(
+        with_envelope(&doc, &[c], Some(&bounds))["decision"],
+        "satisfied"
     );
 }

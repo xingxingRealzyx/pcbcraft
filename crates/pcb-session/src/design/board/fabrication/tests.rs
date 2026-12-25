@@ -250,14 +250,19 @@ fn inline_board_export_uses_native_engines_and_preserves_design() {
         .request("document.new", json!({"kind":"sch","name":"Fab"}))
         .unwrap();
     session
-        .request("parts.place", json!({"part_id":"USB4105-GF-A"}))
+        .request("parts.place", json!({"part_id":"R_0603"}))
         .unwrap();
     session.request("sheet.to_pcb", json!({})).unwrap();
+    // Keep both plated slots and non-plated holes in this CAM fixture without
+    // relying on a connector with shorted, unassigned split contacts.
     session
         .request(
             "object.add_many",
             json!({"objects":[board().data["objects"][0],board().data["objects"][1],
-            {"type":"pad","x":-13_000_000,"y":-14_000_000,"layer":"B.Cu","w":800_000,"h":800_000},
+            {"type":"pad","net":"SH","x":-13_000_000,"y":-10_000_000,"layer":"F.Cu",
+             "mount":"thru_hole","shape":"oval","w":1_000_000,"h":2_100_000,
+             "drill":600_000,"drill_x":600_000,"drill_y":1_700_000},
+            {"type":"pad","net":"TEST","x":-13_000_000,"y":-14_000_000,"layer":"B.Cu","w":800_000,"h":800_000},
             {"type":"silk","x":0,"y":16_000_000,"x2":1_000_000,"y2":16_000_000,"layer":"F.SilkS","width":150_000},
             {"type":"silk","x":0,"y":16_000_000,"x2":1_000_000,"y2":16_000_000,"layer":"B.SilkS","width":150_000}]}),
         )

@@ -101,7 +101,9 @@ fn optional_spacing_and_angle_reports_exclude_touching_and_cross_layer_tracks() 
     let d = call(&mut s, "board.drc", json!({}));
     for code in ["SHORT_SEGMENT", "SAME_NET_CLEARANCE", "ACUTE_ANGLE"] {
         assert_eq!(diagnostics(&d, code), 1, "{d}");
+        assert_eq!(d["routing_quality"]["by_code"][code], 1);
     }
+    assert_eq!(d["routing_quality"]["passed"], false);
     assert!(
         d["diagnostics"]
             .as_array()
@@ -157,4 +159,85 @@ fn redundant_via_pair_preserves_the_useful_return() {
         call(&mut s, "board.connectivity", json!({}))["fully_connected"],
         true
     );
+}
+
+#[test]
+fn connected_board_with_a_warning_stays_in_repair_until_rechecked() {
+    let mut other = trace("good", [0, 1_000_000], [2_000_000, 1_000_000]);
+    other["net"] = json!("OK");
+    let mut s = board(&[
+        trace("short", [0, 0], [80_000, 0]),
+        other,
+        json!({"type":"pad","id":"a","net":"OK","x":0,"y":1_000_000,"w":400_000,"h":400_000,"layer":"F.Cu"}),
+        json!({"type":"pad","id":"b","net":"OK","x":2_000_000,"y":1_000_000,"w":400_000,"h":400_000,"layer":"F.Cu"}),
+    ]);
+    call(
+        &mut s,
+        "document.rules",
+        json!({"rules":{"min_segment_length":100_000}}),
+    );
+    let drc = call(&mut s, "board.drc", json!({}));
+    assert_eq!(drc["valid"], true, "{drc}");
+    let quality = &drc["routing_quality"];
+    assert_eq!(quality["fully_connected"], true);
+    assert_eq!(quality["status"], "HOLD");
+    assert_eq!(quality["by_code"], json!({"SHORT_SEGMENT":1}));
+    let plan = call(&mut s, "board.routing_plan", json!({}));
+    assert_eq!(plan["next"], "repair");
+    let audit = call(&mut s, "board.routing_audit", json!({"net":"OK"}));
+    assert_eq!(audit["nets"][0]["status"], "passed");
+    for report in [plan, audit] {
+        assert_eq!(report["valid"], false);
+        assert_eq!(report["routing_quality"], *quality);
+    }
+    let trial = call(
+        &mut s,
+        "board.routing_plan",
+        json!({"rules":{
+            "min_segment_length":100_000, "routing_quality":{"warnings":"error"}
+        }}),
+    );
+    assert_eq!(trial["routing_quality"]["promoted"], 1);
+    let issue = &trial["diagnostics"][0];
+    assert_eq!(issue["severity"], "error");
+    assert_eq!(issue["original_severity"], "warning");
+    assert_eq!(issue["object_id"], "short");
+    assert_eq!(issue["locations_nm"], drc["diagnostics"][0]["locations_nm"]);
+    assert_eq!(call(&mut s, "board.drc", json!({})), drc);
+    call(
+        &mut s,
+        "object.update",
+        json!({"id":"short","changes":{"x2":200_000}}),
+    );
+    let clean = call(&mut s, "board.routing_audit", json!({}));
+    assert_eq!(clean["valid"], true);
+    assert_eq!(clean["routing_quality"]["status"], "PASS");
+    assert_eq!(clean["routing_quality"]["by_code"], json!({}));
+}
+
+#[test]
+fn routing_policy_rejects_unknown_fields_and_cannot_disable_sign_off() {
+    let mut s = board(&[trace("t", [0, 0], [2_000_000, 0])]);
+    for settings in [
+        json!(null),
+        json!({}),
+        json!({"warnings":false}),
+        json!({"warnings":"ignore"}),
+        json!({"warnings":"hold","waivers":["SHORT_SEGMENT"]}),
+    ] {
+        assert!(
+            s.request(
+                "document.rules",
+                json!({"rules":{"routing_quality":settings}})
+            )
+            .is_err()
+        );
+    }
+    let preset: Value = serde_json::from_str(include_str!("../../../rules/default.json")).unwrap();
+    let plan = call(
+        &mut s,
+        "board.routing_plan",
+        json!({"rules":preset["rules"],"template":"mcu"}),
+    );
+    assert_eq!(plan["rules"]["routing_quality"], json!({"warnings":"hold"}));
 }

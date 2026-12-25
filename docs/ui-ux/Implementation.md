@@ -65,7 +65,7 @@
 
 ## 嘉立创制造增补
 
-[第 21 页 FigCraft](./PCBCraft-Manufacturing.figcraft)和[预览图](./PCBCraft-Manufacturing.png)独立于原型计数。前三个画板对应「制造预检」「贴装坐标与物料清单」「交付清单」。在实际预检界面中，核对工艺、警告、极性、中心与排除项，再核对 ZIP 内的图层和上版变化。[验收用例](../../frontend/scripts/production-review.test.mjs)使用真实 Rust 会话检查预检失效、修正保留、写包和紧凑英文深色界面。
+[第 21 页 FigCraft](./PCBCraft-Manufacturing.figcraft)和[预览图](./PCBCraft-Manufacturing.png)独立于原型计数。前三个画板对应「制造预检」「贴装坐标与物料清单」「交付清单」。[固定检查画板](PCBCraft-Manufacturing-Checks.png)覆盖原生制造文件、STEP 预览与英文紧凑窗口。制造配置栏固定提示错误和警告均阻止交付，未通过时禁用生成。原生单项制造文件遵循相同规则，STEP 仍可选择是否在 DRC 有错时停止。在实际预检界面中，核对工艺、警告、极性、中心与排除项，再核对 ZIP 内的图层和上版变化。[验收用例](../../frontend/scripts/production-review.test.mjs)使用真实 Rust 会话检查预检失效、修正保留、写包和紧凑英文深色界面。
 
 [钻孔至贴片开窗补充稿](PCBCraft-ViaMask.figcraft)对应板厂工艺中的项目预警值。实际预警界面使用同网过孔与 R1 的贴片开窗，实测净距 75 µm。用例先设置 100 µm，确认严格预检拦截并且「定位」返回过孔和焊盘。切换为英文紧凑窗口，将要求改为 75 µm 后重新检查，确认恰好达标。关闭这项检查后不保留旧的测量结果。
 
@@ -97,7 +97,7 @@
 | E06 | [工程预览](../../frontend/src/EngineeringPreview.tsx) | 查看差分对、蛇形调长、铺铜、自动布线和叠层结果。差分对和调长支持的端点排列与线型见[原生工作流](../native-eda.md) |
 | D01、D02 | [问题队列](../../frontend/src/App.tsx)、设计规则 | 运行整板检查，用 `[` 和 `]` 逐条定位，回到原视图，记录复核意见。修订变化后重新检查。复核备注不会消除警告 |
 | S01、S02 | [覆盖缺项](../../frontend/src/BoardCoverage.tsx)、[工况对比](../../frontend/src/SimulationReview.tsx) | 核对负载、热源和来源，编辑后区分旧结果与复算结果。按保存路径保留最近四次结果，超过 24 MiB 的记录仅在会话中使用。详见[模型与适用范围](../simulation.md) |
-| F01、F02 | [制造输出](../../frontend/src/BoardOutputs.tsx)、[三维装配](../../frontend/src/BoardStudio.tsx) | 共用 10 种阻焊颜色，按原生文件回读 Gerber、钻孔和槽孔，检查钢网、贴装和 BOM。预览总量上限 16 MiB。错误阻止交付，警告默认阻止，成功生成后可查 SHA-256。工厂 DFM 和最终签发需人工复核 |
+| F01、F02 | [制造输出](../../frontend/src/BoardOutputs.tsx)、[三维装配](../../frontend/src/BoardStudio.tsx) | 共用 10 种阻焊颜色，按原生文件回读 Gerber、钻孔和槽孔，检查钢网、贴装和 BOM。预览总量上限 16 MiB。错误和警告均阻止交付，成功生成后可查 SHA-256。工厂 DFM 和最终签发需人工复核 |
 
 ## 线宽与规则试算
 

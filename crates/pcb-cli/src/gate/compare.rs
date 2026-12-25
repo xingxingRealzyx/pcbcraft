@@ -32,31 +32,19 @@ fn lost_evidence(original: &Value, candidate: &Value) -> Vec<Value> {
 }
 
 fn choose(rows: &[Value]) -> Option<&Value> {
-    let optimizations = |row: &Value| {
-        super::rows(&row["simulations"])
-            .iter()
-            .filter(|c| c["action"] == "optimize")
-            .count()
-    };
     let rank = |row: &Value| {
         (
-            std::cmp::Reverse(optimizations(row)),
             std::cmp::Reverse(super::rows(&row["requirement_review"]["warnings"]).len()),
             row["aesthetic_score"].as_u64(),
         )
     };
     let mut winner = None;
     for (index, row) in rows.iter().enumerate() {
-        if row["passed"] != true || !super::rows(&row["lost_qualified_cases"]).is_empty() {
+        if !super::passed(row) || !super::rows(&row["lost_qualified_cases"]).is_empty() {
             continue;
         }
-        if index == 0 && optimizations(row) == 0 {
+        if index == 0 {
             return Some(row);
-        }
-        // Sufficient remains the default. Only a real reduction in confirmed
-        // misses can displace an otherwise acceptable original.
-        if index > 0 && rows[0]["passed"] == true && optimizations(row) >= optimizations(&rows[0]) {
-            continue;
         }
         if winner.is_none_or(|old| rank(row) > rank(old)) {
             winner = Some(row);
@@ -129,15 +117,16 @@ mod tests {
     #[test]
     fn preserve_a_sufficient_board_or_pick_the_best_eligible_layout() {
         let mut options = vec![
-            json!({"passed":true,"aesthetic_score":7800}),
-            json!({"passed":true,"aesthetic_score":8200}),
-            json!({"passed":true,"aesthetic_score":9000}),
-            json!({"passed":false,"aesthetic_score":9990}),
+            json!({"passed":true,"status":"PASS","blockers":[],"aesthetic_score":7800}),
+            json!({"passed":true,"status":"PASS","blockers":[],"aesthetic_score":8200}),
+            json!({"passed":true,"status":"PASS","blockers":[],"aesthetic_score":9000}),
+            json!({"passed":false,"status":"HOLD","blockers":["si"],"aesthetic_score":9990}),
         ];
         assert_eq!(choose(&options), Some(&options[0]));
-        options[0]["simulations"] = json!([{"action":"review"}]);
-        assert_eq!(choose(&options), Some(&options[0]));
-        options[0]["simulations"] = json!([{"action":"optimize"}]);
+        options[0]["status"] = json!("WARNING");
+        assert_eq!(choose(&options), Some(&options[2]));
+        options[0]["status"] = json!("PASS");
+        options[0]["blockers"] = json!(["routing_quality"]);
         assert_eq!(choose(&options), Some(&options[2]));
         options[0]["passed"] = json!(false);
         assert_eq!(choose(&options), Some(&options[2]));

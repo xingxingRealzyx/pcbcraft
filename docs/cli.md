@@ -31,7 +31,7 @@ work="$(mktemp -d)"
 ls "$work/fabrication"
 ```
 
-[示例输入](examples/routing.ndjson)也由[集成测试](../crates/pcb-cli/tests/headless.rs)执行。它用 `block_warnings=false` 演示本地生成，未提交任何订单。实际生产请按项目策略设置警告阻断和人工复核。
+[示例输入](examples/routing.ndjson)也由[集成测试](../crates/pcb-cli/tests/headless.rs)执行。示例先断言整板布线质量通过，再预检制造包，不会提交订单。原生制造输出强制拦截错误和警告。AI 正式交付还须通过 [整板验收](design-workflow.md#整板验收)。
 
 ## 单次调用
 

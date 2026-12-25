@@ -20,14 +20,6 @@ const GENERIC_FORMAT: &str = "pcbcraft.release/1";
 const JLC_FORMAT: &str = "pcbcraft.release/2";
 const MAX_PLOT_BYTES: u64 = 16 * 1024 * 1024;
 
-fn has_warnings(items: &Value) -> bool {
-    items
-        .as_array()
-        .into_iter()
-        .flatten()
-        .any(|d| d["severity"] == "warning")
-}
-
 fn drill_files(file: &crate::design::DesignFile, path: &Path) -> Result<Value, String> {
     let objects = file.data["objects"].as_array().ok_or("缺少板图对象")?;
     if objects
@@ -164,7 +156,9 @@ pub(super) fn run(doc: &Document, p: &Value, sources: &LcscSources) -> Result<Va
         return Err("交付包仅支持原生 PCB 文档".into());
     }
     let preview = p["preview"].as_bool().ok_or("请指定 preview")?;
-    let block = p["block_warnings"]
+    // Bind the original request to the preview hash, but never let a client
+    // weaken the effective policy, including checks added by a vendor profile.
+    let requested_block_warnings = p["block_warnings"]
         .as_bool()
         .ok_or("请指定 block_warnings")?;
     let dest = destination(doc, p, preview)?;
@@ -185,7 +179,7 @@ pub(super) fn run(doc: &Document, p: &Value, sources: &LcscSources) -> Result<Va
     let layers = stackup::names(&prepared.file.data);
     let mut manifest = json!({
         "format":GENERIC_FORMAT,"document_id":doc.id,"revision":doc.file.revision,
-        "block_warnings":block,
+        "block_warnings":true,"requested_block_warnings":requested_block_warnings,
         "stackup":stackup::profile(&prepared.file.data),
         "board_sha256":format!("{:x}",Sha256::digest(serde_json::to_vec(&doc.file.data).map_err(|e|e.to_string())?))
     });
@@ -217,9 +211,7 @@ pub(super) fn run(doc: &Document, p: &Value, sources: &LcscSources) -> Result<Va
         }
         Err(err) => return Err(err),
     };
-    let ready = report["valid"] == true
-        && !(block && has_warnings(&report["diagnostics"]))
-        && !items.is_empty();
+    let ready = super::manufacturing_ready(&report) && !items.is_empty();
     // v2 persists only the reviewed data. Transient tab IDs change on every
     // --open and belong in the response, outside the hashed manifest.
     if manifest["format"] == JLC_FORMAT {
@@ -281,6 +273,133 @@ mod tests {
             {"id":"v","type":"via","x":4_000_000,"y":4_000_000,"net":"B","diameter":700_000,"drill":300_000,"layer":"Top Layer"}
         ]})).unwrap();
         (dir, s)
+    }
+
+    fn held_preview(s: &mut DesignSession, mut p: Value, code: &str) -> Value {
+        let temp = tempfile::tempdir().unwrap();
+        let dest = temp.path().join("held");
+        p["format"] = json!("release");
+        p["path"] = json!(dest);
+        p["preview"] = json!(true);
+        p["block_warnings"] = json!(false);
+        let preview = s.request("board.export", p.clone()).unwrap();
+        let manifest = &preview["manifest"];
+        let report = &manifest["inspection"];
+        assert_eq!(manifest["block_warnings"], true);
+        assert_eq!(manifest["requested_block_warnings"], false);
+        assert_eq!(report["valid"], true, "{report}");
+        assert!(
+            report["diagnostics"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|d| d["severity"] == "warning" && d["code"] == code),
+            "{report}"
+        );
+        assert_eq!(preview["ready"], false);
+        assert_eq!(preview["files"], json!([]));
+        assert!(preview["plots"]["Board-F_Cu.gbr"].is_string());
+        p["preview"] = json!(false);
+        p["expected_revision"] = preview["revision"].clone();
+        p["preview_sha256"] = preview["preview_sha256"].clone();
+        assert!(
+            s.request("board.export", p)
+                .unwrap_err()
+                .contains("交付已阻止")
+        );
+        assert!(fs::read_dir(temp.path()).unwrap().next().is_none());
+        report["routing_quality"].clone()
+    }
+
+    #[test]
+    fn warning_holds_native_release_and_production_exports_until_repaired() {
+        let (_home, mut s) = fixture();
+        s.request(
+            "document.rules",
+            json!({"rules":{"min_segment_length":600_000}}),
+        )
+        .unwrap();
+        s.request(
+            "object.add_many",
+            json!({"objects":[
+                {"id":"short","type":"track","layer":"F.Cu","net":"B","width":200_000,
+                 "x":4_000_000,"y":4_000_000,"x2":4_500_000,"y2":4_000_000}
+            ]}),
+        )
+        .unwrap();
+        let snap = s.request("document.get", json!({})).unwrap();
+        let quality = held_preview(&mut s, json!({}), "SHORT_SEGMENT");
+        assert_eq!(quality["passed"], false);
+        let temp = tempfile::tempdir().unwrap();
+        let production = ["gerber", "drill", "position"];
+        for format in production {
+            let path = temp.path().join(format);
+            for engine in ["pcbcraft", "kicad-cli"] {
+                let error = s
+                    .request(
+                        "board.export",
+                        json!({
+                            "format":format,"engine":engine,"path":path,"strict":false
+                        }),
+                    )
+                    .unwrap_err();
+                assert!(
+                    error.contains("布线验收未通过"),
+                    "{format} {engine} {error}"
+                );
+                assert!(!path.exists());
+            }
+        }
+        for format in ["svg", "step"] {
+            let path = temp.path().join(format);
+            s.request("board.export", json!({"format":format,"path":path}))
+                .unwrap();
+            assert!(path.is_file());
+        }
+        assert_eq!(s.request("document.get", json!({})).unwrap(), snap);
+        s.request(
+            "object.update",
+            json!({"id":"short","changes":{"x2":5_000_000}}),
+        )
+        .unwrap();
+        let release = s
+            .request(
+                "board.export",
+                json!({"format":"release","preview":true,"block_warnings":false}),
+            )
+            .unwrap();
+        assert_eq!(
+            release["ready"], true,
+            "{}",
+            release["manifest"]["inspection"]
+        );
+        for format in production {
+            let path = temp.path().join(format);
+            s.request("board.export", json!({"format":format,"path":path}))
+                .unwrap();
+            assert!(path.exists());
+        }
+    }
+
+    #[test]
+    fn vendor_warning_blocks_an_otherwise_clean_board() {
+        let (_home, mut s) = fixture();
+        s.request(
+            "object.add_many",
+            json!({"objects":[
+                {"id":"near","type":"pad","layer":"F.Cu","net":"C","x":5_250_000,
+                 "y":4_000_000,"w":800_000,"h":800_000,"shape":"rect","mount":"smd"}
+            ]}),
+        )
+        .unwrap();
+        let quality = held_preview(
+            &mut s,
+            json!({"manufacturing":{
+                "profile":"jlcpcb","process":{"via_mask_gap_nm":1_000_000}
+            }}),
+            "VIA_MASK_CLEARANCE",
+        );
+        assert_eq!(quality["passed"], true);
     }
 
     #[test]

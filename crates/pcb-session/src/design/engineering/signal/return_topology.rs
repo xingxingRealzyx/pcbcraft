@@ -9,7 +9,7 @@ use super::{
     P, References, Trace, Triangle, Value, cross, dot, end, json, layer, length, n, pos, rows,
     stackup, sub, xy,
 };
-use crate::design::connectivity;
+use crate::design::{connectivity, geometry};
 use std::collections::{BTreeSet, HashMap};
 
 fn root(parent: &mut [usize], mut i: usize) -> usize {
@@ -44,6 +44,7 @@ struct Plane {
     triangles: Vec<Triangle>,
     island: Vec<usize>,
     clearance: i64,
+    pad_clearance: i64,
 }
 
 impl Plane {
@@ -53,6 +54,7 @@ impl Plane {
         side: &str,
         signal: &str,
         has_vias: bool,
+        has_terminals: bool,
     ) -> Option<Self> {
         let mut triangles = Vec::new();
         let mut clearance = i64::MAX;
@@ -64,8 +66,8 @@ impl Plane {
         }) {
             for poly in zone["filled_polygons"].as_array()? {
                 let tri = Triangle::parse(poly)?;
-                // With no layer changes only the validity of the fill matters.
-                if has_vias || triangles.is_empty() {
+                // PTH endpoints also need a real copper boundary on this foil.
+                if has_vias || has_terminals || triangles.is_empty() {
                     triangles.push(tri);
                 }
             }
@@ -76,6 +78,14 @@ impl Plane {
         if triangles.is_empty() {
             return None;
         }
+        let pad_clearance = clearance.max(pair_clearance(
+            &data["rules"],
+            reference,
+            "zone",
+            signal,
+            "pad",
+            side,
+        ));
         let gap = pair_clearance(&data["rules"], reference, "zone", signal, "via", side);
         // Same round-join approximation margin as copper::obstacle.
         let clearance = clearance.max(gap).saturating_add(2_000);
@@ -87,6 +97,7 @@ impl Plane {
             },
             triangles,
             clearance,
+            pad_clearance,
         })
     }
 
@@ -194,6 +205,7 @@ struct Context<'a> {
     planes: HashMap<String, Plane>,
     tracks: Vec<&'a Value>,
     vias: Vec<&'a Value>,
+    terminals: Vec<&'a Value>,
     bridges: Vec<&'a Value>,
 }
 
@@ -288,6 +300,54 @@ impl Context<'_> {
         rows
     }
 
+    // A terminal clearance is an entire measured span, never a partial
+    // discount. A trace passing through the pad, a fork, or a jog with no
+    // actual reference copper on the terminal segment stays unproven.
+    fn terminal(&self, span: &Value) -> Option<&Value> {
+        let side = span["reference_layer"].as_str()?;
+        let plane = self.planes.get(side)?;
+        let id = span["object_id"].as_str()?;
+        let &track = self.tracks.iter().find(|t| t["id"] == id)?;
+        let segment = Trace::from(track)?;
+        let forward = span["locations_nm"][0] == json!(xy(track));
+        let reverse = span["locations_nm"][1] == json!(end(track));
+        if forward == reverse {
+            return None;
+        }
+        let at = if forward { xy(track) } else { end(track) };
+        let &pad = self.terminals.iter().find(|o| xy(o) == at)?;
+        let active = connectivity::active_layers(pad, &self.refs.layers, true);
+        if !active.iter().any(|l| l == side)
+            || !active.iter().any(|l| l == layer(track))
+            || self
+                .tracks
+                .iter()
+                .chain(&self.vias)
+                .any(|o| !std::ptr::eq(*o, track) && geometry::touches(o, pad))
+        {
+            return None;
+        }
+
+        // Recheck the nearest projected edge rather than accepting a short
+        // trace whose entire length sits in an arbitrary plane void.
+        let distance = plane
+            .triangles
+            .iter()
+            .filter_map(|tri| {
+                let (lo, hi) = segment.coverage(tri)?;
+                Some(if forward { lo } else { segment.len - hi })
+            })
+            .min_by(f64::total_cmp)?;
+        let radius = pad["w"].as_i64()?.min(pad["h"].as_i64()?) as f64 * 0.5;
+        // Same 2 um approximation as copper::obstacle. Use the inscribed
+        // radius even for oblong or rectangular lands, never the diagonal.
+        let nominal = radius + plane.pad_clearance as f64;
+        (distance.round() as i64 == span["length_nm"].as_i64()?
+            && distance >= radius
+            && (distance - nominal).abs() <= 2_000.)
+            .then_some(pad)
+    }
+
     // Intersect the measured gap with the union of *signal* via clearance
     // disks on this foil. Only real, observed gaps contribute to either sum.
     fn gap(&self, span: &Value) -> Option<i64> {
@@ -332,7 +392,28 @@ impl Context<'_> {
     }
 }
 
-pub(super) fn analyze(data: &Value, net: &str, reference: &str, info: &mut Value) {
+fn plated_terminals<'a>(data: &'a Value, net: &str) -> Vec<&'a Value> {
+    rows(data)
+        .filter(|o| o["net"] == net)
+        .filter(|o| {
+            o["type"] == "pad"
+                && o["mount"] == "thru_hole"
+                && o["plated"] == true
+                && annulus(o).is_some()
+                && match (o.get("drill_x"), o.get("drill_y")) {
+                    (None, None) => true,
+                    (Some(x), Some(y)) => x
+                        .as_i64()
+                        .zip(y.as_i64())
+                        .is_some_and(|(x, y)| x.min(y) == n(o, "drill", 0)),
+                    _ => false,
+                }
+                && o["id"].is_string()
+        })
+        .collect()
+}
+
+fn context<'a>(data: &'a Value, net: &str, reference: &str) -> (Context<'a>, bool) {
     let refs = References::new(data, reference);
     let select = |o: &&Value| o["net"] == net;
     let tracks: Vec<_> = rows(data)
@@ -343,6 +424,7 @@ pub(super) fn analyze(data: &Value, net: &str, reference: &str, info: &mut Value
         .filter(select)
         .filter(|o| o["type"] == "via")
         .collect();
+    let terminals = plated_terminals(data, net);
     let bridges = rows(data)
         .filter(|o| {
             o["net"] == reference
@@ -359,7 +441,14 @@ pub(super) fn analyze(data: &Value, net: &str, reference: &str, info: &mut Value
         });
     let mut planes = HashMap::new();
     for side in sides {
-        match Plane::load(data, reference, side, net, !vias.is_empty()) {
+        match Plane::load(
+            data,
+            reference,
+            side,
+            net,
+            !vias.is_empty(),
+            !terminals.is_empty(),
+        ) {
             Some(p) => {
                 planes.insert(side.to_owned(), p);
             }
@@ -371,13 +460,21 @@ pub(super) fn analyze(data: &Value, net: &str, reference: &str, info: &mut Value
         planes,
         tracks,
         vias,
+        terminals,
         bridges,
     };
+    (ctx, complete)
+}
+
+// True only for complete evidence consisting entirely of PTH end clearances.
+pub(super) fn analyze(data: &Value, net: &str, reference: &str, info: &mut Value) -> bool {
+    let (ctx, mut complete) = context(data, net, reference);
     let transitions = ctx.transitions();
     let count = |status: &str| transitions.iter().filter(|t| t["status"] == status).count();
     let unknown = count("unknown");
     let total = n(info, "unreferenced_nm", 0);
     let mut clearance = 0;
+    let mut terminal = 0;
     let mut plane_gap = 0;
     let mut missing = 0;
     let mut measured = 0;
@@ -388,7 +485,17 @@ pub(super) fn analyze(data: &Value, net: &str, reference: &str, info: &mut Value
     {
         measured += 1;
         let len = n(span, "length_nm", 0);
-        span["gap_kind"] = json!(if let Some(inside) = ctx.gap(span) {
+        let via = ctx.gap(span);
+        if via == Some(0)
+            && let Some(pad) = ctx.terminal(span)
+        {
+            terminal += len;
+            span["gap_kind"] = json!("terminal_clearance");
+            span["terminal_id"] = pad["id"].clone();
+            span["terminal_name"] = pad["name"].clone();
+            continue;
+        }
+        span["gap_kind"] = json!(if let Some(inside) = via {
             clearance += inside;
             plane_gap += len - inside;
             if inside == len {
@@ -405,12 +512,20 @@ pub(super) fn analyze(data: &Value, net: &str, reference: &str, info: &mut Value
     }
     if measured < n(info, "unreferenced_span_count", 0) || (measured == 0 && total > 0) {
         complete = false;
-        missing = (total - clearance - plane_gap).max(missing);
+        missing = (total - clearance - terminal - plane_gap).max(missing);
     }
     // Per-span integer rounding may differ from the original total by a
     // few nm. Keep the budget additive without erasing the raw measurement.
-    let mut delta = total - clearance - plane_gap - missing;
-    let mut amounts = [&mut clearance, &mut plane_gap, &mut missing];
+    let mut delta = total - clearance - terminal - plane_gap - missing;
+    let terminal_only = complete
+        && measured > 0
+        && terminal > 0
+        && missing == 0
+        && plane_gap == 0
+        && clearance == 0
+        && unknown == 0
+        && count("unbridged") == 0;
+    let mut amounts = [&mut clearance, &mut terminal, &mut plane_gap, &mut missing];
     amounts.sort_unstable();
     for amount in amounts.into_iter().rev() {
         let adjustment = delta.max(-*amount);
@@ -419,10 +534,12 @@ pub(super) fn analyze(data: &Value, net: &str, reference: &str, info: &mut Value
     }
     info["return_topology"] = json!({"reference_net":reference,
         "complete":complete && unknown==0 && missing==0,
-        "via_clearance_nm":clearance,"plane_gap_nm":plane_gap,"unknown_gap_nm":missing,
+        "via_clearance_nm":clearance,"terminal_clearance_nm":terminal,
+        "plane_gap_nm":plane_gap,"unknown_gap_nm":missing,
         "transition_count":transitions.len(),"unbridged_count":count("unbridged"),"unknown_count":unknown,
         "max_bridge_distance_nm":transitions.iter().map(|t|n(t,"bridge_distance_nm",0)).max().unwrap_or(0),
         "transitions":transitions});
+    terminal_only && terminal == total
 }
 
 #[cfg(test)]
@@ -461,24 +578,25 @@ mod tests {
             .collect();
         let mut warnings = vec![];
         let rule = json!({"reference_net":"R"});
-        let (total, gaps) = super::super::unreferenced_length(
+        let mut info = json!({});
+        super::super::inspect_reference(
             data,
             &rule,
             "S",
             &tracks,
             &mut HashMap::new(),
+            &mut info,
             &mut warnings,
-        )
-        .unwrap();
-        let mut info = json!({});
-        gaps.record(&mut info, "unreferenced", total);
-        analyze(data, "S", "R", &mut info);
-        assert_eq!(info["unreferenced_nm"], total);
+        );
+        let total = n(&info, "unreferenced_nm", -1);
         assert_eq!(warnings[0]["code"], "RETURN_PATH");
         let t = &info["return_topology"];
         assert_eq!(
             total,
-            n(t, "via_clearance_nm", 0) + n(t, "plane_gap_nm", 0) + n(t, "unknown_gap_nm", 0)
+            n(t, "via_clearance_nm", 0)
+                + n(t, "terminal_clearance_nm", 0)
+                + n(t, "plane_gap_nm", 0)
+                + n(t, "unknown_gap_nm", 0)
         );
         info
     }
@@ -558,3 +676,6 @@ mod tests {
         assert_eq!(info["return_topology"]["unknown_gap_nm"], 450_000);
     }
 }
+
+#[cfg(test)]
+mod terminal_tests;

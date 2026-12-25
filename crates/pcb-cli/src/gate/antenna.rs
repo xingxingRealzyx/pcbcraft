@@ -16,9 +16,16 @@ mod model;
 pub(super) use model::sweep::expand;
 mod placement;
 
+#[derive(serde::Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum Acceptance {
+    DualGridDesign,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Study {
+    antenna_acceptance: Option<Acceptance>,
     antenna_designs: Vec<Value>,
     antenna_dir: String,
     expected_antenna_sha256: Option<String>,
@@ -146,7 +153,7 @@ pub(super) fn run(params: Value) -> Result<Value, String> {
     } else {
         bundle::collect(dir, &input, Source::Antenna, &cases)?
     };
-    let mut result = summarize(report, None);
+    let mut result = assessment(report, None, study.antenna_acceptance.is_some());
     if result["ready_for_layout"] == true {
         result["placement"] = placement::proposal(rows(&result["layout"]), study.origin_nm);
     }
@@ -172,7 +179,12 @@ fn limits_met(m: &Value, c: &Value) -> bool {
         })
 }
 
-fn summarize(mut report: Value, pcb: Option<&Value>) -> Value {
+#[cfg(test)]
+fn summarize(report: Value, pcb: Option<&Value>) -> Value {
+    assessment(report, pcb, false)
+}
+
+fn assessment(mut report: Value, pcb: Option<&Value>, dual: bool) -> Value {
     let mut complete = true;
     let mut matches = true;
     let mut selected = BTreeSet::new();
@@ -183,7 +195,12 @@ fn summarize(mut report: Value, pcb: Option<&Value>) -> Value {
         let case = &result["config"];
         let candidate = &case["candidates"][0];
         let net = case["net"].as_str().unwrap_or_default();
-        let qualified = result["recorded"] == true && result["assessment"]["design_passed"] == true;
+        let decision = if dual {
+            &result["assessment"]["dual_grid"]["passed"]
+        } else {
+            &result["assessment"]["design_passed"]
+        };
+        let qualified = result["recorded"] == true && decision == true;
         complete &= result["recorded"] == true;
         pending.insert(net);
         let pick = qualified && selected.insert(net);
@@ -214,6 +231,17 @@ fn summarize(mut report: Value, pcb: Option<&Value>) -> Value {
     };
     report["status"] = json!(status);
     report["required"] = json!(true);
+    if dual {
+        report["acceptance"] = json!("dual_grid_design");
+        report["production_qualified"] = json!(false);
+        if rows(&report["cases"])
+            .iter()
+            .any(|c| c["assessment"]["metrics"]["mesh_convergence"] != true)
+        {
+            report["warning"] =
+                json!("相邻网格尚未证明空间收敛。双网格带内结果仅供设计筛查，量产前须实测。");
+        }
+    }
     report["options"] = json!(options);
     report["ready_for_layout"] = json!(ready);
     report["conditions_passed"] = json!(pcb.map(|_| ready && matches));
@@ -265,7 +293,11 @@ pub(super) fn review(
         &cases,
         req.expected_antenna_sha256.as_deref(),
     ) {
-        Ok(report) => Ok(summarize(report, Some(pcb))),
+        Ok(report) => Ok(assessment(
+            report,
+            Some(pcb),
+            req.antenna_acceptance.is_some(),
+        )),
         Err((status, reason)) => Ok(
             json!({"required":true,"status":status,"reason":reason,"next":"核对天线模型与证据，必要时重新设计"}),
         ),

@@ -155,6 +155,7 @@ fn differential_gap_parallelism_length_and_split_reference_are_audited() {
     );
     let d = run(&mut s, "board.drc", json!({}));
     assert!(has(&d, "RETURN_PATH"));
+    assert_eq!(d["routing_quality"]["passed"], false);
     assert!(!has(&d, "PAIR_UNCOUPLED"));
     assert_eq!(d["pair_analysis"][0]["nets"][0]["uncoupled_nm"], 0);
     run(
@@ -164,6 +165,7 @@ fn differential_gap_parallelism_length_and_split_reference_are_audited() {
     );
     let good = run(&mut s, "board.drc", json!({}));
     assert!(!has(&good, "RETURN_PATH"), "{good}");
+    assert_eq!(good["routing_quality"]["passed"], true, "{good}");
     let mut split = line("VBUS", "VBUS", -2_000_000, 200_000);
     split["x"] = json!(0);
     split["x2"] = json!(0);
@@ -178,6 +180,7 @@ fn differential_gap_parallelism_length_and_split_reference_are_audited() {
     let bad = run(&mut s, "board.drc", json!({}));
     for k in ["RETURN_PATH", "PAIR_UNCOUPLED", "PAIR_SKEW"] {
         assert!(has(&bad, k), "{bad}");
+        assert!(bad["routing_quality"]["by_code"][k].is_number());
     }
     let missing = bad["pair_analysis"][0]["nets"][0]["unreferenced_nm"]
         .as_i64()

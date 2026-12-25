@@ -104,5 +104,77 @@ pub(in crate::design) fn redundant_outputs(
             }
         }
     }
+    for component in rows(data, "objects")
+        .filter(|o| o["type"] == "component" && o.get("output_group_source").is_some())
+    {
+        if let Ok(group) = terminal_group(session, data, nets, component)
+            && group.iter().all(|pin| !used.contains(pin))
+        {
+            used.extend(group.iter().cloned());
+            redundant.extend(group.into_iter().skip(1));
+        }
+    }
     redundant
+}
+
+// Independently wired parts may opt into a physical terminal alias only,
+// without claiming to use the surrounding example circuit.
+fn terminal_group(
+    session: &DesignSession,
+    data: &Value,
+    nets: &Value,
+    component: &Value,
+) -> Result<Vec<String>> {
+    let source = &component["output_group_source"];
+    let id = text(source, "id")?;
+    let part_ref = text(source, "ref")?;
+    let reference = text(component, "name")?;
+    let key = text(component, "model_key")?;
+    let model = &data["models"][key];
+    if parts::digest(model) != key || !parts::instance_matches(component, model, &[])? {
+        return Err("并联引脚对应的元件已变化".into());
+    }
+    let catalog = parts::applications(session)?;
+    let template = rows(&catalog, "items")
+        .find(|entry| {
+            entry["id"] == id
+                && entry["template"]["revision"].is_u64()
+                && entry["template"]["revision"] == source["revision"]
+        })
+        .ok_or("并联引脚的审核来源缺失或变更")?;
+    let report = compile::compile(
+        session,
+        &serde_json::json!({"template":template["template"]}),
+        None,
+    )?;
+    if report["status"] != "READY"
+        || !rows(&report, "bom").any(|b| {
+            b["ref"] == part_ref
+                && b["model_key"] == key
+                && b["part_id"] == component["component_id"]
+        })
+    {
+        return Err("并联引脚未匹配已审核器件".into());
+    }
+    let pins: Vec<String> = optional(source, "pins")?;
+    let expected: Vec<_> = pins.iter().map(|p| format!("{part_ref}.{p}")).collect();
+    if pins.len() < 2 || !rows(&report, "output_groups").any(|g| g == &serde_json::json!(expected))
+    {
+        return Err("缺少完整的并联引脚组".into());
+    }
+    let names: BTreeSet<_> = rows(component, "pins")
+        .filter(|p| pins.iter().any(|n| p["number"] == n.as_str()))
+        .map(|p| p["name"].as_str().unwrap_or("").trim())
+        .collect();
+    if names.len() != 1
+        || names.contains("")
+        || !rows(nets, "nets").any(|net| {
+            pins.iter().all(|n| {
+                rows(net, "pins").any(|p| p["reference"] == reference && p["pin"] == n.as_str())
+            })
+        })
+    {
+        return Err("并联输出须为同名同网的物理端子".into());
+    }
+    Ok(pins.iter().map(|n| format!("{reference}.{n}")).collect())
 }

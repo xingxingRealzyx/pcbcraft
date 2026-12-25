@@ -113,12 +113,22 @@ fn even_two_matching_meshes_are_only_screening_evidence() {
     assert_eq!(v["guidance"]["action"], "physical_review");
     assert_eq!(v["design_passed"], true);
     assert_eq!(v["physical_validation"], "UNMEASURED");
+    assert_eq!(v["dual_grid"]["passed"], true);
+    let mut non_converged = r.clone();
+    non_converged["convergence"]["passed"] = json!(false);
+    non_converged["convergence"]["spatial_ok"] = json!(false);
+    let screen = evaluate(&non_converged, &c).unwrap();
+    assert_eq!(screen["design_passed"], false);
+    assert_eq!(screen["dual_grid"]["passed"], true);
+    assert_eq!(screen["dual_grid"]["production_qualified"], false);
     let strict = json!({"max_s11_db": -10.0});
     let failed = evaluate(&r, &strict).unwrap();
     assert_eq!(failed["guidance"]["action"], "compare_candidates");
     assert_eq!(failed["design_passed"], false);
+    assert_eq!(failed["dual_grid"]["passed"], false);
     assert_eq!(failed["guidance"]["usable_for_tuning"], true);
     r["convergence"]["coarse_tail_db"] = json!(-30.);
+    assert_ne!(evaluate(&r, &c).unwrap()["dual_grid"]["passed"], true);
     assert!(
         evaluate(&r, &c).unwrap()["blockers"]
             .to_string()

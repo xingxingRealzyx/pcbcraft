@@ -108,7 +108,9 @@ impl Session {
                 Ok(result)
             }
             "project.antenna" | "project.plan" | "project.compare" | "project.simulate"
-            | "project.verify" | "project.publish" => crate::gate::run(method, params),
+            | "project.verify" | "project.iterate" | "project.publish" => {
+                crate::gate::run(method, params)
+            }
             "project.save" | "project.open" => {
                 crate::project::request(&mut self.native, method, &params)
             }
@@ -279,8 +281,16 @@ fn single(session: &mut Session, args: &Design) -> Result<(), String> {
     if method == "project.compare" && r["recommended"].is_null() {
         return Err("HOLD · 无候选通过工程验收，详见 candidates".into());
     }
-    if method == "project.verify" && r["passed"] != true {
+    if matches!(method, "project.verify" | "project.iterate") && r["passed"] != true {
         return Err("HOLD · 工程验收未通过，请检查报告中的 blockers".into());
+    }
+    // Write diagnostics before returning a failing exit status to CI. Rule
+    // previews and routing plans remain queries on work in progress.
+    if (method == "board.routing_audit"
+        || method == "board.drc" && r.get("routing_quality").is_some())
+        && r["routing_quality"]["passed"] != true
+    {
+        return Err("HOLD · 布线质量未通过，请检查 routing_quality 和 diagnostics".into());
     }
     Ok(())
 }
@@ -388,6 +398,8 @@ pub fn board_drc(path: &Path, json: bool) -> ExitCode {
         .and_then(|_| session.request("board.drc", json!({})))
     {
         Ok(r) => {
+            let passed =
+                r["valid"] == true && r.get("routing_quality").is_none_or(|q| q["passed"] == true);
             if json {
                 println!("{r}");
             } else {
@@ -402,14 +414,14 @@ pub fn board_drc(path: &Path, json: bool) -> ExitCode {
                 println!(
                     "{} · {}",
                     r["engine"],
-                    if r["valid"] == true {
-                        "通过"
+                    if passed {
+                        "DRC 通过"
                     } else {
-                        "存在规则违例"
+                        "HOLD · 存在未解决的规则问题"
                     }
                 );
             }
-            if r["valid"] == true {
+            if passed {
                 ExitCode::SUCCESS
             } else {
                 ExitCode::from(2)

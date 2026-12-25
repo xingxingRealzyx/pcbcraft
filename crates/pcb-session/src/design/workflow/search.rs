@@ -473,7 +473,7 @@ fn completion_reason(task: &Task) -> Option<&'static str> {
         return None;
     }
     let candidate = &task.candidates[task.best()?].summary["evaluation"];
-    super::acceptance::acceptable(candidate).then_some(
+    super::acceptance::stop_exploring(candidate).then_some(
         if candidate["acceptance"]["status"] == "warning" {
             "warning"
         } else {

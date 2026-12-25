@@ -194,6 +194,9 @@ pub(in crate::design::engineering) fn report(
         "scope":if audit{"board_drc"}else{"style"},"nets":table.into_values().collect::<Vec<_>>(),
         "diagnostics":results.issues,"waived":results.waived});
     if audit {
+        // A net filter narrows the detailed table only, never the sign-off.
+        result["routing_quality"] = check["routing_quality"].take();
+        result["valid"] = json!(result["routing_quality"]["passed"] == true);
         for k in [
             "unconnected_count",
             "routing_groups",

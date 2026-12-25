@@ -21,6 +21,7 @@ mod reroute;
 mod return_dc;
 mod review;
 mod right_angle;
+mod routing_quality;
 pub(super) mod si;
 pub(super) mod si_assessment;
 mod signal;
@@ -202,6 +203,7 @@ pub(super) fn validate_rules(rules: &Value, layers: &[String]) -> Result<()> {
     constraints::validate(rules, layers)?;
     bundles::validate(rules, layers)?;
     bypass::validate(rules)?;
+    routing_quality::policy(rules)?;
     style::validate(rules)?;
     width::Policy::read(rules).map(drop)
 }
@@ -309,8 +311,10 @@ pub(super) fn drc_with_pours(
     }
     let issues = report["diagnostics"].as_array_mut().ok_or("无检查结果")?;
     geometry::locate_diagnostics(data, issues);
+    let quality = routing_quality::assess(&data["rules"], issues, &conn)?;
     let valid = !issues.iter().any(|i| i["severity"] == "error");
     report["valid"] = json!(valid);
+    report["routing_quality"] = quality;
     report["engine"] = json!("pcbcraft");
     report["unconnected_count"] = conn["unconnected_count"].clone();
     Ok(report)
@@ -455,6 +459,7 @@ fn report_rules(d: &Document, p: &Value) -> Result<Value> {
         validate_rules(rules, &super::stackup::names(&d.file.data))?;
     }
     let mut report = constraints::report(rules, p, &d.file.data)?;
+    report["routing_quality"] = json!({"warnings":routing_quality::policy(rules)?});
     report["routing_style"] = style::settings(rules, text(p, "net")?);
     report["width_policy"] = rules
         .get("width_policy")

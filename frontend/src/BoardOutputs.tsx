@@ -401,7 +401,6 @@ export function BoardOutputs({
   const [file, pickFile] = useState('');
   const [localCheck, setLocalCheck] = useState(false);
   const [strict, setStrict] = useState(true);
-  const [block, setBlock] = useState(true);
   const [busy, setBusy] = useState(false);
   const [msg, message] = useState('');
   const [report, setReport] = useState<Check | null>(null);
@@ -411,7 +410,7 @@ export function BoardOutputs({
     bundle?.manifest.revision === doc.revision && bundle.document_id === doc.id
       ? bundle
       : undefined;
-  const current = trial?.manifest.block_warnings === block ? trial : undefined;
+  const current = trial?.manifest.block_warnings === true ? trial : undefined;
   const manufacturing = current?.manifest.manufacturing;
   const comparison = current?.manifest.comparison;
   const releaseInputs = {
@@ -427,7 +426,7 @@ export function BoardOutputs({
   const stale = !!report && (report.document_id !== doc.id || report.revision !== doc.revision);
   const errors = report?.diagnostics.filter((d) => d.severity === 'error').length;
   const warnings = report?.diagnostics.filter((d) => d.severity === 'warning').length;
-  const eligible = current?.ready && !stale && report?.valid;
+  const eligible = current?.ready && !stale && report?.valid && errors === 0 && warnings === 0;
   const published =
     released && released.preview_sha256 === current?.preview_sha256 ? released : undefined;
 
@@ -453,7 +452,7 @@ export function BoardOutputs({
           ...params,
           format: 'release',
           preview: true,
-          block_warnings: block,
+          block_warnings: true,
           ...releaseInputs,
         });
         setBundle(result);
@@ -467,7 +466,7 @@ export function BoardOutputs({
           ...params,
           format: 'release',
           preview: false,
-          block_warnings: block,
+          block_warnings: true,
           ...releaseInputs,
           preview_sha256: current.preview_sha256,
           path:
@@ -501,7 +500,7 @@ export function BoardOutputs({
         if (path) {
           const result = await request<{ files: string[]; diagnostics?: Diagnostic[] }>(
             'board.export',
-            { ...params, format, path, strict: !imported && strict },
+            { ...params, format, path, strict: !imported && (format !== 'step' || strict) },
           );
           message(result.files.join('\n'));
           if (result.diagnostics?.length) {
@@ -653,19 +652,9 @@ export function BoardOutputs({
                   {t('查看工艺', 'Review process')}
                 </button>
               )}
-              {(page === 'preflight' || page === 'release') && (
-                <label className="fab-block">
-                  <input
-                    type="checkbox"
-                    checked={block}
-                    onChange={(e) => {
-                      setBlock(e.target.checked);
-                      invalidate();
-                    }}
-                  />
-                  {t('警告阻止交付', 'Block release on warnings')}
-                </label>
-              )}
+              <span className="fab-block">
+                {t('错误和警告均阻止交付', 'Errors and warnings block release')}
+              </span>
             </fieldset>
           )}
           {stale && (
@@ -778,7 +767,12 @@ export function BoardOutputs({
                   )}
                 </p>
               )}
-              {!imported && ['gerber', 'drill', 'position', 'step'].includes(format) && (
+              {!imported && ['gerber', 'drill', 'position'].includes(format) && (
+                <span className="fab-block">
+                  {t('错误和警告均阻止导出', 'Errors and warnings block export')}
+                </span>
+              )}
+              {!imported && format === 'step' && (
                 <label>
                   <input
                     type="checkbox"
@@ -1039,7 +1033,8 @@ export function BoardOutputs({
           {jlc && current && !stale && page !== 'individual' && (
             <strong role="status" className={'fab-result ' + (eligible ? 'fab-ok' : 'fab-hold')}>
               {eligible ? t('通过', 'Passed') : t('暂缓交付', 'On hold')} · {errors}{' '}
-              {t('错误', 'errors')} · {warnings} {t('警告', 'warnings')}
+              {t('错误', errors === 1 ? 'error' : 'errors')} · {warnings}{' '}
+              {t('警告', warnings === 1 ? 'warning' : 'warnings')}
             </strong>
           )}
           {page === 'individual' ? (

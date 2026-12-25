@@ -1,5 +1,7 @@
 //! Read-only, CPU-only screening of the refilled candidate. The native solver
 //! owns all physical calculations. Retain scalars, not large fields or traces.
+mod envelope;
+pub(super) use envelope::Envelope;
 mod infer;
 mod inputs;
 #[cfg(test)]
@@ -356,10 +358,14 @@ pub(in crate::design) fn lost_qualification(before: &Value, after: &Value) -> bo
 }
 
 pub(in crate::design) fn inspect(doc: &Document, cases: &[Value]) -> Value {
+    with_envelope(doc, cases, None)
+}
+
+pub(super) fn with_envelope(doc: &Document, cases: &[Value], bounds: Option<&Envelope>) -> Value {
     if let Err(error) = validate(cases) {
         return json!({"status":"unknown","decision":"unknown","cases":[],"error":error,"screening_only":true});
     }
-    let results:Vec<_>=cases.iter().map(|case|measure(doc,case).unwrap_or_else(|error|json!({
+    let results:Vec<_>=cases.iter().map(|case|envelope::solve(doc,case,bounds).unwrap_or_else(|error|json!({
         "name":case["name"],"mode":case["params"]["mode"],"status":"unknown","decision":"unknown","metrics":[],"error":error
     }))).collect();
     let counts = |key: &str| {

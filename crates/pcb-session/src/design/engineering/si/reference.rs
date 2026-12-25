@@ -411,7 +411,9 @@ pub(super) fn analyze(
         };
         evaluate(&pos, neg.as_ref())
     };
-    let alternative = solve().unwrap_or_else(|e| {
+    let result = solve();
+    let alternative_failed = result.is_err();
+    let alternative = result.unwrap_or_else(|e| {
         survey
             .reasons
             .insert(format!("理想交流参考面对照未能求解：{e}"));
@@ -452,6 +454,6 @@ pub(super) fn analyze(
     } else {
         "uncertain"
     };
-    json!({"status":status,"regions":regions,"reasons":survey.reasons,"alternative":alternative,
+    json!({"status":status,"regions":regions,"reasons":survey.reasons,"alternative":alternative,"alternative_failed":alternative_failed,
         "assumptions":"仅在中心线投影有更近电源铜的区段，假定其为理想交流参考。未验证去耦阻抗和回流连续性，不能替代标称结果。"})
 }

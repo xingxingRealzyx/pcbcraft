@@ -7,7 +7,7 @@ fn rows(value: &Value) -> impl Iterator<Item = &Value> {
     value.as_array().into_iter().flatten()
 }
 
-fn constraints(data: &Value, policy: &Policy, report: &Value) -> Vec<String> {
+fn constraints(policy: &Policy, report: &Value) -> Vec<String> {
     let mut blockers = vec![];
     if !copper::passes(policy, report) {
         blockers.extend(
@@ -28,26 +28,12 @@ fn constraints(data: &Value, policy: &Policy, report: &Value) -> Vec<String> {
             blockers.push(message.to_owned());
         }
     }
-    if policy.goal == Goal::Sufficient {
-        for issue in rows(&report["diagnostics"]) {
-            // Setting max_gap alone selects copper to measure. Only an
-            // authored allowance defines a hard breakout budget in a task.
-            // Preserve the original board's stricter default of zero.
-            let authored = rows(&data["rules"]["differential_pairs"])
-                .any(|p| p["name"] == issue["pair"] && p.get("max_gap").is_some())
-                || policy
-                    .differential_pairs
-                    .iter()
-                    .any(|p| p["name"] == issue["pair"] && p.get("max_uncoupled").is_some());
-            if issue["code"] == "PAIR_SKEW" || (issue["code"] == "PAIR_UNCOUPLED" && authored) {
-                blockers.push(
-                    issue["message"]
-                        .as_str()
-                        .unwrap_or("超出差分规则")
-                        .to_owned(),
-                );
-            }
-        }
+    let quality = &report["routing_quality"];
+    if quality["passed"] != true {
+        blockers.push(format!(
+            "布线质量检查未通过，按诊断代码修复 {}",
+            quality["by_code"]
+        ));
     }
     blockers
 }
@@ -57,7 +43,8 @@ fn simulation_feedback(cases: &[Value], report: &mut Value) {
     for (scenario, result) in cases.iter().zip(rows(&report["simulation"]["cases"])) {
         // A nominal miss may be advisory only. Conversely a sample-window
         // violation can occur with no overshoot or skew at all.
-        if result["decision"] == "satisfied"
+        if result["advisory"] == true
+            || result["decision"] == "satisfied"
             || result["decision"] == "warning" && result["action"] != "optimize"
             || result["decision"] == "unknown" && result["verdict"]["level"] == "UNKNOWN"
         {
@@ -159,7 +146,7 @@ fn measure_constraints(
     sim: &Value,
     changes: &Value,
 ) -> Vec<String> {
-    let mut blockers = constraints(&doc.file.data, policy, report);
+    let mut blockers = constraints(policy, report);
     if let Some(brief) = &policy.brief {
         let facts = crate::design::requirements::measure(brief, &doc.file.data, art, sim);
         blockers.extend(
@@ -181,6 +168,32 @@ fn measure_constraints(
     blockers
 }
 
+// The inspector owns all status and margin aggregation. Run each case once
+// and restore source order so endpoint and hotspot evidence stay aligned.
+fn inspect_cases(doc: &Document, policy: &Policy, cases: &[Value]) -> Value {
+    let thermal = |case: &Value| case["params"]["mode"] == "thermal";
+    if !policy.thermal_advisory
+        || !cases.iter().any(thermal)
+        || simulation::validate(cases).is_err()
+    {
+        return simulation::with_envelope(doc, cases, policy.si_envelope.as_ref());
+    }
+    let (advisory, required): (Vec<_>, Vec<_>) = cases.iter().cloned().partition(thermal);
+    let mut sim = simulation::with_envelope(doc, &required, policy.si_envelope.as_ref());
+    let mut reference = simulation::inspect(doc, &advisory);
+    sim["advisory_count"] = json!(advisory.len());
+    let results = sim["cases"].as_array_mut().unwrap();
+    let mut readings = reference["cases"].as_array_mut().unwrap().drain(..);
+    for (index, case) in cases.iter().enumerate() {
+        if thermal(case) {
+            let mut reading = readings.next().expect("one reading per validated case");
+            reading["advisory"] = json!(true);
+            results.insert(index, reading);
+        }
+    }
+    sim
+}
+
 pub(super) fn assess(
     doc: &Document,
     policy: &Policy,
@@ -190,7 +203,7 @@ pub(super) fn assess(
     changes: &Value,
 ) {
     let inferred = policy.simulations.is_empty() && !cases.is_empty();
-    let mut sim = simulation::inspect(doc, cases);
+    let mut sim = inspect_cases(doc, policy, cases);
     sim["inferred"] = json!(inferred);
     if inferred {
         sim["inputs"] = json!(cases);
@@ -198,6 +211,9 @@ pub(super) fn assess(
     let art = aesthetics::inspect(&doc.file.data);
     let mut blockers = measure_constraints(doc, policy, report, &art, &sim, changes);
     let mut reasons = vec![];
+    if sim["advisory_count"].as_u64().unwrap_or(0) > 0 {
+        reasons.push("热仿真仅供参考，读数保留在工况明细中");
+    }
     let visual_ok = policy.aesthetic_target == 0
         || (art["assessed"] == true
             && art["score"]
@@ -242,11 +258,11 @@ pub(super) fn assess(
     }
     let status = if !physical {
         "failed"
-    } else if policy.simulations.is_empty() {
+    } else if policy.simulations.is_empty() || sim["decision"] == "not_configured" {
         reasons.push(if inferred {
             "自动差分预检仅供参考，需确认端点、负载与限值"
         } else {
-            "尚未配置仿真工况，仅能比较几何方案"
+            "尚未配置必验仿真工况，仅能比较几何方案"
         });
         "unverified"
     } else {
@@ -262,7 +278,7 @@ pub(super) fn assess(
                 "warning"
             }
             Some("satisfied") => {
-                reasons.push("已配置工况均满足余量目标，布局观感达标");
+                reasons.push("必验工况均满足余量目标，布局观感达标");
                 "satisfied"
             }
             Some("failed") => {
@@ -279,9 +295,9 @@ pub(super) fn assess(
             }
         }
     };
-    report["acceptance"] = json!({"status":status,"satisfied":status=="satisfied","eligible":matches!(status,"satisfied"|"warning"),"blockers":blockers,
+    report["acceptance"] = json!({"status":status,"satisfied":status=="satisfied","eligible":status=="satisfied","blockers":blockers,
         "physical":physical,"geometric_pairs":geometric_pairs(report,policy),"visual_ok":visual_ok,
-        "requires_layout_review":unresolved,"requires_review":unresolved || sim["decision_counts"]["warning"].as_u64().unwrap_or(0)>0,"reasons":reasons});
+        "requires_layout_review":unresolved || report["routing_quality"]["passed"] != true,"requires_review":unresolved || report["routing_quality"]["passed"] != true || sim["decision_counts"]["warning"].as_u64().unwrap_or(0)>0,"reasons":reasons});
     report["simulation"] = sim;
     report["aesthetics"] = art;
     simulation_feedback(cases, report);
@@ -338,7 +354,9 @@ fn pair_regressions(base: &Value, candidate: &Value) -> Vec<String> {
     regressions
 }
 
-pub(super) fn acceptable(r: &Value) -> bool {
+// An estimated SI result may require better inputs rather than a reroute.
+// Pausing exploration for review never grants acceptance.
+pub(super) fn stop_exploring(r: &Value) -> bool {
     (r["acceptance"]["satisfied"] == true || r["acceptance"]["status"] == "warning")
         && optimization_count(r) == 0
 }
@@ -532,9 +550,9 @@ pub(super) fn compare(base: &Value, next: &Value, policy: &Policy, changes: &Val
     // When SI is the only reason to reopen an otherwise adequate board,
     // a cosmetic change alone cannot justify adopting the trial.
     let improved = eligible
-        && (base["acceptance"]["eligible"] != true
+        && (base["acceptance"]["eligible"] != true && base["acceptance"]["status"] != "warning"
             || fewer_misses
-            || (super::distribution::compare_only(policy) && simpler && acceptable(next)))
+            || (super::distribution::compare_only(policy) && simpler && stop_exploring(next)))
         && order < old
         && gain
         && (!trim || verified || fewer_misses)
@@ -578,6 +596,96 @@ pub(super) fn compare(base: &Value, next: &Value, policy: &Policy, changes: &Val
 mod tests {
     use super::*;
 
+    #[test]
+    fn thermal_advisory_is_opt_in_and_respects_project_limits() {
+        use super::super::read_policy;
+        let strict = read_policy(json!({}), None).unwrap();
+        assert!(!strict.thermal_advisory);
+        assert!(json!(strict).get("thermal_advisory").is_none());
+        let mut raw = json!({"thermal_advisory":true});
+        assert_eq!(
+            json!(read_policy(raw.clone(), None).unwrap())["thermal_advisory"],
+            true
+        );
+        let brief = json!({"format":"pcbcraft.requirements/1","items":{
+            "environment":{"state":"required","max_temp_c":80}
+        }});
+        let stored = json!({"design_brief":brief});
+        assert!(read_policy(raw.clone(), Some(&stored)).is_err());
+        raw["brief"] = brief;
+        assert!(
+            read_policy(raw.clone(), None)
+                .unwrap_err()
+                .contains("max_temp_c")
+        );
+        raw["brief"]["items"]["environment"]["state"] = json!("preference");
+        assert!(read_policy(raw.clone(), None).is_ok());
+        assert!(read_policy(raw, Some(&stored)).is_err());
+    }
+
+    #[test]
+    fn thermal_advisory_preserves_measurements_without_masking_other_failures() {
+        let mut session = crate::design::DesignSession::default();
+        session
+            .request("document.new", json!({"kind":"pcb"}))
+            .unwrap();
+        session
+            .request("board.outline", json!({"w":16_000_000,"h":12_000_000}))
+            .unwrap();
+        let doc = &mut session.docs[0];
+        doc.file.data["objects"].as_array_mut().unwrap().extend([
+            json!({"type":"footprint","id":"u","name":"IC","x":0,"y":2_000_000,"w":1_000_000,"h":1_000_000}),
+            json!({"type":"pad","net":"P","id":"a","x":-4_000_000,"y":0,"layer":"F.Cu","w":250_000,"h":250_000,"shape":"rect"}),
+            json!({"type":"pad","net":"P","id":"b","x":4_000_000,"y":0,"layer":"F.Cu","w":250_000,"h":250_000,"shape":"rect"}),
+            json!({"type":"track","net":"P","id":"w","x":-4_000_000,"y":0,"x2":4_000_000,"y2":0,"width":200_000,"layer":"F.Cu"}),
+        ]);
+        let mut policy = Policy {
+            aesthetic_target: 0,
+            simulations: vec![
+                json!({"name":"hot","params":{"mode":"thermal","heat_sources":[{"reference":"IC","watts":0.03}],"max_temp_c":20.}}),
+                json!({"name":"rail","params":{"mode":"pi","net":"P","source":"a","loads":[{"pad":"b","current_a":0.5}],"max_drop_mv":100.}}),
+                json!({"name":"missing","params":{"mode":"thermal","heat_sources":[{"reference":"absent","watts":0.1}]}}),
+            ],
+            ..Policy::default()
+        };
+        let check = |p: &Policy| {
+            let mut report = json!({"valid":true,"fully_connected":true,"pair_checks_complete":true,
+                "hotspots":[],"routing_quality":{"passed":true}});
+            assess(
+                doc,
+                p,
+                &p.simulations,
+                &Value::Null,
+                &mut report,
+                &Value::Null,
+            );
+            report
+        };
+        let strict = check(&policy);
+        assert_eq!(strict["acceptance"]["status"], "failed");
+        policy.thermal_advisory = true;
+        let optional = check(&policy);
+        let sim = &optional["simulation"];
+        assert_eq!(optional["acceptance"]["status"], "satisfied", "{optional}");
+        assert_eq!(optional["hotspots"], json!([]));
+        assert_eq!(sim["advisory_count"], 2);
+        assert_eq!(sim["counts"]["failed"], 0);
+        assert_eq!(sim["decision_counts"]["unknown"], 0);
+        assert_eq!(sim["counts"]["satisfied"], 1);
+        let mut original = strict["simulation"]["cases"].clone();
+        original[0]["advisory"] = json!(true);
+        original[2]["advisory"] = json!(true);
+        assert_eq!(sim["cases"], original);
+        policy.simulations[1]["params"]["max_drop_mv"] = json!(0.);
+        let bad = check(&policy);
+        assert_eq!(bad["acceptance"]["status"], "failed");
+        assert_eq!(bad["hotspots"][0]["case"], "rail");
+        policy.simulations.remove(1);
+        let alone = check(&policy);
+        assert_eq!(alone["simulation"]["decision"], "not_configured");
+        assert_eq!(alone["acceptance"]["status"], "unverified");
+    }
+
     fn sample() -> Value {
         json!({"valid":true,"fully_connected":true,"pair_checks_complete":true,
             "metrics":{"via_count":0,"bend_count":3,"length_delta_nm":10_000,"uncoupled_nm":0,
@@ -606,13 +714,13 @@ mod tests {
         let mut next = base.clone();
         next["metrics"]["bend_count"] = json!(0);
         next["metrics"]["track_length_nm"] = json!(8_000_000);
-        assert!(!acceptable(&base));
+        assert!(!stop_exploring(&base));
         assert_eq!(
             compare(&base, &next, &si(), &Value::Null)["improved"],
             false
         );
         next["simulation"]["optimization_count"] = json!(0);
-        assert!(acceptable(&next));
+        assert!(stop_exploring(&next));
         assert_eq!(compare(&base, &next, &si(), &Value::Null)["improved"], true);
     }
 

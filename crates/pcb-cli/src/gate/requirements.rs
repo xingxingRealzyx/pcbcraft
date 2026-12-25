@@ -152,12 +152,12 @@ pub(super) fn verify(
     review["pending"] = json!(pending);
     review["blockers"] = json!(failed);
     review["warnings"] = json!(warnings);
-    review["status"] = json!(if review["passed"] != true {
-        "HOLD"
-    } else if !warnings.is_empty() {
-        "WARNING"
-    } else {
+    // Preference misses stay visible in warnings for ranking. Only hard
+    // requirements and confirmation control the design_requirements gate.
+    review["status"] = json!(if review["passed"] == true {
         "PASS"
+    } else {
+        "HOLD"
     });
     Ok(Some(review))
 }
@@ -193,15 +193,13 @@ pub(super) fn apply(
             inputs["requirement_evidence_sha256"] = json!(hash(&json!(proof))?);
         }
         report["stages"]["design_requirements"] = review["status"].clone();
-        if review["passed"] != true {
+        if !super::passed(&review) {
             report["passed"] = json!(false);
             report["status"] = json!("HOLD");
             report["blockers"]
                 .as_array_mut()
                 .unwrap()
                 .push(json!("design_requirements"));
-        } else if report["passed"] == true && review["status"] == "WARNING" {
-            report["status"] = json!("WARNING");
         }
         report["requirement_review"] = review;
     }

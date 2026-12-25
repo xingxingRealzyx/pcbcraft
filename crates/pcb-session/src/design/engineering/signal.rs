@@ -418,15 +418,18 @@ pub(in crate::design) fn plane_cost(
     }
 }
 
-fn unreferenced_length<'a>(
+fn inspect_reference<'a>(
     data: &Value,
     p: &'a Value,
     net: &str,
     traces: &[Trace<'_>],
     planes: &mut Planes<'a>,
+    info: &mut Value,
     out: &mut Vec<Value>,
-) -> Option<(i64, Missing)> {
-    let reference = p["reference_net"].as_str()?;
+) {
+    let Some(reference) = p["reference_net"].as_str() else {
+        return;
+    };
     let mut gaps = Missing::default();
     let name = p["name"].as_str().unwrap_or_default();
     let mut total: f64 = 0.;
@@ -446,6 +449,7 @@ fn unreferenced_length<'a>(
         }
         total += missing;
     }
+    let mut issue = None;
     if total.round() > 0. {
         let msg = if absent {
             format!("{name} · {net} 邻近层缺少已填充的 {reference} 参考铜区，请复查回流")
@@ -455,9 +459,21 @@ fn unreferenced_length<'a>(
                 mm(total)
             )
         };
-        out.push(gaps.localize(warning("RETURN_PATH", p, first, &msg, total), net));
+        issue = Some(gaps.localize(warning("RETURN_PATH", p, first, &msg, total), net));
     }
-    Some((total.round() as i64, gaps))
+    gaps.record(info, "unreferenced", total.round() as i64);
+    let terminal_only = return_topology::analyze(data, net, reference, info);
+    if let Some(mut issue) = issue {
+        if !absent && terminal_only {
+            issue["code"] = json!("TERMINAL_CLEARANCE");
+            issue["severity"] = json!("info");
+            issue["message"] = json!(format!(
+                "{name} · {net} 的 {} 参考层缺口均位于镀通孔终端的反焊盘内",
+                mm(total)
+            ));
+        }
+        out.push(issue);
+    }
 }
 
 // Only a known set of paired endpoints on two connected, solver-supported
@@ -596,14 +612,7 @@ pub(super) fn inspect(data: &Value, conn: &Value, out: &mut Vec<Value>) -> Vec<V
             {
                 gaps.record(&mut info, "uncoupled", total);
             }
-            if let Some((total, gaps)) =
-                unreferenced_length(data, p, net, &lines[i], &mut planes, out)
-            {
-                gaps.record(&mut info, "unreferenced", total);
-                if let Some(reference) = p["reference_net"].as_str() {
-                    return_topology::analyze(data, net, reference, &mut info);
-                }
-            }
+            inspect_reference(data, p, net, &lines[i], &mut planes, &mut info, out);
             result["nets"].as_array_mut().unwrap().push(info);
         }
         reports.push(result);

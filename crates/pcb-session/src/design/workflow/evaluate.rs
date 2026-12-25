@@ -214,7 +214,7 @@ fn diagnostic_hotspots(data: &Value, report: &Value) -> Vec<Value> {
             "PAIR_TOPOLOGY" => "review_pair_geometry",
             "CONNECTIVITY_LIMIT" => "review_connectivity",
             "PAIR_INCOMPLETE" | "UNROUTED" => "restore_connectivity",
-            _ if issue["severity"] == "error" => "repair_drc",
+            _ if issue["severity"] == "error" || issue["severity"] == "warning" => "repair_drc",
             _ => continue,
         };
         // Many DRC issues, including UNROUTED, identify objects only.

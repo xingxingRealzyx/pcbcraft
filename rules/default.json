@@ -28,6 +28,8 @@
     "min_via_diameter": 500000,
     "min_annular_ring": 100000,
     "board_edge_clearance": 250000,
+    "routing_quality": { "warnings": "hold" },
+    "min_segment_length": 100000,
     "avoid_acute_angles": true,
     "avoid_right_angles": true,
     "pair_channel_protection": true,

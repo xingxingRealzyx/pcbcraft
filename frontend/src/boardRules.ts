@@ -53,6 +53,7 @@ type Rules<T, N> = Bounds<T> & import('./RoutingRules').RoutingFields & {
   differential_pairs?: Pair<T>[];
   clearance_matrix?: Matrix<T>[];
   forbid_via_in_pad?: boolean;
+  routing_quality?: { warnings: 'hold' | 'error' };
   avoid_acute_angles?: boolean;
   avoid_right_angles?: boolean;
   pair_channel_protection?: boolean;

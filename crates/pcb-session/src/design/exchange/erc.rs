@@ -68,7 +68,7 @@ pub(in crate::design) fn check(
             outputs += usize::from(
                 matches!(kind, "output" | "power_output" | "power_out") && !redundant.contains(&id),
             );
-            inputs += usize::from(matches!(kind, "power_input" | "power_in"));
+            inputs += usize::from((!nc || connected) && matches!(kind, "power_input" | "power_in"));
             powered |= matches!(kind, "power_output" | "power_out");
         }
         let name = net["name"].as_str().unwrap_or_default();
@@ -94,4 +94,21 @@ pub(in crate::design) fn check(
     Ok(
         json!({"engine":"pcbcraft","valid":valid,"diagnostics":diagnostics,"pin_count":terminals.len()}),
     )
+}
+
+#[test]
+fn nc_power_requires_an_isolated_explicit_mark() {
+    let nl = json!({"nets":[{"name":"VDD","pins":[{"reference":"U","pin":"1","electrical_type":"power_input","xy_nm":[0,0]}]}]});
+    let mut data = json!({"objects":[{"type":"no_connect","x":0,"y":0}]});
+    assert_eq!(check(None, &data, &nl).unwrap()["diagnostics"], json!([]));
+    data["objects"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"type":"net_label","name":"VDD","x":0,"y":0}));
+    assert_eq!(
+        check(None, &data, &nl).unwrap()["diagnostics"][0]["code"],
+        "NC_CONNECTED"
+    );
+    data["objects"] = json!([]);
+    assert_eq!(check(None, &data, &nl).unwrap()["valid"], false);
 }

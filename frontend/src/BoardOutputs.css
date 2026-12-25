@@ -273,6 +273,10 @@
   min-width: 0;
   gap: 12px;
 }
+.fab-block {
+  color: var(--muted);
+  font-weight: 500;
+}
 .fab-config .fab-block {
   margin-left: auto;
 }

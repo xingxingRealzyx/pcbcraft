@@ -436,7 +436,7 @@ pub(super) fn plan(d: &Document) -> Result<Value> {
         "placement"
     } else if let Some(id) = next {
         id
-    } else if report["valid"] != true {
+    } else if report["routing_quality"]["passed"] != true {
         "repair"
     } else if !rows(data)
         .any(|o| o["type"] == "zone" && o["generated"] != "teardrop" && o["filled"] == true)
@@ -446,7 +446,7 @@ pub(super) fn plan(d: &Document) -> Result<Value> {
         "verify"
     };
     Ok(
-        json!({"next":first,"stages":stages,"groups":report.get("routing_groups").cloned().unwrap_or(json!([])),"decoupling":report.get("decoupling").cloned().unwrap_or(json!([])),"diagnostics":report["diagnostics"],"valid":report["valid"],"rules":data["rules"]}),
+        json!({"next":first,"stages":stages,"groups":report.get("routing_groups").cloned().unwrap_or(json!([])),"decoupling":report.get("decoupling").cloned().unwrap_or(json!([])),"diagnostics":report["diagnostics"],"valid":report["routing_quality"]["passed"],"routing_quality":report["routing_quality"],"rules":data["rules"]}),
     )
 }
 

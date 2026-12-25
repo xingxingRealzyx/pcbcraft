@@ -305,8 +305,20 @@ test(
           .digest('hex'),
         item.sha256,
       );
-    await page.getByLabel('警告阻止交付').uncheck();
+    assert.equal(manifest.block_warnings, true);
+    await page.getByText('错误和警告均阻止交付').waitFor();
+    assert.equal(await page.getByLabel('警告阻止交付').count(), 0);
+    await page.getByLabel('制造配置').selectOption('jlcpcb');
     assert(await release.isDisabled());
+    await click('单项输出');
+    for (const format of ['gerber', 'drill', 'position']) {
+      await page.getByLabel('输出格式').selectOption(format);
+      await page.getByText('错误和警告均阻止导出').waitFor();
+      assert.equal(await page.getByLabel('DRC 存在错误时停止导出').count(), 0);
+    }
+    await shot('fab-strict-export');
+    await page.getByLabel('输出格式').selectOption('step');
+    await page.getByLabel('DRC 存在错误时停止导出').uncheck();
     const boardPath = path.join(dir, 'Production.PcbDoc');
     await request('document.save', { path: boardPath });
     const savedDoc = await request('document.get');
@@ -617,6 +629,14 @@ test('JLCPCB drill-to-mask review tracks exact limits, language and edits', { ti
   await page.evaluate(() => { document.documentElement.lang = 'en'; });
   await open('fab');
   await page.getByText(/Drill to SMD mask gap 75 µm .*100 µm/).waitFor();
+  await click('Release package');
+  await page.getByText('Errors and warnings block release').waitFor();
+  assert(await page.getByRole('button', { name: 'Generate package' }).isDisabled());
+  assert(await page.locator('.fab-content').evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+  assert.deepEqual(readdirSync(dir), []);
+  await page.getByText('On hold · 0 errors · 1 warning', { exact: true }).waitFor();
+  await shot('fab-strict-release');
+  await click('Review process');
   const limit = page.getByLabel('Drill to SMD mask / µm');
   await limit.selectOption('75000');
   assert.equal(await warning.count(), 0);

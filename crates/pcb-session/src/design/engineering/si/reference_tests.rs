@@ -124,6 +124,7 @@ fn missing_ground_invalid_alternative_and_internal_layers_are_uncertain() {
     let report = solve(&data, &p).unwrap();
     let r = &report["reference_analysis"];
     assert_eq!(r["status"], "uncertain");
+    assert_eq!(r["alternative_failed"], true);
     assert!(r["alternative"].is_null());
     assert!(r["reasons"].to_string().contains("未能求解"));
     data["objects"][4]["width"] = json!(150_000);

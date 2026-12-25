@@ -253,6 +253,7 @@ pub fn netlist(data: &Value) -> Result<Value, String> {
     let mut edges = vec![];
     let mut terminals = vec![];
     let mut labels = vec![];
+    let mut probes = BTreeMap::new();
     let mut missing = vec![];
     let mut refs = BTreeSet::new();
     for o in rows(data, "objects") {
@@ -271,6 +272,14 @@ pub fn netlist(data: &Value) -> Result<Value, String> {
             Some("net_label" | "power" | "port") => {
                 let name = text(o, "name")?;
                 labels.push((nodes.add(at), name));
+                if o.get("test_point").is_some() {
+                    let probe = text(o, "test_point")?;
+                    if probe.trim().is_empty()
+                        || probes.insert(probe, (nodes.add(at), name)).is_some()
+                    {
+                        return Err("测试点必须具名且唯一".into());
+                    }
+                }
             }
             Some("junction") => {
                 nodes.add(at);
@@ -299,6 +308,16 @@ pub fn netlist(data: &Value) -> Result<Value, String> {
             }
         }
     }
+    // Verify the local connection before equal labels merge disconnected islands.
+    let mut test_points = BTreeMap::new();
+    for (probe, (node, name)) in probes {
+        let root = nodes.root(node);
+        if terminals.iter().any(|(i, _)| nodes.root(*i) == root) {
+            test_points.insert(probe, name);
+        } else {
+            missing.push(json!({"code":"FLOATING_TEST_POINT","severity":"error","message":format!("测试点 {probe} 未接到器件")}));
+        }
+    }
     let mut by_name = BTreeMap::new();
     for &(idx, name) in &labels {
         if let Some(prev) = by_name.insert(name, idx) {
@@ -309,6 +328,20 @@ pub fn netlist(data: &Value) -> Result<Value, String> {
     for (i, name) in labels {
         names.entry(nodes.root(i)).or_default().insert(name);
     }
+    let nets = collect_nets(&mut nodes, terminals, &names, &mut missing);
+    let mut result = json!({"nets":nets,"diagnostics":missing,"valid":missing.is_empty()});
+    if !test_points.is_empty() {
+        result["test_points"] = json!(test_points);
+    }
+    Ok(result)
+}
+
+fn collect_nets(
+    nodes: &mut Nodes,
+    terminals: Vec<(usize, Value)>,
+    names: &BTreeMap<usize, BTreeSet<&str>>,
+    missing: &mut Vec<Value>,
+) -> Vec<Value> {
     let mut groups: BTreeMap<usize, Vec<Value>> = BTreeMap::new();
     for (i, p) in terminals {
         groups.entry(nodes.root(i)).or_default().push(p);
@@ -341,7 +374,7 @@ pub fn netlist(data: &Value) -> Result<Value, String> {
         nets.push(json!({"name":name,"pins":pins}));
     }
     nets.sort_by_cached_key(|n| n["name"].as_str().unwrap_or("").to_owned());
-    Ok(json!({"nets":nets,"diagnostics":missing,"valid":missing.is_empty()}))
+    nets
 }
 
 fn configure_transfer(data: &mut Value, sheet: &Value, p: &Value) -> Result<(), String> {

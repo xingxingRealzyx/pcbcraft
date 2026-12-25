@@ -338,3 +338,61 @@ fn example_checks_route_and_drc_before_releasing_the_reviewed_manufacturing_file
     assert!(folder.join("Board-F_Cu.gbr").is_file());
     assert!(folder.join("Board-B_Cu.gbr").is_file());
 }
+
+#[test]
+fn zero_airwires_do_not_give_warning_only_boards_a_success_exit_code() {
+    let dir = tempdir().unwrap();
+    let board = "draft.PcbDoc";
+    let made = run(
+        dir.path(),
+        &["design", "--batch", "--fail-fast"],
+        r#"
+{"method":"document.new","params":{"kind":"pcb"}}
+{"method":"board.outline","params":{"w":20000000,"h":16000000}}
+{"method":"object.add","params":{"object":{"id":"short","net":"S","type":"track","layer":"F.Cu","width":200000,"x":0,"y":0,"x2":80000,"y2":0}}}
+{"method":"document.save","params":{"path":"draft.PcbDoc"}}
+"#,
+    );
+    assert!(
+        made.status.success(),
+        "{}",
+        String::from_utf8_lossy(&made.stdout)
+    );
+    for args in [
+        vec!["drc", board, "--json"],
+        vec!["board", "routing-audit", "--open", board],
+        vec!["design", "board.drc", "--open", board],
+    ] {
+        let out = run(dir.path(), &args, "");
+        assert!(!out.status.success(), "{args:?}");
+        let report: Value = serde_json::from_slice(&out.stdout)
+            .unwrap_or_else(|_| panic!("{}", String::from_utf8_lossy(&out.stderr)));
+        assert_eq!(report["unconnected_count"], 0);
+        assert_eq!(report["routing_quality"]["status"], "HOLD");
+        assert_eq!(report["routing_quality"]["by_code"]["SHORT_SEGMENT"], 1);
+    }
+    let fixed = run(
+        dir.path(),
+        &[
+            "design",
+            "object.update",
+            "--open",
+            board,
+            "--params",
+            r#"{"id":"short","changes":{"x2":200000}}"#,
+            "--save-as",
+            "fixed.PcbDoc",
+        ],
+        "",
+    );
+    assert!(
+        fixed.status.success(),
+        "{}",
+        String::from_utf8_lossy(&fixed.stderr)
+    );
+    let clean = success(
+        dir.path(),
+        &["board", "routing-audit", "--open", "fixed.PcbDoc"],
+    );
+    assert_eq!(clean["routing_quality"]["status"], "PASS");
+}

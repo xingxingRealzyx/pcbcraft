@@ -94,6 +94,11 @@ fn fixture(root: &Path) -> Value {
         json!({"method":"board.pour"}),
         json!({"method":"project.save","params":{"path":root.join("revised"),"all":true}}),
     ];
+    batch(root, &rows);
+    request
+}
+
+fn batch(root: &Path, rows: &[Value]) {
     let mut child = support::pcb(root)
         .args(["design", "--batch", "--fail-fast"])
         .stdin(Stdio::piped())
@@ -104,7 +109,6 @@ fn fixture(root: &Path) -> Value {
         writeln!(child.stdin.as_mut().unwrap(), "{row}").unwrap();
     }
     assert!(child.wait().unwrap().success());
-    request
 }
 
 #[test]
@@ -113,6 +117,9 @@ fn only_current_verified_evidence_can_publish() {
     let mut request = fixture(temp.path());
     let review = report(&invoke(temp.path(), "verify", &request), true);
     assert_eq!(review["status"], "PASS");
+    assert_eq!(review["stages"]["layout_drc"], "PASS");
+    assert_eq!(review["stages"]["routing_quality"], "PASS");
+    assert_eq!(review["baseline"]["routing_quality"]["passed"], true);
     assert_eq!(review["stages"]["parts"], "PASS");
     assert_eq!(review["parts"]["sheet"]["counts"]["baseline"], 2);
     assert_eq!(
@@ -142,6 +149,76 @@ fn only_current_verified_evidence_can_publish() {
     let released = report(&invoke(temp.path(), "publish", &request), true);
     assert_eq!(released["fingerprint"], review["fingerprint"]);
     assert!(dest.join("manifest.json").is_file());
+}
+
+#[test]
+fn connected_board_with_overlapping_copper_cannot_be_delivered() {
+    let temp = tempdir().unwrap();
+    let root = temp.path();
+    let mut request = fixture(root);
+    let path = root.join("overlap");
+    batch(
+        root,
+        &[
+            json!({"method":"project.open","params":{"path":request["path"]}}),
+            json!({"method":"object.add","params":{"object":{
+                "type":"track","layer":"F.Cu","net":"TEST","x":-800_000,"y":0,
+                "x2":-800_000,"y2":4_000_000,"width":500_000
+            }}}),
+            json!({"method":"board.pour"}),
+            json!({"method":"project.save","params":{"path":path,"all":true}}),
+        ],
+    );
+    request["path"] = json!(path);
+    let review = report(&invoke(root, "verify", &request), false);
+    assert_eq!(review["baseline"]["valid"], true);
+    assert_eq!(
+        review["baseline"]["routing_quality"]["by_code"]["TRACK_OVERLAP"],
+        1
+    );
+    assert_eq!(review["stages"]["routing"], "PASS");
+    assert_eq!(review["stages"]["routing_quality"], "HOLD");
+    assert_eq!(review["stages"]["layout_drc"], "HOLD");
+    assert_eq!(review["status"], "HOLD");
+    assert_eq!(review["iteration"]["next"], "project.iterate");
+    let mut automatic = request.clone();
+    automatic["work_dir"] = json!(path.join("forbidden"));
+    assert!(!invoke(root, "iterate", &automatic).status.success());
+    assert!(!path.join("forbidden").exists());
+    automatic["work_dir"] = json!(root.join("auto"));
+    let first = report(&invoke(root, "iterate", &automatic), true);
+    assert_eq!(first["stop"], "accepted");
+    assert_eq!(first["history"][1]["kind"], "cleanup");
+    assert_eq!(first["retained_round"], 1);
+    assert!(!root.join("auto/trial-02").exists());
+    let mut run = request.clone();
+    run["work_dir"] = json!(root.join("repair"));
+    run["attempts"] = json!([{"kind":"candidate","path":path},{"kind":"cleanup"}]);
+    let fixed = report(&invoke(root, "iterate", &run), true);
+    assert_eq!(fixed["history"][1]["decision"], "rollback");
+    assert_eq!(fixed["history"][2]["decision"], "retain");
+    assert_eq!(fixed["status"], "PASS");
+    assert_eq!(fixed["iteration"]["requires_repair"], false);
+    assert_eq!(fixed["retained_round"], 2);
+    let mut readback = request.clone();
+    readback["path"] = fixed["verified_path"].clone();
+    assert_eq!(
+        report(&invoke(root, "verify", &readback), true)["fingerprint"],
+        fixed["fingerprint"]
+    );
+    let again = report(&invoke(root, "verify", &request), false);
+    assert_eq!(again["fingerprint"], review["fingerprint"]);
+    assert!(!invoke(root, "iterate", &run).status.success());
+    run["work_dir"] = json!(root.join("no-progress"));
+    run["attempts"] = json!([{"kind":"candidate","path":path}]);
+    let held = report(&invoke(root, "iterate", &run), false);
+    assert_eq!(held["status"], "HOLD");
+    assert!(held["verified_path"].is_null());
+    assert_eq!(held["iteration"]["next"], "project.iterate");
+    request["expected_fingerprint"] = review["fingerprint"].clone();
+    request["destination"] = json!(root.join("blocked"));
+    assert!(!invoke(root, "publish", &request).status.success());
+    assert!(!root.join("blocked").exists());
 }
 
 #[test]
@@ -637,10 +714,11 @@ fn estimated_and_measured_sources_have_distinct_verdicts_for_the_same_waveform()
     p["load_ohm"] = json!(100_000);
     p["driver_model"]["rise_ns"] = json!(0.1);
     p["driver_model"]["points"][1]["voltage_v"] = json!(2.9);
-    let action = verify(input.clone(), true);
+    let action = verify(input.clone(), false);
     let c = &action["baseline"]["simulation"]["cases"][3];
     assert_eq!(c["verdict"]["level"], "WARNING", "{c}");
-    assert_eq!(action["stages"]["si"], "WARNING");
+    assert_eq!(action["stages"]["si"], "HOLD");
+    assert_eq!(action["stages"]["acceptance"], "HOLD");
     assert_eq!(action["simulation_warnings"][0]["action"], "optimize");
     let mut strict = input.clone();
     strict["policy"]["simulations"][3]["params"]["require_overshoot"] = json!(true);
@@ -655,7 +733,7 @@ fn estimated_and_measured_sources_have_distinct_verdicts_for_the_same_waveform()
     p["rise_ns"] = json!(0.1);
     p["source_ohm"] = c["driver"]["source_ohm"].clone();
     p["step_v"] = json!(3.3);
-    let warning = verify(input.clone(), true);
+    let warning = verify(input.clone(), false);
     assert_eq!(warning["simulation_warnings"][0]["action"], "review");
     let mut strict = input.clone();
     strict["policy"]["simulations"][3]["params"]["require_overshoot"] = json!(true);
@@ -665,15 +743,37 @@ fn estimated_and_measured_sources_have_distinct_verdicts_for_the_same_waveform()
         missing["baseline"]["simulation"]["cases"][3]["decision"],
         "unknown"
     );
-    assert_eq!(warning["status"], "WARNING");
-    assert_eq!(warning["stages"]["si"], "WARNING");
-    assert_eq!(warning["stages"]["acceptance"], "WARNING");
+    assert_eq!(warning["status"], "HOLD");
+    assert_eq!(warning["passed"], false);
+    assert_eq!(warning["stages"]["si"], "HOLD");
+    assert_eq!(warning["stages"]["acceptance"], "HOLD");
     assert_eq!(
         warning["simulation_warnings"][0]["nominal_status"],
         "failed"
     );
     assert_eq!(warning["simulation_warnings"][0]["metrics"], c["metrics"]);
     assert_ne!(warning["fingerprint"], error["fingerprint"]);
+    let mut publish = input.clone();
+    publish["path"] = saved["path"].clone();
+    publish["expected_plan_sha256"] = warning["plan_sha256"].clone();
+    publish["expected_fingerprint"] = warning["fingerprint"].clone();
+    publish["destination"] = json!(root.join("unverified"));
+    assert!(!invoke(root, "publish", &publish).status.success());
+    assert!(!root.join("unverified").exists());
+
+    // Even a nominally in-budget waveform needs a credible stimulus.
+    let mut estimated = plan();
+    let params = &mut estimated["policy"]["simulations"][3]["params"];
+    params.as_object_mut().unwrap().remove("driver_model");
+    params["source_ohm"] = json!(45.0);
+    params["step_v"] = json!(3.3);
+    params["rise_ns"] = json!(0.8);
+    let nominal = verify(estimated, false);
+    assert_eq!(
+        nominal["simulation_warnings"][0]["nominal_status"],
+        "satisfied"
+    );
+    assert_eq!(nominal["stages"]["si"], "HOLD");
     input["policy"]["simulations"][3]["params"]["to_pad"] = json!("missing");
     let unknown = verify(input, false);
     assert_eq!(unknown["stages"]["si"], "HOLD");
@@ -832,9 +932,48 @@ fn hard_budget_requires_the_same_design_quantity_currency_and_total() {
         report(&invoke(root, "plan", &input), true)["plan_sha256"].clone();
     input["path"] = original["path"].clone();
     let soft = report(&invoke(root, "verify", &input), true);
-    assert_eq!(soft["status"], "WARNING");
+    assert_eq!(soft["status"], "PASS");
+    assert_eq!(soft["stages"]["design_requirements"], "PASS");
     assert_eq!(
         soft["requirement_review"]["warnings"],
         json!(["cost.total"])
     );
+}
+
+#[test]
+fn advisory_thermal_and_estimated_envelope_are_plan_bound() {
+    let temp = tempdir().unwrap();
+    let root = temp.path();
+    let original = fixture(root);
+    let mut request = plan();
+    let cases = request["policy"]["simulations"].as_array_mut().unwrap();
+    let hot = cases
+        .iter_mut()
+        .find(|c| c["params"]["mode"] == "thermal")
+        .unwrap();
+    hot["params"]["max_temp_c"] = json!(1.);
+    let source = &mut cases
+        .iter_mut()
+        .find(|c| c["params"]["mode"] == "si")
+        .unwrap()["params"];
+    source.as_object_mut().unwrap().remove("driver_model");
+    source["rise_ns"] = json!(0.8);
+    source["step_v"] = json!(3.3);
+    source["source_ohm"] = json!(45.);
+    request["policy"]["si_envelope"] = json!({"source_tolerance_pct":10,"load_tolerance_pct":20});
+    request["policy"]["thermal_advisory"] = json!(true);
+    let planned = report(&invoke(root, "plan", &request), true);
+    request["path"] = original["path"].clone();
+    request["expected_plan_sha256"] = original["expected_plan_sha256"].clone();
+    assert!(!invoke(root, "verify", &request).status.success());
+    request["expected_plan_sha256"] = planned["plan_sha256"].clone();
+    request["work_dir"] = json!(root.join("evidence"));
+    let reviewed = report(&invoke(root, "iterate", &request), true);
+    assert_eq!(reviewed["retained_round"], 0);
+    assert_eq!(reviewed["si_evidence"]["production_qualified"], false);
+    assert_eq!(reviewed["release_scope"], "PROTOTYPE_ONLY");
+    assert_eq!(reviewed["advisories"][0]["mode"], "thermal");
+    assert_ne!(reviewed["advisories"][0]["decision"], "satisfied");
+    request["policy"]["si_envelope"]["load_tolerance_pct"] = json!(5);
+    assert!(!invoke(root, "verify", &request).status.success());
 }

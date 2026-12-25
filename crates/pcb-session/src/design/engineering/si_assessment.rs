@@ -107,7 +107,7 @@ fn classify(params: &Value, result: &Value, unmodeled: bool) -> Result<Value> {
         };
     Ok(
         json!({"level":level,"action":action,"qualified":qualified,"reasons":reasons,
-        "receiver":input,"require_overshoot":required,
+        "receiver":input,"require_overshoot":required,"unmodeled_branches":unmodeled,
         "nominal_passed":result["passed"],"overshoot_exceeded":over,"skew_exceeded":skew_failed}),
     )
 }
