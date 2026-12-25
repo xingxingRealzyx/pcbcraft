@@ -10,6 +10,7 @@ import { bridgeLabel, bridgeStatus, gapLabel, pairValue, regionLabel } from './p
 import { t } from './i18n';
 import { type Doc, type Obj, MM } from './model';
 import type { TrialChange } from './TaskPreview';
+import { svgPadPoints } from './padPolygon';
 import './TaskRoutes.css';
 
 type Gap = NonNullable<PairSpan['gap_kind']>;
@@ -117,20 +118,26 @@ function Land({ pad }: { pad: Obj }) {
   const w = pad.w ?? pad.diameter;
   const h = pad.h ?? pad.diameter;
   if (!w || !h || pad.contours) return null;
+  const transform = `translate(${pad.x} ${-pad.y}) rotate(${-(pad.rotation ?? 0)})`;
+  const title = <title>{pad.name} · {pad.net}</title>;
+  if (pad.shape === 'polygon')
+    return (
+      <polygon className="dt-land" transform={transform} points={svgPadPoints(pad.polygon_nm)}>
+        {title}
+      </polygon>
+    );
   const round = pad.shape === 'circle' || pad.shape === 'oval';
   return (
     <rect
       className="dt-land"
-      transform={`translate(${pad.x} ${-pad.y}) rotate(${-(pad.rotation ?? 0)})`}
+      transform={transform}
       x={-w / 2}
       y={-h / 2}
       width={w}
       height={h}
       rx={round ? Math.min(w, h) / 2 : 0}
     >
-      <title>
-        {pad.name} · {pad.net}
-      </title>
+      {title}
     </rect>
   );
 }

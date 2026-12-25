@@ -55,6 +55,7 @@ export type Obj = Point & {
   rotation?: number;
   pts?: number[][];
   contours?: number[][][];
+  polygon_nm?: [number, number][];
   layers?: string[];
   bounds_nm?: [number, number, number, number];
   text?: string;

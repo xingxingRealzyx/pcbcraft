@@ -227,7 +227,7 @@
   border-radius: 6px;
   margin: 6px 0 2px;
 }
-.parts-land polygon {
+.parts-land polygon[data-layer] {
   fill: #68eddf1a;
   stroke: #68eddf;
   stroke-width: 1.75;

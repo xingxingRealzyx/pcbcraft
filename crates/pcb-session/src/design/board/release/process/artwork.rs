@@ -117,8 +117,12 @@ fn opening(o: &Value, rules: &Value, layers: &[String]) -> Option<Value> {
         s["w"] = json!(number(o, "diameter", 600_000));
         s["h"] = s["w"].clone();
     }
-    for (key, default) in [("w", 1_800_000), ("h", 650_000)] {
-        s[key] = json!(number(&s, key, default).saturating_add(margin));
+    if o["shape"] == "polygon" {
+        s = crate::design::pad_polygon::expanded(o, margin / 2).ok()?;
+    } else {
+        for (key, default) in [("w", 1_800_000), ("h", 650_000)] {
+            s[key] = json!(number(&s, key, default).saturating_add(margin));
+        }
     }
     s["net"] = s["id"].clone();
     s["layers"] = json!(faces);
@@ -499,6 +503,8 @@ pub(super) fn inspect(
                         pins.entry(pin).or_insert_with(Vec::new).push(windows.len());
                     }
                     windows.push(w);
+                } else if o["shape"] == "polygon" && o["mask"] != false {
+                    out.push(issue("JLC_MASK_SHAPE", "多边形焊盘阻焊开窗无效", o));
                 }
             }
             _ => {}

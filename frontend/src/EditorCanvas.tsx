@@ -11,6 +11,7 @@ import { useCopperRenderer, type GraphicsMode } from './CopperRenderer';
 import { boardNetPicker, brightenCopper } from './boardHover';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { snapNm } from './geometry';
+import { boardPadPolygon, tracePadPolygon } from './padPolygon';
 import type { DiagnosticFocus } from './diagnosticFocus';
 import type { Airwire } from './BoardConnections';
 import { useDragPreview, type DragResult, type TrackDrag } from './trackDrag';
@@ -163,6 +164,7 @@ function routeAnchor(
         point.y > bb[3] + tolerance
       )
         continue;
+      if (o.shape === 'polygon' && distanceToContour(point, boardPadPolygon(o)) > tolerance) continue;
       const distance = Math.hypot(o.x - point.x, o.y - point.y);
       if (distance < best) {
         choice = { x: o.x, y: o.y };
@@ -220,6 +222,8 @@ function hitTest(doc: Doc, point: Point, scale: number, hidden: Set<string>, too
         const [u,v] = vertices[(i + 1) % vertices.length];
         return distanceToSegment(point, x, y, u, v);
       }));
+    } else if (o.type === 'pad' && o.shape === 'polygon') {
+      dist = distanceToContour(point, boardPadPolygon(o));
     } else if (o.contours?.length) {
       dist = Math.min(...o.contours.map((pts) => distanceToContour(point, pts)));
     } else if (o.pts?.length) {
@@ -768,7 +772,9 @@ export default function EditorCanvas(props: Props) {
           }
           case 'pad':
             ctx.beginPath();
-            ctx.roundRect(-w/2,-h/2,w,h,
+            if (o.shape === 'polygon') {
+              tracePadPolygon(ctx, o.polygon_nm, view.scale / MM, -view.scale / MM);
+            } else ctx.roundRect(-w/2,-h/2,w,h,
               o.shape === 'roundrect' ? Math.min(w,h)*Number(o.roundrect_rratio ?? 250000)/1e6 :
               ['circle','oval','round','oblong'].includes(String(o.shape)) ? Math.min(w,h)/2 : 0);
             ctx.fill();
@@ -967,6 +973,9 @@ export default function EditorCanvas(props: Props) {
             trace(pts);
             ctx.closePath();
           }
+        } else if (o.type === 'pad' && o.shape === 'polygon' && o.polygon_nm?.length) {
+          trace(boardPadPolygon(o));
+          ctx.closePath();
         } else if (o.pts?.length) {
           if (handle?.object.id === o.id) traceEditedTrack(o);
           else trace(o.pts);

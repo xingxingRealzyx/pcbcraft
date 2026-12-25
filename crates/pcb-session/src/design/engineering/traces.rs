@@ -439,7 +439,13 @@ pub(super) fn pair(data: &mut Value, p: &Value) -> Result<Value> {
     let offset = room / 2;
     let lead = pads
         .iter()
-        .map(|o| n(o, "w", 0).max(n(o, "h", 0)) / 2)
+        .map(|o| {
+            if o["shape"] == "polygon" {
+                super::fanout::extent(o, axis)
+            } else {
+                n(o, "w", 0).max(n(o, "h", 0)) / 2
+            }
+        })
         .max()
         .unwrap_or_default()
         + gap;

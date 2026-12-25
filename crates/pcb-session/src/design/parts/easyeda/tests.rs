@@ -441,7 +441,11 @@ fn managed_workflow_preserves_per_pad_openings_and_rechecks_import_fingerprint()
     use crate::design::DesignSession;
     let tmp = tempfile::tempdir().unwrap();
     let source = tmp.path().join("fixture.json");
-    let combined = json!({"dataStr":symbol(),"packageDetail":{"dataStr":package()}});
+    let mut mixed = package();
+    mixed["shape"].as_array_mut().unwrap().push(json!(
+        "PAD~POLYGON~4010~3000~4~4~1~~2~0~4008 2998 4012 2998 4012 2999 4011 2999 4011 3001 4012 3001 4012 3002 4008 3002~0~c"
+    ));
+    let combined = json!({"dataStr":symbol(),"packageDetail":{"dataStr":mixed}});
     fs::write(&source, combined.to_string()).unwrap();
     let mut s = DesignSession::with_library_home(tmp.path().join("sandbox"));
     let preview = s
@@ -472,6 +476,23 @@ fn managed_workflow_preserves_per_pad_openings_and_rechecks_import_fingerprint()
     assert_eq!(slot["drill_x"], 508_000);
     assert_eq!(slot["drill_y"], 1_524_000);
     assert_eq!(slot["rotation"], 90);
+    let contour = objects.iter().find(|o| o["land_id"] == "2@2").unwrap();
+    assert_eq!(contour["polygon_nm"][3], json!([254_000, 254_000]));
+    let id = objects.iter().find(|o| o["type"] == "footprint").unwrap()["id"].clone();
+    s.request(
+        "object.update",
+        json!({"id":id,"changes":{"layer":"B.Cu","rotation":90}}),
+    )
+    .unwrap();
+    let flipped = s.request("object.list", json!({})).unwrap();
+    let back = flipped["objects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|o| o["land_id"] == "2@2")
+        .unwrap();
+    assert_eq!(back["polygon_nm"][3], json!([-254_000, 254_000]));
+    assert_eq!(back["rotation"], 90);
     assert_eq!(
         s.request("parts.audit", json!({})).unwrap()["counts"]["baseline"],
         1
@@ -570,4 +591,44 @@ fn standard_records_written_precision_before_converting_dimensions() {
     assert_eq!(land["pads"][1]["dimension_decimals"], 5);
     assert_eq!(land["pads"][2]["dimension_decimals"], 4);
     assert_eq!(land["pads"][0]["size_mm"], land["pads"][1]["size_mm"]);
+}
+
+#[test]
+fn polygon_pad_uses_local_unrotated_nm_even_when_size_fields_are_stale() {
+    let raw = "PAD~POLYGON~4000~3000~8~7~1~~1~0~3999 2998 4001 2998 4001 3002 4001 3002 4000 3002 4000 3001 3999 3001 3999 2998~90~a~0~~Y~0~0~0.2";
+    let land = convert_shapes(&[raw]).unwrap();
+    let p = &land["pads"][0];
+    assert_eq!(p["shape"], "polygon");
+    assert_eq!(p["rotation"], 90);
+    assert_eq!(p["size_mm"], json!([1.016, 0.508]));
+    assert_eq!(
+        p["polygon_nm"],
+        json!([
+            [508_000, 254_000],
+            [508_000, -254_000],
+            [-508_000, -254_000],
+            [-508_000, 0],
+            [-254_000, 0],
+            [-254_000, 254_000]
+        ])
+    );
+    assert_eq!(p["solder_mask_margin"], 50800);
+    assert!(convert_shapes(&[&raw.replace("~1~~1~0~", "~11~~1~0.1~")]).is_err());
+}
+
+#[test]
+fn polygon_copper_must_be_simple_with_a_usable_anchor_and_real_paste_contact() {
+    for points in [
+        "3999 2999 4001 3001 4001 2999 3999 3001",
+        "4000 3000 4002 3000 4000 3002",
+        "4001 3001 4002 3001 4001 3002",
+        "3999 2999 4001 2999 4001 3001 3999",
+    ] {
+        let raw = format!("PAD~POLYGON~4000~3000~2~2~1~~1~0~{points}~0~pad");
+        assert!(convert_shapes(&[&raw]).is_err(), "{points}");
+    }
+    let pad = "PAD~POLYGON~4000~3000~4~4~1~~1~0~3998 2998 4002 2998 4002 2999 4001 2999 4001 3001 4002 3001 4002 3002 3998 3002~0~p~0~~Y~0~-393.7008~0.2";
+    let notch = "SOLIDREGION~5~~M4001.2 3000 L4001.8 3000 L4001.8 3000.8 Z~solid";
+    assert!(convert_shapes(&[pad, notch]).is_err());
+    assert!(convert_shapes(&[pad, &notch.replace("4001.", "4000.")]).is_ok());
 }

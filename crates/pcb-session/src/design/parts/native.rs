@@ -57,7 +57,16 @@ fn check_pad(pad: &Value) -> Fallible<()> {
         || height <= 0
         || !matches!(
             pad["shape"].as_str(),
-            Some("rect" | "rectangle" | "roundrect" | "circle" | "round" | "oval" | "oblong")
+            Some(
+                "rect"
+                    | "rectangle"
+                    | "roundrect"
+                    | "circle"
+                    | "round"
+                    | "oval"
+                    | "oblong"
+                    | "polygon"
+            )
         )
         || (matches!(pad["shape"].as_str(), Some("circle" | "round")) && width != height)
         || pad.get("number").is_some_and(|v| !v.is_string())

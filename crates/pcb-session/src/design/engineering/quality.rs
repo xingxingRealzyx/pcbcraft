@@ -659,6 +659,9 @@ fn prunable(xs: &[Value], rules: &Value, c: &Candidate) -> bool {
             }
             if o["type"] == "pad" && c.keep.iter().any(|&j| touches(&xs[j], o)) {
                 if let Some(p) = c.ends.iter().position(|&p| {
+                    if o["shape"] == "polygon" {
+                        return geometry::covers(o, p);
+                    }
                     distance(xy(o), p) <= n(o, "w", 0).max(n(o, "h", 0)) as f64 * 0.5
                 }) {
                     anchors[p] = true;

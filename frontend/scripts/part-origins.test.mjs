@@ -108,6 +108,7 @@ async function workbench(
     managed = 'local',
     offline = false,
     records = items,
+    objects,
     catalogItems = [part],
     previewPart,
     arrayPlacements,
@@ -137,7 +138,7 @@ async function workbench(
     read_only: kind === 'intlib',
     path: kind === 'intlib' ? '/demo/Library.IntLib' : null,
     data: {
-      objects: items.map((o, i) => ({
+      objects: objects ?? items.map((o, i) => ({
         id: o.id,
         type: kind === 'pcb' ? 'footprint' : 'component',
         name: o.reference,
@@ -1030,6 +1031,16 @@ test('选件器按文件夹边界筛选，钢网开窗与焊盘共用坐标，�
           reference_sha256: resourceHash,
           incomplete_pads: ['1'],
         },
+        pads: [{
+          ...part.pads[0],
+          shape: 'polygon',
+          xy_mm: [0.2, 0.1],
+          rotation: 90,
+          polygon_nm: [
+            [-200000, -150000], [200000, -150000], [200000, -50000],
+            [50000, -50000], [50000, 150000], [-200000, 150000],
+          ],
+        }],
         paste_apertures: [
           {
             layer: 'F.Paste',
@@ -1060,7 +1071,12 @@ test('选件器按文件夹边界筛选，钢网开窗与焊盘共用坐标，�
   await review.getByText('参考尺寸不全 · 1').waitFor();
   const preview = dialog.locator('.parts-land');
   await preview.locator('polygon[data-layer="F.Paste"]').waitFor({ state: 'attached' });
-  assert.equal(await preview.locator('polygon').getAttribute('points'), '-0.2,-0.9 0.9,0 0,0.2');
+  assert.equal(await preview.locator('polygon[data-layer]').getAttribute('points'), '-0.2,-0.9 0.9,0 0,0.2');
+  const pad = preview.locator('g polygon');
+  assert.equal(await pad.getAttribute('points'), '-0.2,0.15 0.2,0.15 0.2,0.05 0.05,0.05 0.05,-0.15 -0.2,-0.15');
+  assert.equal(await preview.locator('g').getAttribute('transform'), 'translate(0.2 -0.1) rotate(-90)');
+  assert.equal(await preview.locator('g rect').count(), 0);
+  assert.equal(await pad.evaluate((p) => getComputedStyle(p).fill), 'rgb(255, 155, 114)');
   const [, , width, height] = (await preview.getAttribute('viewBox')).split(' ').map(Number);
   assert(width > 1.8 && height > 1.8);
   assert(
@@ -1080,5 +1096,43 @@ test('选件器按文件夹边界筛选，钢网开窗与焊盘共用坐标，�
   assert.equal(await review.count(), 0);
   assert.equal(await preview.locator('polygon').count(), 0);
   assert.equal(calls.filter((call) => call.method === 'parts.list').length, 1);
+  assert.deepEqual(errors, []);
+});
+
+test('editor draws and picks the rotated bottom pad without filling its cutout', async (t) => {
+  const { page, errors } = await workbench(t, {
+    kind: 'pcb', language: 'zh', theme: 'dark',
+    objects: [{
+      id: 'pad', type: 'pad', shape: 'polygon', layer: 'B.Cu', net: 'P', rotation: 90,
+      x: 0, y: 0, w: 2_000_000, h: 2_000_000,
+      polygon_nm: [
+        [-1000000, -1000000], [1000000, -1000000], [1000000, 200000],
+        [200000, 200000], [200000, 1000000], [-1000000, 1000000],
+      ],
+    }],
+  });
+  const canvas = page.locator('.editor-canvas > canvas');
+  await canvas.waitFor();
+  const { wing, cutout, colors } = await canvas.evaluate((el) => {
+    const v = JSON.parse(el.dataset.view);
+    const position = (x, y) => ({
+      x: el.width / 2 + x / v.nm_per_px,
+      y: el.height / 2 - y / v.nm_per_px,
+    });
+    const body = position(600000, -600000);
+    const wing = position(600000, 600000);
+    const cutout = position(-600000, 600000);
+    const colors = [body, wing, cutout].map(({ x, y }) =>
+      [...el.getContext('2d').getImageData(x, y, 1, 1).data],
+    );
+    return { wing, cutout, colors };
+  });
+  assert.deepEqual(colors[0], colors[1]);
+  assert.notDeepEqual(colors[0], colors[2]);
+  const selected = () => canvas.evaluate((el) => JSON.parse(el.dataset.view).selection);
+  await canvas.click({ position: wing });
+  assert.deepEqual(await selected(), ['pad']);
+  await canvas.click({ position: cutout });
+  assert.deepEqual(await selected(), []);
   assert.deepEqual(errors, []);
 });

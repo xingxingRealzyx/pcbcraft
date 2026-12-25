@@ -5,6 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { MM, type Doc, type Obj } from './model';
 import { boardProfile, rings, type Profile } from './studio/profile';
 import { copperNames, copperSpan, touchesCopper } from './stackup';
+import { boardPadPolygon } from './padPolygon';
 import './BoardCoverage.css';
 
 const labelsEn: Record<string, string> = {
@@ -71,6 +72,8 @@ function face(doc: Doc, profile: Profile, index: number, isolated = false) {
     } else if (o.mount === 'np_thru_hole' || (through && o.plated === false)) continue;
     else if (o.contours?.length) {
       for (const poly of rings(o.contours)) polygon(path, poly, true);
+    } else if (o.shape === 'polygon') {
+      polygon(path, boardPadPolygon(o), true);
     } else {
       const w = o.w ?? o.diameter ?? (o.type === 'via' ? 600000 : 1800000),
         h = o.h ?? o.diameter ?? (o.type === 'via' ? 600000 : 650000);

@@ -207,6 +207,13 @@ impl Route<'_> {
 
 pub(in crate::design) fn expanded_bounds(o: &Value, margin: i128) -> Option<walkaround::Bounds> {
     let mut points = Vec::new();
+    if o["type"] == "pad" && o["shape"] == "polygon" {
+        points.extend(
+            geometry::pad_polygon(o)?
+                .into_iter()
+                .map(|[x, y]| (i128::from(x), i128::from(y))),
+        );
+    }
     for key in ["pts", "points"] {
         for p in o[key].as_array().into_iter().flatten() {
             points.push((i128::from(p[0].as_i64()?), i128::from(p[1].as_i64()?)));

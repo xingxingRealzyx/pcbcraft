@@ -108,7 +108,7 @@ impl Checks<'_> {
 
     fn exit(&mut self, o: &Value, p: Point, direction: (i128, i128), pad: &Value) {
         if self.style["pad_exit_orthogonal"] != true
-            || pad["shape"] == "circle"
+            || matches!(pad["shape"].as_str(), Some("circle" | "polygon"))
             || pad["contours"].is_array()
         {
             return;

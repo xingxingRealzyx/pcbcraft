@@ -103,7 +103,7 @@ pub(crate) fn overlaps(pad: &Value, aperture: &Aperture) -> Result<bool, String>
         return Ok(false);
     }
     let local = json!({
-        "shape":pad["shape"], "rotation":pad["rotation"],
+        "shape":pad["shape"], "rotation":pad["rotation"], "polygon_nm":pad["polygon_nm"],
         "x":nm(&pad["xy_mm"][0])?, "y":nm(&pad["xy_mm"][1])?,
         "w":nm(&pad["size_mm"][0])?, "h":nm(&pad["size_mm"][1])?
     });

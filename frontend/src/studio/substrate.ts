@@ -2,6 +2,7 @@
 // drills, but each face has its own copper, mask openings and silkscreen.
 import * as T from 'three';
 import { silkscreen } from './text';
+import { tracePadPolygon } from '../padPolygon';
 import { MM, type Doc, type Drawing, type Obj } from '../model';
 import { bottom, isCopper, radians, rings, outlinePoints, type Profile } from './profile';
 
@@ -59,7 +60,7 @@ function drawing(ctx: CanvasRenderingContext2D, shape: Drawing) {
   if (shape.pts) path(ctx, shape.pts, !!shape.fill, shape.width, shape.closed);
 }
 
-function pad(ctx: CanvasRenderingContext2D, o: Obj, margin = 0) {
+function pad(ctx: CanvasRenderingContext2D, o: Obj, margin = 0, covered?: string) {
   if (o.contours?.length) {
     for (const ring of o.contours) path(ctx, ring, true);
     return;
@@ -71,6 +72,23 @@ function pad(ctx: CanvasRenderingContext2D, o: Obj, margin = 0) {
   ctx.save();
   ctx.translate(o.x, o.y);
   ctx.rotate(radians(o.rotation));
+  if (o.shape === 'polygon') {
+    ctx.beginPath();
+    tracePadPolygon(ctx, o.polygon_nm);
+    ctx.fill();
+    // A round stroke dilates the opening by the requested edge distance.
+    // For an inset, restore masked copper only inside this pad's perimeter.
+    if (margin !== 0) {
+      if (margin < 0 && covered) {
+        ctx.clip();
+        ctx.strokeStyle = covered;
+      }
+      ctx.lineWidth = 2 * Math.abs(margin);
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
   const ratio =
     o.shape === 'roundrect'
       ? Number(o.roundrect_rratio ?? 250000) / MM
@@ -124,7 +142,8 @@ export function artwork(doc: Doc, profile: Profile, back: boolean, opts: Surface
   ctx.scale(el.width / (width * MM), -el.height / (height * MM));
   ctx.translate(-left, -top);
   ctx.lineCap = ctx.lineJoin = 'round';
-  paint(opts.mask ? [colors.traces, colors.matte ? '#a0b900' : '#a05200'] : copper);
+  const traces = opts.mask ? [colors.traces, colors.matte ? '#a0b900' : '#a05200'] : copper;
+  paint(traces);
   const surface = back ? 'B.Cu' : 'F.Cu';
   const present = profile.names.includes(surface);
   if (doc.data.imported_kicad) {
@@ -175,7 +194,7 @@ export function artwork(doc: Doc, profile: Profile, back: boolean, opts: Surface
         (o.type === 'pad' || o.type === 'via') &&
         (o.mask ?? (o.type === 'pad' || o.tented === false))
       )
-        pad(ctx, o, Number(o.solder_mask_margin ?? doc.data.rules?.solder_mask_margin ?? 0));
+        pad(ctx, o, Number(o.solder_mask_margin ?? doc.data.rules?.solder_mask_margin ?? 0), traces[channel]);
       else if (o.layer?.endsWith('.Mask')) nativeInk(ctx, o, back);
     }
     if (opts.silk) {

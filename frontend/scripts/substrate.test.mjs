@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 
-test('the copper pour has no internal seams in its colour or packed material', async (t) => {
+async function surface(t) {
   const cacheDir = mkdtempSync(path.join(tmpdir(), 'pcbcraft-surface-'));
   const server = await createServer({
     root: fileURLToPath(new URL('../', import.meta.url)),
@@ -28,6 +28,11 @@ test('the copper pour has no internal seams in its colour or packed material', a
     r.fulfill({ contentType: 'text/html', body: '<!doctype html>' }),
   );
   await page.goto(server.resolvedUrls.local[0] + 'surface.html');
+  return page;
+}
+
+test('the copper pour has no internal seams in its colour or packed material', async (t) => {
+  const page = await surface(t);
   const result = await page.evaluate(async () => {
     const { substrate } = await import('/src/studio/substrate.ts');
     const { boardProfile } = await import('/src/studio/profile.ts');
@@ -76,4 +81,73 @@ test('the copper pour has no internal seams in its colour or packed material', a
   assert.ok(result.mask[0] < result.covered[0] && result.covered[0] < result.silk[0]);
   assert.equal(result.covered[2], 0);
   assert.ok(result.bare[2] > 200);
+});
+
+test('concave bottom pad, mask margins and hover all use the rotated copper contour', async (t) => {
+  const page = await surface(t);
+  const result = await page.evaluate(async () => {
+    const { artwork } = await import('/src/studio/substrate.ts');
+    const { boardProfile } = await import('/src/studio/profile.ts');
+    const { boardNetPicker } = await import('/src/boardHover.ts');
+    const mm = 1_000_000;
+    // Off-centre C with a notch on +X. Rotation turns the notch towards +Y.
+    const pad = {
+      type: 'pad', shape: 'polygon', layer: 'B.Cu', net: 'P', rotation: 90,
+      x: mm / 4, y: -mm / 4, w: 2 * mm, h: 2 * mm,
+      polygon_nm: [
+        [-750000, -1000000], [1000000, -1000000], [1000000, -500000],
+        [250000, -500000], [250000, 500000], [1000000, 500000],
+        [1000000, 750000], [-750000, 750000],
+      ],
+    };
+    const doc = { kind: 'pcb', data: { objects: [
+      { type: 'outline', x: 0, y: 0, w: 4 * mm, h: 4 * mm }, pad,
+    ] } };
+    const profile = boardProfile(doc);
+    const opts = { finish: 0, mask: true, silk: false };
+    const pick = boardNetPicker(doc);
+    const points = [
+      [0, 0], [0, 0.75], [0.75, 0.75], [0, -0.875], [-0.875, 0.75],
+    ].map(([x, y]) => ({ x: pad.x + x * mm, y: pad.y + y * mm }));
+    function sample(channel, margin = 0, mask = true) {
+      pad.mask = mask;
+      pad.solder_mask_margin = margin;
+      const canvas = artwork(doc, profile, true, opts, channel).image;
+      const ctx = canvas.getContext('2d');
+      const color = ({ x, y }) => [...ctx.getImageData(
+        (x - profile.left) * canvas.width / (profile.width * mm),
+        (profile.top - y) * canvas.height / (profile.height * mm),
+        1, 1,
+      ).data];
+      return {
+        points: points.map(color),
+        inside: color({ x: pad.x, y: pad.y + 187500 }),
+        outside: color({ x: pad.x, y: pad.y + 312500 }),
+      };
+    }
+    return {
+      picks: points.map((p) => pick(p, new Set(), 'B.Cu')),
+      channels: [0, 1].map((channel) => ({
+        original: sample(channel),
+        copper: sample(channel, 0, false),
+        expanded: sample(channel, 125000),
+        inset: sample(channel, -125000),
+      })),
+    };
+  });
+  assert.deepEqual(result.picks, ['P', '', 'P', '', '']);
+  for (const { original, copper, expanded, inset } of result.channels) {
+    const [gold, mask] = original.points;
+    const covered = copper.points[0];
+    assert.notDeepEqual(gold, mask);
+    assert.notDeepEqual(covered, mask);
+    assert.notDeepEqual(covered, gold);
+    assert.deepEqual(original.points, [gold, mask, gold, mask, mask]);
+    assert.deepEqual(copper.points, [covered, mask, covered, mask, mask]);
+    assert.deepEqual(original.inside, gold);
+    assert.deepEqual(original.outside, mask);
+    assert.deepEqual(expanded.outside, gold);
+    assert.deepEqual(inset.inside, covered);
+    assert.deepEqual(inset.outside, mask);
+  }
 });

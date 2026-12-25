@@ -75,6 +75,21 @@ fn pad_offset(fp: &Value, pads: &[&Value]) -> (i128, i128) {
     for p in pads {
         let (px, py) = xy(p);
         let (cx, cy) = geometry::rotate((2 * (px - x), 2 * (py - y)), -angle(fp));
+        if p["shape"] == "polygon"
+            && let Ok(points) = crate::design::pad_polygon::local(p)
+        {
+            for [x, y] in points {
+                let (dx, dy) =
+                    geometry::rotate((i128::from(x) * 2, i128::from(y) * 2), angle(p) - angle(fp));
+                bounds = [
+                    bounds[0].min(cx + dx),
+                    bounds[1].min(cy + dy),
+                    bounds[2].max(cx + dx),
+                    bounds[3].max(cy + dy),
+                ];
+            }
+            continue;
+        }
         let width = i128::from(p["w"].as_i64().unwrap_or(0));
         let height = i128::from(p["h"].as_i64().unwrap_or(0));
         let radius = match p["shape"].as_str() {

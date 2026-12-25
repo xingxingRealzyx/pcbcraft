@@ -97,7 +97,9 @@ fn actual_pair(pad: &Value, key: &str) -> Fallible<[Option<i64>; 2]> {
 
 fn attribute<'a>(key: &str, value: &'a str) -> Fallible<&'a str> {
     match (key, value) {
-        ("mount", "smd" | "thru_hole" | "np_thru_hole") | ("shape", "roundrect") => Ok(value),
+        ("mount", "smd" | "thru_hole" | "np_thru_hole") | ("shape", "roundrect" | "polygon") => {
+            Ok(value)
+        }
         ("shape", "rect" | "rectangle") => Ok("rect"),
         ("shape", "circle" | "round") => Ok("circle"),
         ("shape", "oval" | "oblong") => Ok("oval"),

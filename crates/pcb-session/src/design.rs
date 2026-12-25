@@ -9,6 +9,7 @@ mod compare;
 mod connectivity;
 pub mod desktop;
 mod engineering;
+pub(crate) mod pad_polygon;
 mod pair_path;
 mod panel;
 mod parts;

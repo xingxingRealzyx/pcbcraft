@@ -6,6 +6,7 @@ use super::{
     gerber::{Layer, Stack},
     mm, place, stackup,
 };
+use crate::design::pad_polygon;
 use serde_json::Value;
 use std::fmt::Write as _;
 
@@ -242,6 +243,10 @@ fn mask_flash(land: Aperture, o: &Value, rules: &Value) -> Result<Aperture> {
 /// Reuse the plotted radius, including the margin and any 90° axis swap.
 /// Reapplying the pad's radius ratio to the expanded width would be wrong.
 pub(in crate::design::board) fn mask_core(o: &Value, rules: &Value) -> Result<(Value, i64)> {
+    if o["shape"] == "polygon" {
+        let size = margin(o, rules, "solder_mask_margin")?;
+        return Ok((pad_polygon::expanded(o, size)?, 0));
+    }
     let (x, y) = at(o)?;
     let mut core = serde_json::json!({"type":"pad","id":o["id"],"x":x,"y":y});
     let r = match mask_flash(Aperture::pad(o)?, o, rules)? {
@@ -285,6 +290,33 @@ pub(super) fn land(
         || o.get("solder_paste_margin_ratio").is_some()
     {
         return Err("不支持自定义焊盘堆叠、非中心孔、独立轮廓或比例开窗".into());
+    }
+    if o["shape"] == "polygon" || o.get("polygon_nm").is_some() {
+        if m != Mount::Smd || drill != 0 || o["type"] != "pad" {
+            return Err("多边形仅适用于无孔贴片焊盘".into());
+        }
+        pad_polygon::validate(o, dim(o, "w", 0)?, dim(o, "h", 0)?)?;
+        let side = bottom(o)?;
+        if span.0 != span.1 || stack.layers[span.0] != if side { "B.Cu" } else { "F.Cu" } {
+            return Err("多边形贴片焊盘只能位于单一外层".into());
+        }
+        let local = pad_polygon::local(o)?;
+        let rotation = angle(o)?;
+        let mut plot = |layer, delta| {
+            let points: Vec<_> = pad_polygon::offset(&local, delta)?
+                .into_iter()
+                .map(|p| place(point, p.into(), rotation))
+                .collect();
+            stack.pad_region(layer, &points)
+        };
+        plot(Layer::Copper(span.0), 0)?;
+        if flag(o, "mask", true)? {
+            plot(Layer::Mask(side), margin(o, rules, "solder_mask_margin")?)?;
+        }
+        if fitted && flag(o, "paste", true)? {
+            plot(Layer::Paste(side), margin(o, rules, "solder_paste_margin")?)?;
+        }
+        return Ok(());
     }
     if m != Mount::Smd {
         cut(o, rules, m, drill, span, holes)?;

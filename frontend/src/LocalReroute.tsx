@@ -1,4 +1,5 @@
 import { isCopper } from './stackup';
+import { svgPadPoints } from './padPolygon';
 import { useRef, useState } from 'react';
 import { request } from './bridge';
 import { markHistoryEdit } from './HistoryRecorderData';
@@ -91,6 +92,15 @@ function LocalDrawing({
         if (o === track || !onCopperLayer(o, layer) || !['track', 'via', 'pad'].includes(o.type)) return;
         const color = o.net === track.net ? '#617cab' : '#99584b';
         if (o.type === 'track' && o.x2 != null) return line(o, color);
+        if (o.shape === 'polygon')
+          return (
+            <polygon
+              key={o.id}
+              points={svgPadPoints(o.polygon_nm)}
+              transform={`translate(${o.x} ${-o.y}) rotate(${-(o.rotation ?? 0)})`}
+              fill={color}
+            />
+          );
         const w = o.w ?? o.diameter ?? 0,
           h = o.h ?? w;
         return (

@@ -403,7 +403,10 @@ impl Grid {
             margins[index] = Some(radius + gap("track"));
             barrel = barrel.max(radius + gap("via"));
         }
-        if kind == "track" && o["pts"].is_array() {
+        if kind == "pad" && o["shape"] == "polygon" {
+            let path = geometry::pad_polygon(o).ok_or("焊盘轮廓无效")?;
+            self.paint_polygon(&path, &margins, barrel, token, avoid);
+        } else if kind == "track" && o["pts"].is_array() {
             let points = o["pts"].as_array().expect("checked array");
             let points = points
                 .iter()
@@ -420,6 +423,65 @@ impl Grid {
             self.paint(centre, other, rect, &margins, barrel, token, avoid);
         }
         Ok(())
+    }
+    // Inflate each boundary segment with the same trace and via clearances
+    // as ordinary pads. Fill the interior separately so reentrant corners
+    // remain available to the search.
+    fn paint_polygon(
+        &mut self,
+        path: &[Point],
+        margins: &[Option<i64>],
+        barrel: i64,
+        token: u32,
+        avoid: i64,
+    ) {
+        if margins.iter().all(Option::is_none) {
+            return;
+        }
+        let edges = || {
+            path.iter()
+                .copied()
+                .zip(path.iter().copied().cycle().skip(1))
+        };
+        for (a, b) in edges() {
+            self.paint(a, b, [0, 0], margins, barrel, token, avoid);
+        }
+        let step = self.cfg.step;
+        let row = |p: &Point| (p[1] - self.origin[1]).div_euclid(step);
+        let first = path.iter().map(row).min().unwrap_or(0).max(0);
+        let last = path
+            .iter()
+            .map(row)
+            .max()
+            .unwrap_or(-1)
+            .min(i64::from(extent(self.vias.len() / self.stride)) - 1);
+        let mut crossings = Vec::new();
+        for j in first..=last {
+            crossings.clear();
+            let y = self.origin[1] + j * step;
+            for ([ax, ay], [bx, by]) in edges() {
+                if (ay > y) != (by > y) {
+                    let dx = i128::from(y - ay) * i128::from(bx - ax) / i128::from(by - ay);
+                    crossings.push(ax + dx as i64 - self.origin[0]);
+                }
+            }
+            crossings.sort_unstable();
+            for pair in crossings.chunks_exact(2) {
+                let start = (pair[0] + step - 1).div_euclid(step).max(0);
+                let end = pair[1]
+                    .div_euclid(step)
+                    .min(i64::from(extent(self.stride)) - 1);
+                for i in start..=end {
+                    let cell = j as usize * self.stride + i as usize;
+                    for (plane, margin) in self.planes.iter_mut().zip(margins) {
+                        if margin.is_some() {
+                            plane.mark(cell, token);
+                        }
+                    }
+                    mark(&mut self.vias[cell], BLOCK);
+                }
+            }
+        }
     }
     #[allow(clippy::too_many_arguments)]
     fn paint(
@@ -1139,6 +1201,26 @@ pub(super) fn route(data: &mut Value, p: &Value) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn polygon_raster_keeps_a_clear_recess_and_blocks_copper_and_edges() {
+        let data = json!({"rules":{"clearance":100_000},"objects":[
+            {"type":"outline","id":"edge","x":0,"y":0,"w":14_000_000,"h":10_000_000},
+            {"type":"pad","id":"p","net":"OTHER","layer":"F.Cu","shape":"polygon",
+             "x":0,"y":0,"w":4_000_000,"h":4_000_000,
+             "polygon_nm":[[-2_000_000,-2_000_000],[2_000_000,-2_000_000],[2_000_000,-1_000_000],
+               [200_000,-1_000_000],[200_000,1_000_000],[2_000_000,1_000_000],[2_000_000,2_000_000],[-2_000_000,2_000_000]]}
+        ]});
+        let rules = &data["rules"];
+        let cfg = Config::new(rules, &json!({}), 2).unwrap();
+        let grid = Grid::new(&data, cfg, rules, "control", 2_000, &json!({}), 0).unwrap();
+        for (x, free) in [(-1_000_000, false), (300_000, false), (1_000_000, true)] {
+            let cell = grid.node([x, 0], 0).unwrap() / grid.depth();
+            assert_eq!(grid.planes[0].read(cell) == 0, free);
+            assert_eq!(grid.planes[1].read(cell), 0);
+            assert_eq!(grid.vias[cell] == 0, free);
+        }
+    }
 
     #[test]
     fn reused_raster_recomputes_pair_exemptions_and_checks_a_vias_full_span() {

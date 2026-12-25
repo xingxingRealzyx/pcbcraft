@@ -255,6 +255,17 @@ pub(super) fn land_profile(o: &Value, here: Pt) -> Result<(Path64, i64, EndType)
     if o.get("contours").is_some() || o.get("points").is_some() {
         return Err("自定义焊盘须先转换为支持的几何才能重铺".into());
     }
+    if o["shape"] == "polygon" {
+        let mut path: Path64 = geometry::pad_polygon(o)
+            .ok_or("多边形焊盘缺少有效铜轮廓")?
+            .into_iter()
+            .map(|[x, y]| Pt::new(x, y))
+            .collect();
+        if clip::area(&path) < 0. {
+            path.reverse();
+        }
+        return Ok((path, 0, EndType::Polygon));
+    }
     let (width, height) = (positive(o, "w", 1_800_000)?, positive(o, "h", 650_000)?);
     let radius = match o["shape"].as_str().unwrap_or("rect") {
         "round" | "circle" if width == height => width / 2,
@@ -616,6 +627,9 @@ pub(super) fn audit(data: &Value, issues: &mut Vec<Value>, changed: Option<&Hash
         issues.push(json!({"severity":"warning","code":"NO_PROFILE","message":"缺少封闭板框，无法检查板边距离"}));
     }
     let limits = json!({"objects":boundaries});
+    let adopted = HashSet::new();
+    let inside_edge =
+        geometry::route_check_with_edge(&limits, &adopted, 0, n(rules, "board_edge_clearance", 0));
     let layers = crate::design::stackup::names(data);
     for o in rows(data).filter(|o| matches!(o["type"].as_str(), Some("pad" | "via" | "track"))) {
         let drill = n(o, "drill", 0);
@@ -650,16 +664,24 @@ pub(super) fn audit(data: &Value, issues: &mut Vec<Value>, changed: Option<&Hash
         if changed.is_some_and(|ids| !ids.contains(o["id"].as_str().unwrap_or_default())) {
             continue;
         }
-        let mut enlarged = o.clone();
-        let margin = n(rules, "board_edge_clearance", 0).saturating_mul(2);
-        for k in ["width", "diameter", "w", "h"] {
-            if let Some(v) = o[k].as_i64() {
-                enlarged[k] = json!(v.saturating_add(margin));
-            }
+        if boundaries.is_empty() {
+            continue;
         }
-        if !boundaries.is_empty()
-            && !geometry::route_blockers(&limits, &[enlarged], &HashSet::new(), 0).is_empty()
-        {
+        // Local polygon vertices do not change when the declared pad
+        // dimensions grow. Apply the edge margin to the actual boundary.
+        let inside = if o["shape"] == "polygon" {
+            inside_edge(std::slice::from_ref(o))
+        } else {
+            let mut enlarged = o.clone();
+            let margin = n(rules, "board_edge_clearance", 0).saturating_mul(2);
+            for k in ["width", "diameter", "w", "h"] {
+                if let Some(v) = o[k].as_i64() {
+                    enlarged[k] = json!(v.saturating_add(margin));
+                }
+            }
+            geometry::route_blockers(&limits, &[enlarged], &adopted, 0).is_empty()
+        };
+        if !inside {
             issues.push(json!({"severity":"error","code":"EDGE_CLEARANCE","message":"铜箔或孔与板边距离不足","object_id":o["id"]}));
         }
     }
@@ -673,5 +695,46 @@ pub(super) fn audit(data: &Value, issues: &mut Vec<Value>, changed: Option<&Hash
         e["code"] = json!("HOLE_CLEARANCE");
         e["message"] = json!("钻孔相交或孔间距不足");
         issues.push(e);
+    }
+}
+
+#[cfg(test)]
+mod polygon_tests {
+    use super::*;
+
+    #[test]
+    fn polygon_pour_obstacle_preserves_recess_on_either_face() {
+        let mut pad = json!({"type":"pad","shape":"polygon","x":0,"y":0,"w":4_000_000,"h":4_000_000,
+             "polygon_nm":[[-2_000_000,-2_000_000],[2_000_000,-2_000_000],[2_000_000,-1_000_000],
+               [200_000,-1_000_000],[200_000,1_000_000],[2_000_000,1_000_000],[2_000_000,2_000_000],[-2_000_000,2_000_000]]});
+        for direction in [1_i64, -1] {
+            let block = obstacle(&pad, 150_000).unwrap();
+            assert_eq!(block.len(), 1);
+            let inside = |x: i64| {
+                clip::point_in_polygon(Pt::new(direction * x, 0), &block[0])
+                    != clip::PointInPolygonResult::IsOutside
+            };
+            assert!(inside(-1_000_000));
+            assert!(inside(300_000));
+            assert!(!inside(400_000));
+            geometry::project_child(&mut pad, &json!({"layer":"F.Cu"}), &json!({"layer":"B.Cu"}))
+                .unwrap();
+        }
+    }
+
+    #[test]
+    fn polygon_board_edge_uses_actual_copper_and_rule_margin() {
+        let mut data = json!({"rules":{"board_edge_clearance":100_000},"objects":[
+            {"type":"outline","id":"outline","x":0,"y":0,"w":10_000_000,"h":10_000_000},
+            {"id":"p","type":"pad","layer":"F.Cu","net":"A","shape":"polygon",
+             "x":4_800_000,"y":0,"w":2_000_000,"h":2_000_000,
+             "polygon_nm":[[-1_000_000,-1_000_000],[100_000,-1_000_000],[100_000,1_000_000],[-1_000_000,1_000_000]]}
+        ]});
+        let mut issues = Vec::new();
+        audit(&data, &mut issues, None);
+        assert!(issues.is_empty(), "{issues:?}");
+        data["objects"][1]["x"] = json!(4_800_001);
+        audit(&data, &mut issues, None);
+        assert_eq!(issues[0]["code"], "EDGE_CLEARANCE");
     }
 }

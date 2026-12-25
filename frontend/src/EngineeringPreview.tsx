@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { t } from './i18n';
 import { MM, type Obj, type Doc } from './model';
 import { outlinePoints, rings } from './studio/profile';
+import { boardPadPolygon, tracePadPolygon } from './padPolygon';
 
 function previewColor(layer = 'F.Cu') {
   const l = copperKey(layer);
@@ -116,8 +117,9 @@ export function GeometryPreview({
         if (!['track', 'via', 'pad', 'outline', 'zone'].includes(o.type)) continue;
         const margin = Math.max(o.width ?? 0, o.w ?? 0, o.h ?? 0, o.diameter ?? 0) / 2;
         const edge = ['zone', 'outline'].includes(o.type);
-        const points = (edge && rings([o.points])[0]) || path(o);
-        const radius = edge ? 0 : margin;
+        const polygon = o.type === 'pad' && o.shape === 'polygon';
+        const points = polygon ? boardPadPolygon(o) : (edge && rings([o.points])[0]) || path(o);
+        const radius = edge || polygon ? 0 : margin;
         for (const [x, y] of points) {
           left = Math.min(left, x - radius);
           right = Math.max(right, x + radius);
@@ -182,7 +184,8 @@ export function GeometryPreview({
           ctx.save();
           ctx.translate(o.x, o.y);
           ctx.rotate(((o.rotation ?? 0) * Math.PI) / 180);
-          ctx.roundRect(-w / 2, -h / 2, w, h, round ? Math.min(w, h) / 2 : 0);
+          if (o.shape === 'polygon') tracePadPolygon(ctx, o.polygon_nm);
+          else ctx.roundRect(-w / 2, -h / 2, w, h, round ? Math.min(w, h) / 2 : 0);
           ctx.fill();
           if (o.drill) {
             ctx.fillStyle = '#11213b';

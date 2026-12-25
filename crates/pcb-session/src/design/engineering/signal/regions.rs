@@ -164,6 +164,19 @@ impl<'a> Map<'a> {
                 result.0.push((lo, hi, 1));
             }
             let hit = match pad["shape"].as_str().unwrap_or("rect") {
+                "polygon" => {
+                    if let Some(path) = geometry::pad_polygon(pad) {
+                        for interval in
+                            geometry::polygon_crossings(path, t.a, t.dir).chunks_exact(2)
+                        {
+                            let (lo, hi) = (interval[0].max(0.), interval[1].min(t.len));
+                            if hi > lo {
+                                result.0.push((lo, hi, 3));
+                            }
+                        }
+                    }
+                    continue;
+                }
                 "rect" => rect(origin, direction, [w, h], t.len),
                 "round" | "circle" if n(pad, "w", 0) == n(pad, "h", 0) => {
                     let mid = -dot(origin, direction);
@@ -295,5 +308,32 @@ mod tests {
         assert_eq!(result["uncoupled_span_count"], 80);
         assert_eq!(result["uncoupled_by_region_nm"]["trunk"], 80_000_000);
         assert_eq!(result["uncoupled_nm"], 80_000_000);
+    }
+}
+
+#[cfg(test)]
+mod polygon_tests {
+    use super::*;
+
+    #[test]
+    fn polygon_signal_measurement_keeps_breakout_between_two_copper_intervals() {
+        let pad = json!({"type":"pad","layer":"F.Cu","x":0,"y":0,"shape":"polygon",
+             "w":200,"h":200,"polygon_nm":[[-100,-100],[100,-100],[100,-40],[20,-40],[20,40],[100,40],[100,100],[-100,100]]});
+        let map = Map {
+            pads: vec![&pad],
+            branch: BTreeSet::new(),
+        };
+        let wire = json!({"type":"track","layer":"F.Cu","x":60,"y":-120,"x2":60,"y2":120});
+        let trace = Trace::from(&wire).unwrap();
+        assert_eq!(
+            map.bands(&trace, 0).split(0., 240.),
+            vec![
+                (0., 20., 1),
+                (20., 80., 3),
+                (80., 160., 1),
+                (160., 220., 3),
+                (220., 240., 1)
+            ]
+        );
     }
 }

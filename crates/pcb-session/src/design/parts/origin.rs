@@ -295,6 +295,17 @@ pub(super) fn pad_matches(fp: &Value, pad: &Value, land: &Value) -> Fallible<boo
             return Ok(false);
         }
     }
+    if geometry::bottom(fp) && land["shape"] == "polygon" {
+        let mut points = crate::design::pad_polygon::local(land)?;
+        for point in &mut points {
+            point[0] = -point[0];
+        }
+        if pad["polygon_nm"] != json!(points) {
+            return Ok(false);
+        }
+    } else if pad.get("polygon_nm") != land.get("polygon_nm") {
+        return Ok(false);
+    }
     let plated = pad["drill"]
         .as_i64()
         .is_some_and(|d| d > 0)
@@ -426,4 +437,18 @@ pub(super) fn audit(kind: &str, revision: u64, data: &Value, lib: &Value) -> Fal
         "total":items.len(),"counts":counts,"items":items,
         "part_lock":(unique && !items.is_empty()).then_some(lock)}),
     )
+}
+
+#[test]
+fn polygon_audit_distinguishes_flip_from_a_one_nm_copper_edit() {
+    let land = json!({"id":"1","layer":"top_copper","shape":"polygon","mount":"smd",
+        "xy_mm":[0,0],"size_mm":[2,1],"rotation":30,
+        "polygon_nm":[[-1_000_000,-500_000],[1_000_000,0],[-1_000_000,500_000]]});
+    let fp = json!({"type":"footprint","x":0,"y":0,"rotation":90,"layer":"B.Cu"});
+    let mut pad = json!({"type":"pad","number":"1","x":0,"y":0,"w":2_000_000,"h":1_000_000,
+        "shape":"polygon","mount":"smd","layer":"B.Cu","rotation":60,
+        "polygon_nm":[[1_000_000,-500_000],[-1_000_000,0],[1_000_000,500_000]]});
+    assert!(pad_matches(&fp, &pad, &land).unwrap());
+    pad["polygon_nm"][1][1] = 1.into();
+    assert!(!pad_matches(&fp, &pad, &land).unwrap());
 }

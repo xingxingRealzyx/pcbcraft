@@ -134,7 +134,7 @@
   min-height: 170px;
   max-height: min(42vh, 560px);
 }
-.dt-pair-preview :is(line, circle, rect) {
+.dt-pair-preview :is(line, circle, rect, polygon) {
   stroke: currentColor;
   stroke-width: 2.6;
   stroke-linecap: round;

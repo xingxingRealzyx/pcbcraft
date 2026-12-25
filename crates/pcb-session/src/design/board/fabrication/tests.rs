@@ -535,3 +535,33 @@ fn dnp_is_visible_in_board_bom_but_not_in_position_or_step() {
     let model = fs::read_to_string(step).unwrap();
     assert!(model.contains("ENVELOPE R1") && !model.contains("ENVELOPE J1"));
 }
+
+#[test]
+fn concave_pad_cam_uses_the_contour_for_each_layer_and_checks_population() {
+    let mut file = board();
+    file.data["objects"].as_array_mut().unwrap().truncate(4);
+    file.data["objects"][3] = json!({"type":"pad","parent":"u","id":"p","number":"1","mount":"smd","layer":"F.Cu","shape":"polygon","x":2_000_000,"y":-6_000_000,"rotation":90,"w":2_000_000,"h":1_000_000,"solder_mask_margin":50000,
+      "polygon_nm":[[-1_000_000,-500_000],[1_000_000,-500_000],[1_000_000,-200_000],[100_000,-200_000],[100_000,200_000],[1_000_000,200_000],[1_000_000,500_000],[-1_000_000,500_000]]});
+    let dir = tempfile::tempdir().unwrap();
+    super::export_rs274x(&file, dir.path()).unwrap();
+    export(&file, "drill", dir.path()).unwrap();
+    super::verify_plots(&file, dir.path()).unwrap();
+    let layer =
+        |key: &str| fs::read_to_string(dir.path().join(format!("Board-F_{key}.gbr"))).unwrap();
+    for key in ["Cu", "Paste"] {
+        let plot = layer(key);
+        assert_eq!(plot.matches("G36*").count(), 1);
+        assert!(plot.contains("X2200000Y-5900000D01*\nX1800000Y-5900000D01*"));
+        assert!(!plot.contains("D03*"));
+    }
+    let mask = layer("Mask");
+    assert!(mask.contains("X2150000Y-5850000D01*"));
+    file.data["objects"][2]["dnp"] = true.into();
+    assert!(super::verify_plots(&file, dir.path()).is_err());
+    let dnp = tempfile::tempdir().unwrap();
+    export(&file, "gerber", dnp.path()).unwrap();
+    assert!(!dnp.path().join("Board-F_Paste.gbr").exists());
+    assert!(dnp.path().join("Board-F_Cu.gbr").exists());
+    file.data["objects"][3]["solder_mask_margin"] = json!(-700_000);
+    assert!(export(&file, "gerber", tempfile::tempdir().unwrap().path()).is_err());
+}

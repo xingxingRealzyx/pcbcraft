@@ -1,5 +1,6 @@
 import { copperKey, copperNames, touchesCopper } from './stackup';
 import { MM, type Doc, type Drawing, type Obj, type Point } from './model';
+import { boardPadPolygon } from './padPolygon';
 
 const brightCopper = new Map<string, string>();
 
@@ -50,6 +51,7 @@ function nativeCopper(o: Obj): Partial<Drawing> | undefined {
     return { ...copper, type: 'polygon', role: 'zone', pts: o.points as number[][] };
   }
   if (o.type !== 'pad' || !o.w || !o.h) return;
+  if (o.shape === 'polygon') return { ...copper, type: 'polygon', pts: boardPadPolygon(o) };
   const w = o.w / 2,
     h = o.h / 2;
   const a = ((o.rotation || 0) * Math.PI) / 180;

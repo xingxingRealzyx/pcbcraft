@@ -9,6 +9,14 @@ fn length(path: &[P]) -> f64 {
         .sum()
 }
 pub(super) fn extent(p: &Value, axis: usize) -> i64 {
+    if let Some(path) = geometry::pad_polygon(p) {
+        let center = xy(p)[axis];
+        return path
+            .iter()
+            .map(|v| (v[axis] - center).abs())
+            .max()
+            .unwrap_or(0);
+    }
     let swap = usize::from(n(p, "rotation", 0).rem_euclid(180) == 90);
     n(p, ["w", "h"][swap ^ axis], n(p, "diameter", 0)) / 2
 }

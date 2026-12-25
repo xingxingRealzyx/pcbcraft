@@ -950,6 +950,14 @@ impl Mesh {
                     n(o, "diameter", 600_000) as f64 / 2.,
                     side,
                 ),
+                Some("pad") if o["shape"] == "polygon" => {
+                    let path = geometry::pad_polygon(o).ok_or("热网格的焊盘轮廓无效")?;
+                    self.polygon(
+                        &mut raster,
+                        &path.into_iter().map(pos).collect::<Vec<_>>(),
+                        side,
+                    );
+                }
                 Some("pad") if o["mount"] != "np_thru_hole" => {
                     self.polygon(&mut raster, &rectangle(o)?, side);
                 }

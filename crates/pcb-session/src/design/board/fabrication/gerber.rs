@@ -366,6 +366,13 @@ impl Stack {
         Ok(())
     }
 
+    pub(super) fn pad_region(&mut self, layer: Layer, points: &[Point]) -> Result<()> {
+        // Even a valid local contour can collapse when rotated and rounded.
+        let vertices: Vec<_> = points.iter().copied().map(<[i64; 2]>::from).collect();
+        paste::validate_polygon(&vertices).map_err(|e| e.replace("钢网", "焊盘"))?;
+        self.images.entry(layer).or_default().region(points)
+    }
+
     pub(super) fn paste_windows(&mut self, footprint: &Value) -> Result<()> {
         let windows = paste::apertures(footprint)?;
         if windows.is_empty() {

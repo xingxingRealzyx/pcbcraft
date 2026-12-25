@@ -2,7 +2,7 @@
 //! Merely touching both legs (terminator, pull-up, TVS, IC or connector)
 //! provides no evidence of a differential series path.
 use super::{Channel, P, Value, Window, dot, layer, n, pos, rows, sub, xy};
-use crate::design::engineering;
+use crate::design::{engineering, geometry};
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Copy)]
@@ -51,6 +51,13 @@ fn passive(body: &Value, four: bool) -> bool {
 // A rotated rectangle projects onto a line with half-length
 // (|cos| * w + |sin| * h) / 2. Circular pads are rotation-invariant.
 fn extent(pad: &Value, axis: P) -> f64 {
+    if let Some(path) = geometry::pad_polygon(pad) {
+        let center = pos(xy(pad));
+        return path
+            .into_iter()
+            .map(|p| dot(sub(pos(p), center), axis))
+            .fold(0., f64::max);
+    }
     let w = n(pad, "w", 0) as f64;
     let h = n(pad, "h", 0) as f64;
     if pad["shape"] == "circle" {
@@ -88,15 +95,18 @@ fn gap(positive: Leg<'_>, negative: Leg<'_>) -> Option<Window> {
     let normal = [-axis[1], axis[0]];
     let x = pads.map(|p| dot(vector(p), axis));
     let y = pads.map(|p| dot(vector(p), normal));
-    let w = pads.map(|p| extent(p, axis));
+    // For asymmetric lands use the support in the direction of the slot.
+    let w = [0, 1, 2, 3].map(|i| extent(pads[i], if i % 2 == 0 { axis } else { axis.map(|v| -v) }));
     let h = pads.map(|p| extent(p, normal));
+    let below = pads.map(|p| extent(p, normal.map(|v| -v)));
+    let radius = [0, 1, 2, 3].map(|i| h[i].max(below[i]));
     // Require neighboring lanes, approximately parallel, and an actual
     // open slot shared by *both* lanes, even if they are slightly staggered.
-    if (y[2] - y[3]).abs() > h[2].min(h[3])
+    if (y[2] - y[3]).abs() > radius[2].min(radius[3])
         || x[3] <= x[2]
         || y[2] * y[3] <= 0.
-        || y[2].abs() > 2.5 * (h[0] + h[2])
-        || y[3].abs() > 2.5 * (h[1] + h[3])
+        || y[2].abs() > 2.5 * (radius[0] + radius[2])
+        || y[3].abs() > 2.5 * (radius[1] + radius[3])
     {
         return None;
     }
@@ -105,9 +115,9 @@ fn gap(positive: Leg<'_>, negative: Leg<'_>) -> Option<Window> {
     if stop - start < 1. {
         return None;
     }
-    let lo = (y[0] - h[0])
-        .min(y[2] - h[2])
-        .max((y[1] - h[1]).min(y[3] - h[3]));
+    let lo = (y[0] - below[0])
+        .min(y[2] - below[2])
+        .max((y[1] - below[1]).min(y[3] - below[3]));
     let hi = (y[0] + h[0])
         .max(y[2] + h[2])
         .min((y[1] + h[1]).max(y[3] + h[3]));
@@ -236,4 +246,18 @@ pub(super) fn windows(data: &Value, pairs: &[&Value]) -> Vec<Channel> {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod polygon_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn polygon_diff_channel_projects_the_forward_edge() {
+        let pad = json!({"type":"pad","shape":"polygon","x":150,"y":200,"rotation":90,
+            "w":200,"h":200,"polygon_nm":[[-100,-100],[20,-100],[20,100],[-100,100]]});
+        assert!((extent(&pad, [0., 1.]) - 20.).abs() < 1e-6);
+        assert!((extent(&pad, [0., -1.]) - 100.).abs() < 1e-6);
+    }
 }

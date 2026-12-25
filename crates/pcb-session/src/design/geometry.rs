@@ -27,6 +27,53 @@ pub(super) fn bottom(o: &Value) -> bool {
     layer_name(o["layer"].as_str().unwrap_or_default()) == "B.Cu"
 }
 
+/// Native pads keep local copper vertices. The back-side reflection is
+/// already applied at placement. Round only once, on the board's nm grid,
+/// so DRC, picking and the fabricated contour agree at arbitrary angles.
+pub(super) fn pad_polygon(o: &Value) -> Option<Vec<[i64; 2]>> {
+    if o["shape"] != "polygon" {
+        return None;
+    }
+    let x = i128::from(o["x"].as_i64()?);
+    let y = i128::from(o["y"].as_i64()?);
+    let angle = field_nm(o, "rotation", 0);
+    super::pad_polygon::local(o)
+        .ok()?
+        .into_iter()
+        .map(|[u, v]| {
+            let (dx, dy) = rotate((i128::from(u), i128::from(v)), angle);
+            Some([i64::try_from(x + dx).ok()?, i64::try_from(y + dy).ok()?])
+        })
+        .collect()
+}
+
+/// Signed distances along a unit direction, paired by the even-odd rule.
+/// A line may cross a concave land more than twice. Used for measurements
+/// and relief geometry, never in place of exact clearance predicates.
+pub(super) fn polygon_crossings(
+    points: impl IntoIterator<Item = [i64; 2]>,
+    [x, y]: [f64; 2],
+    [dx, dy]: [f64; 2],
+) -> Vec<f64> {
+    let mut path = points.into_iter().map(|[px, py]| {
+        let (u, v) = (px as f64 - x, py as f64 - y);
+        (u * dx + v * dy, v * dx - u * dy)
+    });
+    let Some(first) = path.next() else {
+        return vec![];
+    };
+    let mut prev = first;
+    let mut crossings = vec![];
+    for next in path.chain([first]) {
+        if (prev.1 > 0.) != (next.1 > 0.) {
+            crossings.push(prev.0 - prev.1 * (next.0 - prev.0) / (next.1 - prev.1));
+        }
+        prev = next;
+    }
+    crossings.sort_unstable_by(f64::total_cmp);
+    crossings
+}
+
 fn allowed(kind: &str, ty: &str) -> bool {
     match kind {
         "sch" => matches!(
@@ -57,6 +104,32 @@ fn allowed(kind: &str, ty: &str) -> bool {
         "pcblib" => matches!(ty, "pad" | "silk" | "outline" | "model3d" | "text"),
         _ => false,
     }
+}
+
+fn validate_pad_fields(o: &Value) -> Result<(), String> {
+    if o["type"] == "pad" {
+        super::pad_polygon::validate(o, field_nm(o, "w", 0), field_nm(o, "h", 0))?;
+        if o["shape"] == "polygon" && pad_polygon(o).is_none() {
+            return Err("多边形焊盘投影超出坐标范围".into());
+        }
+    } else if o.get("polygon_nm").is_some() {
+        return Err("局部焊盘轮廓只能附属于焊盘".into());
+    }
+    if o.get("drill_x").is_some() || o.get("drill_y").is_some() {
+        let (Some(x), Some(y)) = (o["drill_x"].as_i64(), o["drill_y"].as_i64()) else {
+            return Err("槽孔需要 X 和 Y 孔径".into());
+        };
+        if o["type"] != "pad"
+            || x <= 0
+            || y <= 0
+            || o["drill"] != x.min(y)
+            || x > field_nm(o, "w", 0)
+            || y > field_nm(o, "h", 0)
+        {
+            return Err("槽孔尺寸必须在焊盘内，drill 应为两轴较小值".into());
+        }
+    }
+    Ok(())
 }
 
 fn valid_object(o: &Value, kicad: bool) -> Result<(), String> {
@@ -108,19 +181,8 @@ fn valid_object(o: &Value, kicad: bool) -> Result<(), String> {
             }
         }
     }
-    if !kicad && (o.get("drill_x").is_some() || o.get("drill_y").is_some()) {
-        let (Some(x), Some(y)) = (o["drill_x"].as_i64(), o["drill_y"].as_i64()) else {
-            return Err("槽孔需要 X 和 Y 孔径".into());
-        };
-        if o["type"] != "pad"
-            || x <= 0
-            || y <= 0
-            || o["drill"] != x.min(y)
-            || x > field_nm(o, "w", 0)
-            || y > field_nm(o, "h", 0)
-        {
-            return Err("槽孔尺寸必须在焊盘内，drill 应为两轴较小值".into());
-        }
+    if !kicad {
+        validate_pad_fields(o)?;
     }
     if o.get("x2").is_some() != o.get("y2").is_some() {
         return Err("线段终点需要 x2 与 y2".into());

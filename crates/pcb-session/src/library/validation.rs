@@ -194,6 +194,7 @@ fn geometry_check(geo: &Value, props: &Value, k: &str) -> Fallible<BTreeSet<Stri
         return Err("geometry identity, format or units differ".into());
     }
     let mut ids = BTreeSet::new();
+    let mut vertices = 0;
     for item in list(geo, group) {
         let n = text(item, "id")?;
         if !ids.insert(n.to_owned()) {
@@ -211,6 +212,8 @@ fn geometry_check(geo: &Value, props: &Value, k: &str) -> Fallible<BTreeSet<Stri
             vector::<2>(&item["body_xy"])?;
         } else {
             named_fields(item, &["shape", "layer", "mount"])?;
+            crate::design::pad_polygon::count_vertices(&mut vertices, item)?;
+            crate::design::pad_polygon::validate_land(item)?;
             vector::<2>(&item["xy_mm"])?;
             if !vector::<2>(&item["size_mm"])?.iter().all(|n| *n > 0.) {
                 return Err("invalid pad dimensions".into());

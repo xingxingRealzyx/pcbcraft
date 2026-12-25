@@ -28,6 +28,7 @@ pub(crate) fn copy_pad_attributes(source: &Value, target: &mut Value) {
     for key in [
         "rotation",
         "roundrect_rratio",
+        "polygon_nm",
         "paste",
         "mask",
         "solder_mask_margin",
@@ -56,18 +57,19 @@ pub(super) fn objects(facet: &str, geo: &Value) -> Fallible<Value> {
     } else {
         let [w, h] = pair(&geo["outline_size_mm"])?;
         objs.push(json!({"id":"footprint-outline","type":"outline","x":0,"y":0,"w":nm(w),"h":nm(h),"name":geo["footprint_id"],"layer":"Top Overlay"}));
+        // Keep the legacy projection for existing saved documents. A mixed
+        // footprint must project every pad in the same frame when edited.
+        let exact = geo.get("paste_apertures").is_some()
+            || list(geo, "pads").any(|pad| pad["shape"] == "polygon");
         for p in list(geo, "pads") {
             let [x, y] = pair(&p["xy_mm"])?;
             let [w, h] = pair(&p["size_mm"])?;
-            // Legacy libraries used a fixed top-view projection. Changing the
-            // projection would make an untouched saved document look edited.
-            let stencil = geo.get("paste_apertures").is_some();
             let layer = match p["layer"].as_str() {
-                Some("bottom_copper" | "Bottom Layer" | "B.Cu") if stencil => "Bottom Layer",
+                Some("bottom_copper" | "Bottom Layer" | "B.Cu") if exact => "Bottom Layer",
                 _ => "Top Layer",
             };
             let mut pad = json!({"id":format!("pad-{}",text(p,"id")?),"type":"pad","number":p["id"],"name":p["id"],"x":nm(x),"y":nm(y),"w":nm(w),"h":nm(h),"layer":layer,"shape":p["shape"],"mount":p["mount"]});
-            if stencil {
+            if exact {
                 copy_pad_attributes(p, &mut pad);
             }
             objs.push(pad);
@@ -225,5 +227,23 @@ fn editing_library_outline_preserves_split_paste_and_pad_flags() {
     let updated = from_objects(&data, "land", "Split", Some(&land));
     assert_eq!(updated["outline_size_mm"][0], 4.0);
     assert_eq!(updated["paste_apertures"], land["paste_apertures"]);
+    assert_eq!(updated["pads"], land["pads"]);
+}
+
+#[test]
+fn mixed_polygon_footprint_edit_preserves_ordinary_pad_frames() {
+    let land = json!({
+        "footprint_id":"Mixed","outline_size_mm":[4,4],"pin1_pad":"1",
+        "pads":[
+            {"id":"1","layer":"bottom_copper","shape":"polygon","mount":"smd",
+             "xy_mm":[0.0,0.0],"size_mm":[2.0,1.0],"rotation":90,
+             "polygon_nm":[[-1_000_000,-500_000],[1_000_000,0],[-1_000_000,500_000]]},
+            {"id":"2","layer":"bottom_copper","shape":"rect","mount":"smd",
+             "xy_mm":[1.0,0.0],"size_mm":[0.5,1.0],"rotation":30,"solder_mask_margin":50_000}
+        ]
+    });
+    let mut data = json!({"objects":objects("land",&land).unwrap()});
+    data["objects"][0]["w"] = json!(5_000_000);
+    let updated = from_objects(&data, "land", "Mixed", Some(&land));
     assert_eq!(updated["pads"], land["pads"]);
 }

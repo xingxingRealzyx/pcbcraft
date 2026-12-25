@@ -122,9 +122,26 @@ impl Axis {
             (self.y + along * self.sin + across * self.cos).round() as i64,
         )
     }
-    // Find the exit of a ray from a convex, possibly rotated pad. For
-    // rectangular pads use the real length, not the inscribed-circle radius.
+    // Use the actual pad extent along a ray, including rotation.
     fn exit(&self, land: &Value, half: f64, across: bool) -> f64 {
+        if let Some(path) = geometry::pad_polygon(land) {
+            // Only use the interval attached to the anchor. An outer lobe
+            // on the far side of a notch is not a valid shoulder.
+            let (axis, normal) = ([self.cos, self.sin], [-self.sin, self.cos]);
+            let span = |offset: f64, direction: [f64; 2]| {
+                let origin = [self.x + offset * normal[0], self.y + offset * normal[1]];
+                let hits = geometry::polygon_crossings(path.iter().copied(), origin, direction);
+                hits.chunks_exact(2)
+                    .find(|ab| ab[0] <= 0. && ab[1] >= 0.)
+                    .map_or(0., |ab| if across { ab[1].min(-ab[0]) } else { ab[1] })
+            };
+            return if across {
+                span(0., normal)
+            } else {
+                span(half, axis).min(span(-half, axis))
+            }
+            .min(self.length);
+        }
         let (mut lo, mut hi) = (0., self.length);
         for _ in 0..34 {
             if hi - lo <= 1. {
@@ -309,4 +326,19 @@ pub(super) fn generate(
         }
     }
     Ok(skipped)
+}
+
+#[cfg(test)]
+mod polygon_tests {
+    use super::*;
+
+    #[test]
+    fn polygon_teardrop_does_not_jump_a_notch() {
+        let pad = json!({"type":"pad","shape":"polygon","x":0,"y":0,"w":400,"h":400,
+          "polygon_nm":[[-200,-200],[200,-200],[200,200],[140,200],[140,-40],[50,-40],[50,200],[-200,200]]});
+        let axis = Axis::new([0, 0], [500, 0]);
+        assert!((axis.exit(&pad, 0., false) - 50.).abs() < 1e-6);
+        assert!((axis.exit(&pad, 50., false) - 50.).abs() < 1e-6);
+        assert!((axis.exit(&pad, 0., true) - 200.).abs() < 1e-6);
+    }
 }

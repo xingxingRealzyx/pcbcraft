@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { t } from './i18n';
 import { MM } from './model';
+import { svgPadPoints } from './padPolygon';
 import type { LandComparison } from './LandReview';
 import { OriginPreview, matchesLibrary, type PartOrigin } from './PartOrigins';
 import './PartsPicker.css';
@@ -26,6 +27,7 @@ type Pad = {
   xy_mm: [number, number];
   rotation?: number;
   shape: string;
+  polygon_nm?: [number, number][];
   drill_mm?: number;
   drill_x_mm?: number;
   drill_y_mm?: number;
@@ -96,6 +98,7 @@ function Land({ part, hover }: { part: Part; hover: string }) {
         const active =
           hover &&
           part.pin_pad_map?.some((pair) => pair.land_pad === p.id && pair.symbol_pin === hover);
+        const fill = active ? '#72fcdd' : p === firstPad ? '#ff9b72' : '#e2c185';
         return (
           <g
             key={p.id}
@@ -104,14 +107,11 @@ function Land({ part, hover }: { part: Part; hover: string }) {
             <title>
               {label(p) || t('定位孔')} · {pw} × {ph} mm
             </title>
-            <rect
-              x={-pw / 2}
-              y={-ph / 2}
-              width={pw}
-              height={ph}
-              rx={radius}
-              fill={active ? '#72fcdd' : p === firstPad ? '#ff9b72' : '#e2c185'}
-            />
+            {p.shape === 'polygon' ? (
+              <polygon points={svgPadPoints(p.polygon_nm, MM)} fill={fill} />
+            ) : (
+              <rect x={-pw / 2} y={-ph / 2} width={pw} height={ph} rx={radius} fill={fill} />
+            )}
             {dx && dy && (
               <rect
                 x={-dx / 2}

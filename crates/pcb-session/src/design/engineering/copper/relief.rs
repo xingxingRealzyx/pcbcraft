@@ -116,19 +116,24 @@ fn inside(p: Pt, paths: &Paths64) -> bool {
 }
 
 fn probe(center: Pt, degrees: i64, reach: i64, width: i64, cutout: &Paths64) -> Path64 {
-    // Convex lands. Find the edge of the rounded clearance window in this
-    // direction. The witness must extend into the pour beyond the window.
-    let (mut lo, mut hi) = (0, reach);
-    while hi - lo > 1 {
-        let length = (lo + hi) / 2;
-        let (dx, dy) = geometry::rotate((i128::from(length), 0), degrees);
-        if inside(Pt::new(center.x + dx as i64, center.y + dy as i64), cutout) {
-            lo = length;
-        } else {
-            hi = length;
-        }
-    }
-    strip(center, degrees, hi + width / 2, (width / 2).max(2))
+    // A concave clearance window may be entered several times. Verify that
+    // the spoke reaches the pour beyond the last crossing in this direction.
+    let (sin, cos) = (degrees as f64).to_radians().sin_cos();
+    let edge = cutout
+        .iter()
+        .filter_map(|path| {
+            geometry::polygon_crossings(
+                path.iter().map(|p| [p.x, p.y]),
+                [center.x as f64, center.y as f64],
+                [cos, sin],
+            )
+            .last()
+            .copied()
+            .filter(|x| *x > 0.)
+        })
+        .max_by(f64::total_cmp)
+        .map_or(reach, |d| d.ceil() as i64);
+    strip(center, degrees, edge + width / 2, (width / 2).max(2))
 }
 
 impl Relief {
@@ -259,5 +264,30 @@ pub(super) fn audit(zone: &Value, issues: &mut Vec<Value>) {
             "message":format!("热焊盘可用辐条 {present}/{requested}，请检查铜区边界、禁布区和异网退让"),
             "object_id":deficit["object_id"],"related_id":zone["id"],
             "net":zone["net"],"layer":zone["layer"],"actual":present,"required":requested}));
+    }
+}
+
+#[cfg(test)]
+mod polygon_tests {
+    use super::*;
+
+    #[test]
+    fn polygon_thermal_probe_must_extend_past_the_last_lobe() {
+        let cutout = vec![
+            [
+                [-200, -200],
+                [200, -200],
+                [200, 200],
+                [140, 200],
+                [140, -40],
+                [50, -40],
+                [50, 200],
+                [-200, 200],
+            ]
+            .map(|[x, y]| Pt::new(x, y))
+            .to_vec(),
+        ];
+        let bar = probe(Pt::new(0, 0), 0, 500, 40, &cutout);
+        assert_eq!(bar.iter().map(|p| p.x).max(), Some(220));
     }
 }

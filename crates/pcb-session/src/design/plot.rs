@@ -144,6 +144,16 @@ fn board_text(out: &mut String, o: &Value) {
 }
 
 fn package(out: &mut String, object: &Value, w: f64, h: f64, kind: &str) {
+    if kind == "pad" && object["shape"] == "polygon" {
+        if let Ok(points) = super::pad_polygon::local(object) {
+            out.push_str("<polygon stroke='none' fill='#b47030' points='");
+            for [x, y] in points {
+                let _ = write!(out, "{},{} ", x as f64 / 1e6, -(y as f64) / 1e6);
+            }
+            out.push_str("'/>");
+        }
+        return;
+    }
     let radius = match object["shape"].as_str().unwrap_or("") {
         "oval" | "circle" | "oblong" | "round" => w.min(h) / 2.,
         "roundrect" => w.min(h) * object["roundrect_rratio"].as_f64().unwrap_or(250_000.) / 1e6,

@@ -34,10 +34,13 @@ struct Frame {
 
 impl Frame {
     fn points(&self, raw: &str) -> Fallible<Vec<Point>> {
+        self.bounded_points(raw, 5)
+    }
+    fn bounded_points(&self, raw: &str, max: usize) -> Fallible<Vec<Point>> {
         let coords = raw
             .split(|c: char| c == ',' || c.is_whitespace())
             .filter(|s| !s.is_empty())
-            .take(11)
+            .take(max * 2 + 1)
             .map(scalar)
             .collect::<Fallible<Vec<_>>>()?;
         if coords.len() % 2 != 0 {
@@ -170,10 +173,11 @@ fn pad(fields: &[&str], geo: &Geometry<'_>) -> Fallible<Value> {
     let width = scalar(field(fields, 4)?)?;
     let height = scalar(field(fields, 5)?)?;
     let shape = match field(fields, 1)? {
+        "POLYGON" => "polygon",
         "RECT" => "rect",
         "OVAL" => "oval",
         "ELLIPSE" if (width - height).abs() * MM < 1e-9 => "circle",
-        _ => return Err("仅支持 EasyEDA 矩形、跑道形和正圆焊盘，不能简化异形铜皮".into()),
+        _ => return Err("不支持的 EasyEDA 焊盘类型或非圆椭圆".into()),
     };
     let rotation = number(fields, 11)?;
     if rotation.fract() != 0. {
@@ -181,7 +185,9 @@ fn pad(fields: &[&str], geo: &Geometry<'_>) -> Fallible<Value> {
     }
     let (sin, cos) = rotation.to_radians().sin_cos();
     let frame = Frame { origin, sin, cos };
-    frame.outline(shape, width, height, field(fields, 10)?)?;
+    if shape != "polygon" {
+        frame.outline(shape, width, height, field(fields, 10)?)?;
+    }
     let diameter = 2. * scalar(field(fields, 9)?)?;
     let plated = fields.get(15).copied().unwrap_or("");
     let (layer, mount) = match (field(fields, 6)?, diameter > 0., plated) {
@@ -206,6 +212,25 @@ fn pad(fields: &[&str], geo: &Geometry<'_>) -> Fallible<Value> {
     ));
     result["number"] = json!(num);
     result["shape"] = json!(shape);
+    if shape == "polygon" {
+        // Standard stores vertices in absolute drawing coordinates. The
+        // legacy size fields can be swapped or stale after editing a vertex.
+        use crate::design::{pad_polygon, paste};
+        if mount != "smd" {
+            return Err("暂不支持带孔的多边形焊盘".into());
+        }
+        let mut points: Vec<_> = frame
+            .bounded_points(field(fields, 10)?, paste::MAX_VERTICES + 1)?
+            .into_iter()
+            .map(|p| p.map(|v| (v * MM * 1e6).round() as i64))
+            .collect();
+        points.dedup();
+        if points.len() > 1 && points.first() == points.last() {
+            points.pop();
+        }
+        result["size_mm"] = json!(pad_polygon::envelope(&points).map(|v| v as f64 / 1e6));
+        result["polygon_nm"] = json!(points);
+    }
     result["rotation"] = json!((rotation as i64).rem_euclid(360));
     result["mount"] = json!(mount);
     result["layer"] = json!(layer);
@@ -229,6 +254,7 @@ fn pad(fields: &[&str], geo: &Geometry<'_>) -> Fallible<Value> {
         return Err("EasyEDA 暂不支持额外焊盘字段".into());
     }
     margins(fields, &mut result)?;
+    crate::design::pad_polygon::validate_land(&result)?;
     Ok(result)
 }
 
@@ -287,6 +313,7 @@ pub(super) fn convert(geo: &Geometry<'_>, name: &str) -> Fallible<Value> {
         .is_some_and(|s| s.starts_with("100~LeadShapeLayer~"))
         && declarations.next().is_none();
     let mut items = Vec::new();
+    let mut vertices = 0;
     let mut stencil = stencil::Stencil::default();
     for (i, raw) in geo.shapes().enumerate() {
         let fields: Vec<_> = raw?.split('~').collect();
@@ -304,7 +331,9 @@ pub(super) fn convert(geo: &Geometry<'_>, name: &str) -> Fallible<Value> {
                 continue;
             }
         };
-        items.push(item.map_err(|e| format!("EasyEDA shape[{i}]：{e}"))?);
+        let item = item.map_err(|e| format!("EasyEDA shape[{i}]：{e}"))?;
+        crate::design::pad_polygon::count_vertices(&mut vertices, &item)?;
+        items.push(item);
     }
     stencil.attach(finish(name, items)?)
 }

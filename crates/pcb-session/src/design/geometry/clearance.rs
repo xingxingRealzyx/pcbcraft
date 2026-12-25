@@ -219,6 +219,13 @@ fn pad_geometry(
     let width = i128::from(field_nm(o, "w", 1_800_000));
     let height = i128::from(field_nm(o, "h", 650_000));
     Some(match o["shape"].as_str().unwrap_or("rect") {
+        "polygon" => (
+            super::pad_polygon(o)?
+                .into_iter()
+                .map(|[x, y]| (i128::from(x) * 2, i128::from(y) * 2))
+                .collect(),
+            0,
+        ),
         "circle" | "round" if width == height => (vec![center], width),
         "oval" | "oblong" => {
             let dx = (width - height).max(0);
@@ -1300,6 +1307,91 @@ fn outside(outline: &Value, candidates: &[Copper<'_>]) -> Option<Value> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    fn notched_pad() -> Value {
+        json!({"type":"pad","shape":"polygon","x":0,"y":0,"rotation":0,
+              "polygon_nm":[[-100,-100],[100,-100],[100,-40],[20,-40],[20,40],[100,40],[100,100],[-100,100]],
+              "w":200,"h":200,"id":"p","layer":"F.Cu","net":"A"})
+    }
+
+    #[test]
+    fn polygon_native_object_rejects_invalid_geometry_and_overflow() {
+        let mut pad = notched_pad();
+        super::super::valid_object(&pad, false).unwrap();
+        for (key, value) in [
+            ("shape", json!("rect")),
+            ("w", json!(300)),
+            (
+                "polygon_nm",
+                json!([[-100, -100], [100, 100], [-100, 100], [100, -100]]),
+            ),
+            ("polygon_nm", json!([[10, -100], [100, 0], [10, 100]])),
+            ("x", json!(i64::MAX - 5)),
+            ("drill", json!(5)),
+        ] {
+            let previous = std::mem::replace(&mut pad[key], value);
+            assert!(super::super::valid_object(&pad, false).is_err(), "{key}");
+            pad[key] = previous;
+        }
+    }
+
+    #[test]
+    fn polygon_copper_clearance_and_contacts_respect_a_recess() {
+        let pad = notched_pad();
+        assert!(!covers(&pad, [60, 0]));
+        assert!(covers(&pad, [10, 0]));
+        assert_eq!(
+            pad_overlaps_polygon(&pad, &[[40, -10], [80, -10], [80, 10], [40, 10]]),
+            Some(false)
+        );
+        assert_eq!(
+            pad_overlaps_polygon(&pad, &[[10, -10], [80, -10], [80, 10], [10, 10]]),
+            Some(true)
+        );
+        let data = json!({"objects":[pad]});
+        let adopted = std::collections::HashSet::new();
+        let mut line = json!({"type":"track","id":"t","net":"B","layer":"F.Cu","width":2,
+            "x":60,"y":-5,"x2":60,"y2":5});
+        for (gap, allowed) in [(34, true), (35, false)] {
+            assert_eq!(
+                route_check(&data, &adopted, gap)(std::slice::from_ref(&line)),
+                allowed
+            );
+            let mut issues = Vec::new();
+            check(
+                &[pad.clone(), line.clone()],
+                &json!({"clearance":gap}),
+                &mut issues,
+            );
+            assert_eq!(issues.is_empty(), allowed, "{issues:?}");
+        }
+        line["net"] = json!("A");
+        assert_eq!(
+            connectivity_contacts(&[pad.clone(), line.clone()], &[]),
+            (vec![], vec![])
+        );
+        line["x"] = json!(10);
+        let (bridges, unknown) = connectivity_contacts(&[pad.clone(), line.clone()], &[]);
+        assert_eq!(bridges.len(), 1);
+        assert!(unknown.is_empty());
+        line["net"] = json!("B");
+        let mut issues = vec![];
+        check(&[pad, line], &json!({}), &mut issues);
+        assert_eq!(issues[0]["code"], "COPPER_SHORT");
+    }
+
+    #[test]
+    fn polygon_flip_then_rotate_projects_the_recess_only_once() {
+        let mut pad = notched_pad();
+        let top = json!({"x":0,"y":0,"layer":"F.Cu"});
+        let bottom = json!({"x":1000,"y":500,"layer":"B.Cu","rotation":90});
+        super::super::project_child(&mut pad, &top, &bottom).unwrap();
+        assert_eq!(pad["layer"], "B.Cu");
+        assert!(!covers(&pad, [1000, 440]));
+        assert!(covers(&pad, [1000, 560]));
+        super::super::project_child(&mut pad, &bottom, &top).unwrap();
+        assert_eq!(pad, notched_pad());
+    }
 
     #[test]
     fn edge_pruning_preserves_contact_and_clearance_at_extreme_coordinates() {

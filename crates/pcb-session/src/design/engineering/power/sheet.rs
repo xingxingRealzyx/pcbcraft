@@ -6,7 +6,7 @@ use super::{
     BTreeMap, COPPER_ALPHA, Loss, MASK, Material, Mesh, RESISTIVITY, Raster, Result, SAMPLE, Value,
     bit, json, mask_for, n, number, pos, resistivity, rows, terminal_layer, text, xy,
 };
-use crate::design::connectivity;
+use crate::design::{connectivity, geometry};
 use std::collections::HashMap;
 
 fn terminal<'a>(data: &'a Value, net: &str, key: &str) -> Result<&'a Value> {
@@ -19,6 +19,31 @@ fn terminal<'a>(data: &'a Value, net: &str, key: &str) -> Result<&'a Value> {
         return Err(format!("{net} 焊盘 {key} 不唯一，请用对象 ID"));
     }
     Ok(pad)
+}
+
+// At an asymmetric terminal the inscribed contact is bounded by the
+// nearest edge to its electrical anchor, including any reentrant edge.
+fn terminal_radius(pad: &Value) -> Result<f64> {
+    if pad["shape"] != "polygon" {
+        return Ok(n(pad, "w", 0).min(n(pad, "h", 0)) as f64 * 0.5);
+    }
+    let center = xy(pad);
+    let path = geometry::pad_polygon(pad).ok_or("片电阻网的焊盘轮廓无效")?;
+    let mut closest = f64::INFINITY;
+    for (&a, &b) in path.iter().zip(path.iter().cycle().skip(1)) {
+        let edge = super::difference(b, a);
+        let from = super::difference(center, a);
+        let d = super::dot(edge, edge);
+        if d > 0 {
+            let t = (super::dot(from, edge) as f64 / d as f64).clamp(0., 1.);
+            let [x, y] = [0, 1].map(|i| from[i] as f64 - t * edge[i] as f64);
+            closest = closest.min(x.hypot(y));
+        }
+    }
+    if !closest.is_finite() || closest <= 0. {
+        return Err("焊盘锚点没有可用的接触面积".into());
+    }
+    Ok(closest)
 }
 
 // Fixing just one pixel causes a point-source singularity under refinement.
@@ -212,7 +237,7 @@ fn grid(
     let (mesh, mut mask) = Mesh::with_cells(data, divisions)?;
     let mut joints = HashMap::new();
     for pad in std::iter::once(source).chain(loads.iter().map(|x| x.0)) {
-        let radius = n(pad, "w", 0).min(n(pad, "h", 0)) as f64 * 0.5;
+        let radius = terminal_radius(pad)?;
         contact_nodes(
             &mesh,
             material,
@@ -373,4 +398,16 @@ pub(super) fn solve(
        "copper_temp_c":material.temp_c,"copper_alpha_per_k":COPPER_ALPHA,"resistivity_20c_ohm_m":RESISTIVITY,
        "assumptions":"按实铜并集、各层厚度与孔壁建立片电阻网，焊盘内切圆接点和镀孔孔口等势。峰值为网格边法向或孔壁平均电流密度，仅供筛查。小于网格的铜颈和绝缘缝可能失真，需加密复核。未含器件阻抗、地回路及动态效应。"}),
     )
+}
+
+#[cfg(test)]
+mod polygon_tests {
+    use super::*;
+
+    #[test]
+    fn polygon_power_contact_stays_in_the_actual_land() {
+        let pad = json!({"type":"pad","shape":"polygon","x":150,"y":200,"rotation":90,
+          "w":200,"h":200,"polygon_nm":[[-100,-100],[100,-100],[100,-40],[20,-40],[20,40],[100,40],[100,100],[-100,100]]});
+        assert!((terminal_radius(&pad).unwrap() - 20.).abs() < 1e-6);
+    }
 }

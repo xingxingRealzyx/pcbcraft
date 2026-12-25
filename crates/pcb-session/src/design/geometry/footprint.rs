@@ -101,6 +101,20 @@ pub(in crate::design) fn project_child(
             *p = json!(transform(&p[0], &p[1])?);
         }
     }
+    // Reflect the pad-local contour as well as its centre. Local rotation
+    // reverses on reflection, as handled by Placement::orientation below.
+    if t.mirror && child["type"] == "pad" && child["shape"] == "polygon" {
+        for point in child["polygon_nm"]
+            .as_array_mut()
+            .ok_or("多边形焊盘缺少局部轮廓")?
+        {
+            let x = point[0]
+                .as_i64()
+                .and_then(i64::checked_neg)
+                .ok_or("焊盘轮廓 X 坐标无法镜像")?;
+            point[0] = json!(x);
+        }
+    }
     if child.get("rotation").is_some()
         || (t.degrees != 0 && matches!(child["type"].as_str(), Some("pad" | "text")))
     {
