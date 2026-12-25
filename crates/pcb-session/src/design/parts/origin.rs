@@ -331,7 +331,11 @@ pub(super) fn pad_matches(fp: &Value, pad: &Value, land: &Value) -> Fallible<boo
         .all(|k| pad[k] == land[k]))
 }
 
-fn instance_matches(o: &Value, model: &Value, pads: &[&Value]) -> Fallible<bool> {
+pub(in crate::design) fn instance_matches(
+    o: &Value,
+    model: &Value,
+    pads: &[&Value],
+) -> Fallible<bool> {
     if o["type"] == "component" {
         return Ok(o["component_id"] == model["manifest"]["id"]
             && o["pins"] == json!(exchange::instance_pins(&bundle_geometry(model, "symbol")?)?));

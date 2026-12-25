@@ -300,6 +300,7 @@ pub(super) fn compile(
         report["canonical_template"] = template.clone();
     }
     status(&mut report);
+    super::output_groups::resolve(&mut report, &spec.metadata, &selection.cache)?;
     Ok(report)
 }
 

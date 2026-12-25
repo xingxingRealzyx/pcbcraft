@@ -17,7 +17,7 @@ mod origin;
 pub(super) mod precision;
 mod provenance;
 mod reference;
-pub(super) use origin::{valid_lcsc, validate_placement};
+pub(super) use origin::{instance_matches, valid_lcsc, validate_placement};
 #[cfg(test)]
 mod tests;
 

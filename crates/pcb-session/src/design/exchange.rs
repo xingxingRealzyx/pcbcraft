@@ -372,7 +372,7 @@ fn board_data(sheet: &Value) -> Result<Value, String> {
         .filter(|o| o["type"] == "no_connect")
         .map(xy)
         .collect();
-    if erc::report(sheet)?["diagnostics"]
+    if erc::check(None, sheet, &nl)?["diagnostics"]
         .as_array()
         .into_iter()
         .flatten()
@@ -587,7 +587,7 @@ pub(super) fn request(s: &mut DesignSession, m: &str, p: &Value) -> Result<Value
     }
     match m {
         "sheet.eco" | "sheet.apply_eco" => eco::update(s, idx, m, p),
-        "sheet.export" => schematic::export(&doc.file.data, p),
+        "sheet.export" => schematic::export(s, &doc.file.data, p),
         "sheet.place_component" => super::parts::from_open_library(s, idx, p),
         "sheet.to_pcb" => {
             let mut data = board_data(&doc.file.data)?;
@@ -600,7 +600,7 @@ pub(super) fn request(s: &mut DesignSession, m: &str, p: &Value) -> Result<Value
             s.docs[new].replace(data)?;
             Ok(s.workspace())
         }
-        "sheet.erc" => erc::report(&doc.file.data),
+        "sheet.erc" => erc::report(s, &doc.file.data),
         "sheet.simulate" => super::circuit::simulate(s, doc, p),
         "sheet.bom" | "sheet.netlist" => {
             let result = if m == "sheet.bom" {

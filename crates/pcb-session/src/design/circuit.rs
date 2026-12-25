@@ -210,7 +210,7 @@ pub(super) fn simulate(session: &DesignSession, doc: &Document, params: &Value) 
     }
     let data = &doc.file.data;
     let nl = exchange::netlist(data)?;
-    let erc = exchange::check_erc(data, &nl)?;
+    let erc = exchange::check_erc(Some(session), data, &nl)?;
     if let Some(d) = rows(&erc, "diagnostics").find(|d| d["severity"] == "error") {
         return Err(format!(
             "原理图电气检查未通过 · {}",

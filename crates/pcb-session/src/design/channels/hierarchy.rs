@@ -464,7 +464,7 @@ pub(super) fn plan(
     data["sheet_groups"] = json!(all);
     variants::reconcile(data, &added)?;
     let nets = exchange::netlist(data)?;
-    let erc = exchange::check_erc(data, &nets)?;
+    let erc = exchange::check_erc(Some(s), data, &nets)?;
     if let Some(error) = erc["diagnostics"]
         .as_array()
         .into_iter()

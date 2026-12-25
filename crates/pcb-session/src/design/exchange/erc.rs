@@ -1,14 +1,21 @@
 //! Pin-level checks against the same connectivity graph used by ECO.
-use super::{netlist, on_wire, rows, xy};
+use super::{DesignSession, netlist, on_wire, rows, xy};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
-pub(super) fn report(data: &Value) -> Result<Value, String> {
+pub(super) fn report(session: &DesignSession, data: &Value) -> Result<Value, String> {
     let nl = netlist(data)?;
-    check(data, &nl)
+    check(Some(session), data, &nl)
 }
 
-pub(in crate::design) fn check(data: &Value, nl: &Value) -> Result<Value, String> {
+pub(in crate::design) fn check(
+    session: Option<&DesignSession>,
+    data: &Value,
+    nl: &Value,
+) -> Result<Value, String> {
+    let redundant = session
+        .map(|s| super::super::application::redundant_outputs(s, data, nl))
+        .unwrap_or_default();
     let mut diagnostics = nl["diagnostics"].as_array().cloned().unwrap_or_default();
     let mut marks = BTreeSet::new();
     let mut terminals = BTreeSet::new();
@@ -58,7 +65,9 @@ pub(in crate::design) fn check(data: &Value, nl: &Value) -> Result<Value, String
                 };
                 diagnostics.push(json!({"code":"FLOATING_PIN","severity":level,"message":format!("{id} 悬空，请连接或放置未连接标记"),"object_id":pin["object_id"]}));
             }
-            outputs += usize::from(matches!(kind, "output" | "power_output" | "power_out"));
+            outputs += usize::from(
+                matches!(kind, "output" | "power_output" | "power_out") && !redundant.contains(&id),
+            );
             inputs += usize::from(matches!(kind, "power_input" | "power_in"));
             powered |= matches!(kind, "power_output" | "power_out");
         }

@@ -22,11 +22,20 @@ fn fixture() -> (tempfile::TempDir, DesignSession, Value) {
        "PAD~RECT~3995~3000~4~2~1~~1~0~~0~p1~0~~Y","PAD~RECT~4005~3000~4~2~1~~2~0~~0~p2~0~~Y"]}}
     });
     fs::write(&sym, source.to_string()).unwrap();
+    let out = dir.path().join("U.json");
+    let mut driver = source.clone();
+    driver["tags"] = json!([]);
+    driver["dataStr"]["head"]["c_para"] = json!({"pre":"U?", "name":"TEST-BUF"});
+    for pin in driver["dataStr"]["shape"].as_array_mut().unwrap() {
+        *pin = json!(pin.as_str().unwrap().replace("P~show~1~", "P~show~2~"));
+    }
+    fs::write(&out, driver.to_string()).unwrap();
     let built = call(
         &mut s,
         "parts.build",
         json!({"library_id":"Fixtures","path":lib,"items":[
-           {"part_id":"TEST-R","format":"easyeda","symbol_path":sym,"value":"10k","origin":{"library_id":"Fixtures","revision":"1","mpn":"TEST-10K"}}
+           {"part_id":"TEST-R","format":"easyeda","symbol_path":sym,"value":"10k","origin":{"library_id":"Fixtures","revision":"1","mpn":"TEST-10K"}},
+           {"part_id":"TEST-BUF","format":"easyeda","symbol_path":out,"value":"BUF","origin":{"library_id":"Fixtures","revision":"1","mpn":"TEST-BUF"}}
         ]}),
     );
     call(
@@ -61,7 +70,7 @@ fn install(dir: &tempfile::TempDir, s: &DesignSession, t: &Value) {
     }
     let path = home.join(format!("{}.json", lib["sha256"].as_str().unwrap()));
     fs::write(path,json!({"format":"pcbcraft.applications/1","library_sha256":lib["sha256"],
-    "items":[{"id":t["id"],"part_id":"TEST-R","title":t["title"],"revision":t["revision"],"template":t}]}).to_string()).unwrap();
+    "items":[{"id":t["id"],"part_id":t["parts"][0]["part_id"].as_str().unwrap_or("TEST-R"),"title":t["title"],"revision":t["revision"],"template":t}]}).to_string()).unwrap();
 }
 fn apply(s: &mut DesignSession, kind: &str, mut p: Value) {
     let d = get(s);
@@ -232,4 +241,114 @@ fn reference_replay_transforms_geometry_and_rejects_partial_imports() {
         assert_eq!(rejected["can_apply"], false, "{kind}");
         assert_eq!(get(&mut trial), before);
     }
+}
+
+fn parallel_driver() -> Value {
+    json!({
+        "format": FORMAT, "id":"buffer", "title":"Buffer", "revision":1, "state":"reviewed",
+        "inputs":{},"ports":["OUT"],
+        "parts":[{"ref":"U1","role":"driver","part_id":"TEST-BUF","mpn":"TEST-BUF",
+                  "pins":{"1":"OUT","2":"OUT"},"sch_mm":[0,0],"pcb_mm":[0,0,0]}],
+        "metadata":{"output_groups":[["U1.1","U1.2"]]},
+        "evidence":[{"url":"urn:test","label":"Buffer","page":1,"sha256":"a".repeat(64)}]
+    })
+}
+fn driver_conflict(s: &mut DesignSession) -> bool {
+    let erc = call(s, "sheet.erc", json!({}));
+    rows(&erc, "diagnostics").any(|d| d["code"] == "DRIVER_CONFLICT")
+}
+
+#[test]
+fn reviewed_parallel_outputs_share_one_driver_but_not_across_instances() {
+    let (dir, mut s, _) = fixture();
+    let t = parallel_driver();
+    install(&dir, &s, &t);
+    call(&mut s, "document.new", json!({"kind":"sch"}));
+    let params = json!({"template":t,"prefix":"A","nets":{"OUT":"SHARED"}});
+    apply(&mut s, "application.instantiate", params);
+    let original = s.docs[0].file.data.clone();
+    assert_eq!(
+        original["applications"][0]["resolved"]["output_groups"],
+        json!([["AU1.1", "AU1.2"]])
+    );
+    assert!(call(&mut s, "sheet.erc", json!({}))["valid"] == true);
+    let dest = dir.path().join("erc.json");
+    call(&mut s, "sheet.export", json!({"format":"erc","path":dest}));
+    let exported: Value = serde_json::from_slice(&fs::read(dest).unwrap()).unwrap();
+    assert_eq!(exported["valid"], true);
+
+    // The document's own checksum is not proof that the catalog authorized a group.
+    let entry = &mut s.docs[0].file.data["applications"][0];
+    entry["resolved"]["output_groups"] = json!([["AU1.2", "AU1.1"]]);
+    entry["resolved_sha256"] = json!(parts::digest(&entry["resolved"]));
+    assert!(driver_conflict(&mut s));
+    s.docs[0].file.data = original.clone();
+    s.docs[0].file.data["applications"][0]["template"]["title"] = json!("changed");
+    assert!(driver_conflict(&mut s));
+    s.docs[0].file.data = original.clone();
+    s.docs[0].file.data["objects"][0]["pins"][0]["name"] = json!("changed");
+    assert!(driver_conflict(&mut s));
+    s.docs[0].file.data = original.clone();
+    let key = original["objects"][0]["model_key"].as_str().unwrap();
+    s.docs[0].file.data["models"][key]["manifest"]["name"] = json!("changed");
+    assert!(driver_conflict(&mut s));
+    s.docs[0].file.data = original;
+    apply(
+        &mut s,
+        "application.instantiate",
+        json!({
+            "template":t,"prefix":"B","nets":{"OUT":"SHARED"},"x":40_000_000
+        }),
+    );
+    assert!(driver_conflict(&mut s));
+    let erc = call(&mut s, "sheet.erc", json!({}));
+    assert!(rows(&erc, "diagnostics").any(|d| d["message"] == "SHARED 有 2 个输出驱动"));
+}
+
+#[test]
+fn parallel_groups_reject_untrusted_non_outputs_and_invalid_membership() {
+    let (dir, mut s, divider) = fixture();
+    let mut t = parallel_driver();
+    let unapproved = call(&mut s, "application.preview", json!({"template":t}));
+    assert_eq!(unapproved["approved"], false);
+    assert!(unapproved.get("output_groups").is_none());
+    let mut second = t["parts"][0].clone();
+    second["ref"] = json!("U2");
+    t["parts"].as_array_mut().unwrap().push(second);
+    t["parts"][1]["pins"]["2"] = json!("OTHER");
+    for bad in [
+        json!([["U1.1"]]),
+        json!([["U1.1", "U1.1"]]),
+        json!([["U1.1", "U2.1"]]),
+        json!([["U1.1", "U1.9"]]),
+        json!([["U2.1", "U2.2"]]),
+        json!([["U1.1", "U1.2"], ["U1.2", "U1.1"]]),
+    ] {
+        t["metadata"]["output_groups"] = bad;
+        install(&dir, &s, &t);
+        assert!(
+            s.request("application.preview", json!({"template":t}))
+                .is_err()
+        );
+    }
+    let mut passive = divider;
+    passive["parts"][1]["pins"]["1"] = json!("GND");
+    passive["metadata"] = json!({"output_groups":[["R2.1","R2.2"]]});
+    install(&dir, &s, &passive);
+    assert!(
+        s.request("application.preview", json!({"template":passive}))
+            .is_err()
+    );
+
+    let mut old = parallel_driver();
+    old.as_object_mut().unwrap().remove("metadata");
+    install(&dir, &s, &old);
+    call(&mut s, "document.new", json!({"kind":"sch"}));
+    apply(&mut s, "application.instantiate", json!({"template":old}));
+    assert!(
+        s.docs[0].file.data["applications"][0]["resolved"]
+            .get("output_groups")
+            .is_none()
+    );
+    assert!(driver_conflict(&mut s));
 }

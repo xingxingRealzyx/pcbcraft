@@ -224,7 +224,11 @@ fn sheet_text(data: &Value, project: &str) -> Result<String, String> {
     out.push_str("(sheet_instances (path \"/\" (page \"1\"))))\n");
     Ok(out)
 }
-pub(super) fn export(data: &Value, p: &Value) -> Result<Value, String> {
+pub(super) fn export(
+    session: &super::DesignSession,
+    data: &Value,
+    p: &Value,
+) -> Result<Value, String> {
     let fmt = text(p, "format")?;
     let dest = Path::new(text(p, "path")?);
     let parent = dest
@@ -245,7 +249,7 @@ pub(super) fn export(data: &Value, p: &Value) -> Result<Value, String> {
         "pdf" | "svg" | "erc" if p["engine"] != "kicad-cli" => {
             let out = tmp.path().join("drawing");
             let bytes = match fmt {
-                "erc" => serde_json::to_vec_pretty(&super::erc::report(data)?)
+                "erc" => serde_json::to_vec_pretty(&super::erc::report(session, data)?)
                     .map_err(|e| e.to_string())?,
                 "pdf" => super::super::plot::pdf(data)?,
                 _ => super::super::plot::svg(data, false)?.into_bytes(),

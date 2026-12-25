@@ -2,7 +2,9 @@
 //! pins, values and library fingerprints as an individually placed part.
 mod compile;
 mod expr;
+mod output_groups;
 mod physical;
+pub(super) use output_groups::redundant_outputs;
 #[cfg(test)]
 mod tests;
 pub(super) use physical::diagnostics;
@@ -62,6 +64,9 @@ fn instance(p: &Value, r: &Value) -> Value {
         .map(|b| json!({"ref":b["ref"],"model_key":b["model_key"],"value":b["value"]}))
         .collect();
     entry["resolved"] = json!({"rules":r["rules"],"terminals":r["terminals"],"bom":bom});
+    if let Some(groups) = r.get("output_groups") {
+        entry["resolved"]["output_groups"] = groups.clone();
+    }
     entry["resolved_sha256"] = json!(parts::digest(&entry["resolved"]));
     entry["binding"] = json!(parts::digest(&json!([
         r["template_sha256"],
@@ -104,8 +109,10 @@ fn check_objects(data: &Value, kind: &str, r: &Value) -> Result<()> {
     Ok(())
 }
 fn schematic_check(data: &Value, r: &Value) -> Result<()> {
+    schematic_check_nets(data, r, &exchange::netlist(data)?)
+}
+fn schematic_check_nets(data: &Value, r: &Value, nl: &Value) -> Result<()> {
     check_objects(data, "component", r)?;
-    let nl = exchange::netlist(data)?;
     if nl["valid"] != true {
         return Err(format!("应用网表冲突 {}", nl["diagnostics"]));
     }
@@ -114,7 +121,7 @@ fn schematic_check(data: &Value, r: &Value) -> Result<()> {
         .map(|o| json!([o["x"], o["y"]]))
         .collect();
     let mut seen = 0;
-    for n in rows(&nl, "nets") {
+    for n in rows(nl, "nets") {
         for t in rows(n, "pins") {
             let id = format!("{}.{}", text(t, "reference")?, text(t, "pin")?);
             if let Some(expected) = r["terminals"].get(&id) {
