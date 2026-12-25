@@ -30,9 +30,11 @@ npm ci --prefix frontend
 
 ## 已安装的独立授权库
 
-独立授权库由维护者另行管理，不随本仓库分发。若原有用户目录下已有 `.pcbcraft/github/xingxingRealzyx/pcbcraft-library/release.json`，或授权套件编译时锁定了私有快照，则沿用该渠道，优先读取已安装版本。仅点击「同步器件库」或执行 `pcb parts sync` 时才从 `xingxingRealzyx/pcbcraft-library` 的 `main` 分支获取发布清单。授权套件在没有缓存时会验证随包快照的版本、SHA-256 和原生器件。
+独立授权库由维护者另行管理，不随本仓库分发。用户目录已有 `.pcbcraft/github/xingxingRealzyx/pcbcraft-library/release.json`，或使用了编译时锁定授权库的套件时，程序优先读取已同步的授权版本。首次使用旧版安装记录时，请点击「同步器件库」或执行 `pcb parts sync`。旧记录只用于阻止降版和同版替换，不能继续用旧整包选件。升级失败会保留原记录并提示重新同步。
 
-授权库支持两种发布方式。只有旧清单时，同步会下载并验证完整的 IntLib。含分件索引时，同步会固定同一提交的清单、`catalog.json` 与 `catalog.sha256`，检查目录引用、版本与摘要。索引残缺、降版或同版替换会阻止更新。公开基础库和离线套件的初始化方式不变。
+授权库只接受第 2 版分件发布。显式同步从 `xingxingRealzyx/pcbcraft-library` 的 `main` 读取同一提交的清单、`catalog.json`、`catalog.sha256` 和可选的应用目录 `applications.json`。程序校验库指纹、索引文件摘要、应用目录和分件目录引用后，再原子切换版本。索引缺失、摘要不符或分件目录异常时会停止，不会加载整包或切到公开库。
+
+授权套件在没有本机同步记录时，直接使用与 PCBCraft 并列的 `PCBCraft-Library/release/`。程序核对编译时锁定的发布清单和应用目录摘要，按需读取同一份分件与 STEP，首次使用无需 Git、联网或复制库文件。
 
 分件列表、搜索和旧工程的来源审核均可离线使用。首次检查、放置、绑定或导出未缓存的器件时，Git 会从固定提交读取单件和对应的 STEP。相同内容跨器件和版本复用。离线前可逐一执行 `pcb parts inspect --part-id <料号>` 缓存所需器件。缺少已登记的资源时会报错，避免断网改变模型。使用「同步器件库」或 `pcb parts sync` 获取更新。
 
@@ -55,11 +57,11 @@ pcb parts inspect --part-id C55601453
 
 三维显示保留 STEP 的面颜色。`pcb render assembly` 的 `kind=step` 表示已解析实体。核实实装数量和 STEP 数量，单独列出跳过的 DNP。使用 `pcb render 3d --estimates false` 隐藏估算外形。包围盒相交检查不覆盖机械公差和插拔空间。
 
-### 兼容未附 STEP 的旧版快照
+### 本机 STEP 补充包
 
-已存在的本机 STEP 补充包按正式库 SHA-256 隔离，只为缺失三维的型号提供资源，不能覆盖已发布的模型。`pcb parts bodies` 可查询当前关联。提供 `--path` 时默认只预览，需显式提供 `--preview false --expected-current <当前摘要或none> --expected-sha256 <补充包摘要>` 才能应用。解除关联时先用 `--remove` 预览。已保存工程的模型保持原样。
+本机 STEP 补充包按正式库 SHA-256 隔离，只为缺失三维的型号提供资源，不能覆盖已发布的模型。`pcb parts bodies` 可查询当前关联。提供 `--path` 时默认只预览，需显式提供 `--preview false --expected-current <当前摘要或none> --expected-sha256 <补充包摘要>` 才能应用。解除关联时先用 `--remove` 预览。已保存工程的模型保持原样。
 
-`parts.list` 的 `local_bodies.total` 仅计本机补充数量，第 4 版通常为 0。判断模型可用性应查 `parts.inspect` 或 `parts.audit` 的 `origin.facets.body`。为保留旧工程的模型标识，分件中沿用补充绑定的 STEP 也带有 `origin.local_body_sha256`。同一版本已安装的补充包可复用相同的模型。单件导出仅包含兼容 IntLib 快照的资源，转交时请核查供应商资料的使用范围。
+`parts.list` 的 `local_bodies.total` 仅计本机补充数量。判断模型可用性应查 `parts.inspect` 或 `parts.audit` 的 `origin.facets.body`。分件支持内嵌、补充和缺失三种三维状态。以补充方式绑定的 STEP 带有 `origin.local_body_sha256`，同一版本的本机补充包只有模型指纹匹配时才能替代对应的已发布补充资源。导出单件时仍以器件本体的原生资源为准。转交前请核查供应商资料的使用范围。
 
 ## 跨项目查找
 
@@ -73,7 +75,7 @@ pcb parts inspect --part-id R_0603_10K
 
 分类筛选包含该目录及全部子目录。查询词按空白拆分，允许在编号、名称、默认值、封装、符号类型、分类、厂商及型号等不同字段分别命中。各词须全部命中，英文字母不区分大小写。桌面选件器可直接输入 `电阻 0603 10k`。未分类的旧器件仍可从全库检索。
 
-OpenBasics 缺件时，可按[复现与扩展说明](../library/open/README.md)准备候选版。独立授权库的维护者可以在对应仓库的 `CATALOG.md` 或 `candidates/` 中查重，也可运行 `python3 tools/catalog.py find 电阻 0603 10k`。候选目录按器件类型与封装分层。单件的 `origin.category` 与它所在的相对目录一致，例如 `无源器件/贴片电阻/0603`。分类会随原生单件和集成库一起保存，移动分类后需核对新指纹。正式库仍按下文的完整快照发布。
+OpenBasics 缺件时，可按[复现与扩展说明](../library/open/README.md)准备候选版。独立授权库的维护者可以在对应仓库的 `CATALOG.md` 或 `candidates/` 中查重，也可运行 `python3 tools/catalog.py find 电阻 0603 10k`。候选目录按器件类型与封装分层。单件的 `origin.category` 与它所在的相对目录一致，例如 `无源器件/贴片电阻/0603`。分类会随原生单件和集成库一起保存，移动分类后需核对新指纹。正式库按下文的分件流程发布。
 
 ## 导入和建库
 
@@ -188,16 +190,17 @@ pcb parts import --format pcbcraft --part-id J-test --path Socket.PcbPart \
 公开版 OpenBasics 使用本仓库的[参数表和复现测试](../library/open/README.md)，发布路径是 `library/open/`，只接受完整的 IntLib。以下流程适用于独立授权库。
 
 1. 将有分发权的原始资料放入器件仓库的 `sources/`，待评审器件放入 `candidates/`。用料号和修订号区分版本。检查符号方向、引脚电气类型、一脚位置、同名焊盘、孔径与开槽、层面、阻焊与钢网余量。按资料核对外形和禁布区。逐项确认三维及仿真模型是否真实可用。
-2. 由维护者把已通过评审的器件编成完整的 `release/PCBCraft.IntLib`。每次发布都是完整快照。保留既有器件时将它们一起编入。原生单件可通过 `pcb parts export --part-id ID --path Part.PcbPart` 从活跃库导出。
-3. 用 `shasum -a 256 release/PCBCraft.IntLib` 核对文件。在 `release/manifest.json` 中使用 `format` 为 `pcbcraft.library-release/1`、单调递增的整数 `revision`、`file` 为 `PCBCraft.IntLib`、`sha256` 为小写摘要。空版本使用 `file` 和 `sha256` 均为 null。清单和库文件在同一提交更新。
-4. 同步时从同一个 Git 提交读取清单和库，核对摘要、器件 ID、资源和几何后原子切换本地版本。缓存位于用户目录下的 `.pcbcraft/github/xingxingRealzyx/pcbcraft-library/`。同步失败、同一版本替换内容、版本回退均不会切换。缓存损坏时拒绝放置。
+2. 为复核通过的器件生成 `release/parts/<part_sha256>.json`，三维实体按内容去重保存到 `release/steps/<step_sha256>.step`。计算库指纹时，以 ASCII 文本 `pcbcraft.catalog-content/1` 和一个换行符开头，追加所有按字典序升序排列的小写十六进制 `part_sha256`，每个摘要后均加一个换行符。对这些字节计算 SHA-256。
+3. 生成 `release/catalog.json`，保留 `pcbcraft.catalog/1` 结构，`library_sha256` 和 `data_sha256` 均填库指纹。对索引实际字节计算 SHA-256，将小写十六进制摘要和一个换行符写入 `release/catalog.sha256`。以上换行均使用 LF。
+4. 在 `release/manifest.json` 写入且只写入五个字段。用 `format` 指定 `pcbcraft.library-release/2`，`revision` 为单调递增的正整数，`file` 固定为 `catalog.json`，`sha256` 为库指纹，`catalog_sha256` 为索引文件摘要。应用和仿真模型目录使用同一库指纹，在同一提交发布。
+5. 缓存位于用户目录下的 `.pcbcraft/github/xingxingRealzyx/pcbcraft-library/`。同步后可用 `pcb parts inspect --part-id ID` 核对单件资源、几何和模型指纹。用 `pcb parts export --part-id ID --path Part.PcbPart` 导出原生单件。独立文件的 `.IntLib` 导入、编辑和导出流程不变。
 
 ## 画板和溯源
 
 使用 `pcb parts list` 和 `pcb parts inspect --part-id ID` 选件。自动化在放置或重新绑定时传递 `expected_model_key`，避免预览与应用之间发生库变化。旧工程可打开和检查，按位号用 `parts.bind` 预览替换，确认引脚编号、坐标和接线再提交。生成 PCB 或应用 ECO 前会重新核对。直接添加裸器件、从任意外部 IntLib 放置和粘贴库外器件都会被拒绝。
 
-模型绑定中包含整份发布库的 SHA-256。即使某个器件几何没有变化，发布库内容变化后，旧工程也可能显示版本不匹配。同步前可先保存工程和原库版本。按位号预览并确认绑定后，再用 ECO 更新 PCB，复核变更范围。
+模型绑定中包含整份发布库的内容指纹。即使某个器件几何没有变化，发布库内容变化后，旧工程也可能显示版本不匹配。同步前可先保存工程和原库版本。按位号预览并确认绑定后，再用 ECO 更新 PCB，复核变更范围。
 
 运行 `pcb parts audit --open Main.SchDoc` 和 `pcb parts audit --open Main.PcbDoc`，按位号核对器件 ID、来源文件与摘要、库版本、模型摘要、引脚或实际焊盘及五类资源。`baseline` 表示匹配当前自有库，`unreviewed` 表示软件没有独立的人工审核结论。即便器件来源匹配，仍须核对模型适用范围。`project.verify` 的 `parts` 阶段要求两份图的位号、值和已验证模型逐项一致。模型缺失、变更或来源不明时，原生制造交付受阻。
 
-仅针对软件回归，可显式编译 `cargo build -p pcb-cli --features library-sandbox`，并设置独立绝对目录 `PCBCRAFT_LIBRARY_HOME`。该配置才开放本地隔离测试库。标准构建忽略这一环境变量，正式器件仓库不接收测试数据。
+仅针对软件回归，可显式编译 `cargo build -p pcb-cli --features library-sandbox`，并设置独立绝对目录 `PCBCRAFT_LIBRARY_HOME`。该配置才开放本地隔离测试库。若该目录包含 `release/manifest.json`，测试进程会直接读取并检查第 2 版分件发布。标准构建忽略这一环境变量，正式器件仓库不接收测试数据。

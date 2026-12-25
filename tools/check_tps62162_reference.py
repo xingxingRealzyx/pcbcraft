@@ -159,15 +159,16 @@ def main():
           and args.result.parent.is_dir(), "use a new result path outside the library")
     vendor = vendor_bytes(args.ti_model)
     release = args.library / "release"
-    inputs = [args.sheet, release / "PCBCraft.IntLib", release / "manifest.json",
+    inputs = [args.sheet, release / "catalog.json", release / "manifest.json",
               args.library / "models/manifest.json", args.ti_model, args.ngspice]
     digests = [digest(p) for p in inputs]
     manifest = json.loads(inputs[2].read_bytes())
-    check(manifest["file"] == inputs[1].name and manifest["sha256"] == digests[1]
+    check(manifest["format"] == "pcbcraft.library-release/2" and manifest["file"] == inputs[1].name
+          and manifest["catalog_sha256"] == digests[1]
           and digests[4] == VENDOR_SHA, "library or vendor hash mismatch")
     with tempfile.TemporaryDirectory(prefix="pcbcraft-reference-") as temp:
         home = Path(temp).resolve()
-        report = regression(home, args, digests[0], digests[1], manifest["revision"],
+        report = regression(home, args, digests[0], manifest["sha256"], manifest["revision"],
                             extra_passives=CAPS)
         solve = home / "simulation"
         solve.mkdir()

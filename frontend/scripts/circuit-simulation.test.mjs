@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdirSync } from 'node:fs';
+import { cpSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { chromium } from 'playwright';
@@ -838,25 +838,16 @@ test('Monte Carlo · bounds, ordered candidates, current and compact results', a
   assert.deepEqual(errors, []);
 });
 
-// Use only a synthetic Stage.SchDoc from tools/check_circuitcraft.py. Keep
-// Test.IntLib alongside it and point PCBCRAFT_SPICE_LIBRARY at its test models.
+// Use only the synthetic Stage.SchDoc and v2 release from tools/check_circuitcraft.py.
 if (process.env.PCBC_CIRCUIT_STAGE)
   test('Live synthetic common-source stage · bias, fixed supply and port order', async (t) => {
     const stage = path.resolve(process.env.PCBC_CIRCUIT_STAGE);
     const home = path.dirname(stage);
     const live = engine(t, { HOME: home, USERPROFILE: home });
-    const library = path.join(home, 'Test.IntLib');
-    const { sha256, current_sha256 } = await live('parts.install', {
-      path: library,
-      preview: true,
+    cpSync(path.join(home, 'Stage/release'), path.join(live.dir, 'catalog/release'), {
+      recursive: true,
     });
-    assert.equal(current_sha256, 'none');
-    await live('parts.install', {
-      path: library,
-      preview: false,
-      expected_sha256: sha256,
-      expected_current: 'none',
-    });
+    assert.equal((await live('parts.list')).total, 4);
     await live('document.open', { path: stage });
     const { dialog, shot, open, click, errors, csv } = await setup(t, { live });
     await open();

@@ -178,12 +178,9 @@ impl Library {
         let raw = read(&root, "models/manifest.json")?;
         let index: Index =
             serde_json::from_slice(&raw).map_err(|e| format!("无法解析模型库索引 · {e}"))?;
-        let release: Value = serde_json::from_slice(&read(&root, "release/manifest.json")?)
-            .map_err(|e| format!("器件库发布信息无效 · {e}"))?;
-        if release["format"] != "pcbcraft.library-release/1"
-            || release["file"] != "PCBCraft.IntLib"
-            || release["sha256"] != index.library_sha256
-            || release["revision"] != index.library_revision
+        let release = crate::design::parts::published_catalog(&root)?;
+        if release["sha256"] != index.library_sha256
+            || release["release_revision"] != index.library_revision
             || index.format != INDEX_FORMAT
             || index.revision == 0
             || index.library_revision == 0

@@ -40,6 +40,7 @@ pub(super) fn parse(
         return Err("分件索引与器件库版本不符".into());
     }
     let mut ids = BTreeSet::new();
+    let mut hashes = Vec::new();
     for entry in rows(&index, "parts") {
         let row = &entry["summary"];
         let id = text(row, "part_id")?;
@@ -61,7 +62,7 @@ pub(super) fn parse(
         if let Some(placement) = row.get("assembly") {
             origin::validate_placement(placement, true)?;
         }
-        hash(entry, "part_sha256")?;
+        hashes.push(hash(entry, "part_sha256")?);
         let same = hash(entry, "model_key")? == hash(entry, "base_model_key")?;
         match entry["body_mode"].as_str() {
             Some("missing") if same && entry.get("step_sha256") == Some(&Value::Null) => (),
@@ -74,8 +75,18 @@ pub(super) fn parse(
             _ => return Err(format!("三维资源索引无效 {id}")),
         }
     }
-    let mut lib = json!({"library_id":name,"revision":&base[..12],"sha256":base,"cache_root":root});
-    lib["data_sha256"] = json!(hash(&index, "data_sha256")?);
+    // Bind the release identity to the exact part files, independent of
+    // catalog ordering, release metadata and bound model keys.
+    hashes.sort_unstable();
+    if hashes.windows(2).any(|pair| pair[0] == pair[1]) {
+        return Err("分件索引中不同器件共用了相同的分件文件".into());
+    }
+    let content = format!("pcbcraft.catalog-content/1\n{}\n", hashes.join("\n"));
+    if managed::sha(content.as_bytes()) != base || index["data_sha256"] != base {
+        return Err("器件内容指纹与发布摘要不符".into());
+    }
+    let mut lib = json!({"library_id":name,"revision":&base[..12],"sha256":base,
+        "cache_root":root,"data_sha256":base});
     lib["catalog"] = index;
     Ok(lib)
 }
@@ -95,68 +106,46 @@ fn step(lib: &Value, key: &str) -> Fallible<Vec<u8>> {
     github::object(lib, &format!("steps/{key}.step"))
 }
 
-// An old, already installed native snapshot can still serve a cache miss
-// offline. Its content must match both the original pin and the new part key.
-fn previous(lib: &Value, id: &str) -> Fallible<Value> {
-    let root = Path::new(text(lib, "cache_root")?);
-    let old = managed::load_from(&root.join(hash(lib, "sha256")?))?.ok_or("无本机快照")?;
-    if old["sha256"] != lib["sha256"] {
-        return Err("本机快照指纹不匹配".into());
-    }
-    raw_part(&old, id).cloned()
-}
-
 pub(super) fn resolve<'a>(lib: &'a Value, id: &str) -> Fallible<(Cow<'a, Value>, Option<Value>)> {
     let Some(e) = entry(lib, id) else {
         return Ok((Cow::Borrowed(raw_part(lib, id)?), None));
     };
     let mut supplement = None;
     let key = hash(e, "part_sha256")?;
-    let raw = match github::object(lib, &format!("parts/{key}.json")) {
-        Ok(bytes) => {
-            let bytes = verify(bytes, key)?;
-            let mut file: Value = serde_json::from_slice(&bytes).map_err(managed::disk)?;
-            if file["format"] != "pcbcraft.catalog-part/1"
-                || file["bundle"]["resources"].get(STEP).is_some()
-                || file.get("supplement").is_none()
-                || !file["bundle"].is_object()
-            {
-                return Err(format!("分件格式无效 {id}"));
-            }
-            let mut raw = file["bundle"].take();
-            let body = &raw["manifest"]["facets"]["body"];
-            let extra = file["supplement"].take();
-            let missing = body == &json!({"status":"missing"});
-            match text(e, "body_mode")? {
-                "embedded"
-                    if extra.is_null()
-                        && body["source"]["sha256"] == e["step_sha256"]
-                        && body["source"]["path"] == STEP =>
-                {
-                    let key = hash(e, "step_sha256")?;
-                    match step(lib, key) {
-                        Ok(bytes) => {
-                            raw["resources"][STEP] = Value::String(
-                                String::from_utf8(verify(bytes, key)?).map_err(managed::disk)?,
-                            );
-                        }
-                        Err(error) => raw = previous(lib, id).map_err(|_| error)?,
-                    }
-                }
-                "supplement"
-                    if missing
-                        && extra["source"]["sha256"] == e["step_sha256"]
-                        && extra["source"]["path"] == STEP =>
-                {
-                    supplement = Some(extra);
-                }
-                "missing" if missing && extra.is_null() => (),
-                _ => return Err(format!("分件与三维索引不符 {id}")),
-            }
-            raw
+    let bytes = verify(github::object(lib, &format!("parts/{key}.json"))?, key)?;
+    let mut file: Value = serde_json::from_slice(&bytes).map_err(managed::disk)?;
+    if file["format"] != "pcbcraft.catalog-part/1"
+        || file["bundle"]["resources"].get(STEP).is_some()
+        || file.get("supplement").is_none()
+        || !file["bundle"].is_object()
+    {
+        return Err(format!("分件格式无效 {id}"));
+    }
+    let mut raw = file["bundle"].take();
+    let body = &raw["manifest"]["facets"]["body"];
+    let extra = file["supplement"].take();
+    let missing = body == &json!({"status":"missing"});
+    match text(e, "body_mode")? {
+        "embedded"
+            if extra.is_null()
+                && body["source"]["sha256"] == e["step_sha256"]
+                && body["source"]["path"] == STEP =>
+        {
+            let key = hash(e, "step_sha256")?;
+            raw["resources"][STEP] = Value::String(
+                String::from_utf8(verify(step(lib, key)?, key)?).map_err(managed::disk)?,
+            );
         }
-        Err(error) => previous(lib, id).map_err(|_| error)?,
-    };
+        "supplement"
+            if missing
+                && extra["source"]["sha256"] == e["step_sha256"]
+                && extra["source"]["path"] == STEP =>
+        {
+            supplement = Some(extra);
+        }
+        "missing" if missing && extra.is_null() => (),
+        _ => return Err(format!("分件与三维索引不符 {id}")),
+    }
     native::validate(&raw, id)?;
     if read_part(&raw)?.summary() != e["summary"]
         || digest(&bound(lib, &raw)) != e["base_model_key"]
@@ -234,27 +223,34 @@ fn matches_local(lib: &Value, entry: &Value, bundle: &Value, key: &str) -> bool 
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
 
-    fn fixture() -> (Value, Value) {
+    pub(in crate::design::parts) fn fixture() -> (Value, Value, Vec<u8>) {
         let tmp = tempfile::tempdir().unwrap();
         let path = tmp.path().join("Only.IntLib");
         super::super::builder::build(&json!({"library_id":"PCBCraft","path":path,
             "items":[{"part_id":"RES","template_id":"R_0603"}]}))
         .unwrap();
         let bytes = std::fs::read(path).unwrap();
-        let base = managed::sha(&bytes);
-        let lib = managed::embedded(&bytes, &base).unwrap();
+        let mut lib = managed::embedded(&bytes, &managed::sha(&bytes)).unwrap();
+        let part = serde_json::to_vec(&json!({"format":"pcbcraft.catalog-part/1",
+            "bundle":lib["bundles"][0],"supplement":null}))
+        .unwrap();
+        let hash = managed::sha(&part);
+        let base = managed::sha(format!("pcbcraft.catalog-content/1\n{hash}\n").as_bytes());
+        lib["sha256"] = json!(base);
+        lib["revision"] = json!(&base[..12]);
         let raw = &lib["bundles"][0];
         let selected = bound(&lib, raw);
         let key = digest(&selected);
         let summary = read_part(raw).unwrap().summary();
         (
             json!({"format":FORMAT,"library_id":"PCBCraft","revision":4,"library_sha256":base,
-            "data_sha256":lib["data_sha256"],"parts":[{"summary":summary,"base_model_key":key,
-                "model_key":key,"body_mode":"missing","step_sha256":null,"part_sha256":digest(raw)}]}),
+            "data_sha256":base,"parts":[{"summary":summary,"base_model_key":key,
+                "model_key":key,"body_mode":"missing","step_sha256":null,"part_sha256":hash}]}),
             selected,
+            part,
         )
     }
 
@@ -271,7 +267,7 @@ mod tests {
 
     #[test]
     fn offline_list_and_audit_match_native_keys_without_git_or_snapshot() {
-        let (index, mut bundle) = fixture();
+        let (index, mut bundle, _) = fixture();
         let mut lib = read(&index).unwrap();
         let filtered = super::super::list(&lib, &json!({"query":"res"})).unwrap();
         assert_eq!(filtered["items"][0], index["parts"][0]["summary"]);
@@ -289,13 +285,41 @@ mod tests {
     }
 
     #[test]
+    fn content_identity_depends_on_sorted_distinct_part_files() {
+        let (mut index, _, _) = fixture();
+        let mut other = index["parts"][0].clone();
+        other["summary"]["part_id"] = json!("OTHER");
+        other["part_sha256"] = json!("0".repeat(64));
+        index["parts"].as_array_mut().unwrap().push(other);
+        assert!(read(&index).is_err());
+        let first = index["parts"][0]["part_sha256"].as_str().unwrap();
+        let fingerprint = managed::sha(
+            format!("pcbcraft.catalog-content/1\n{}\n{first}\n", "0".repeat(64)).as_bytes(),
+        );
+        index["library_sha256"] = json!(fingerprint);
+        index["data_sha256"] = json!(fingerprint);
+        read(&index).unwrap();
+        index["parts"].as_array_mut().unwrap().reverse();
+        read(&index).unwrap();
+        index["parts"][1]["part_sha256"] = json!("0".repeat(64));
+        let duplicate = managed::sha(
+            format!("pcbcraft.catalog-content/1\n{0}\n{0}\n", "0".repeat(64)).as_bytes(),
+        );
+        index["library_sha256"] = json!(duplicate);
+        index["data_sha256"] = json!(duplicate);
+        assert!(read(&index).is_err());
+    }
+
+    #[test]
     fn reject_invalid_pins_paths_body_modes_and_ambiguous_ids() {
-        let (index, _) = fixture();
+        let (index, _, _) = fixture();
         let bytes = serde_json::to_vec(&index).unwrap();
         assert!(parse(&bytes, &"0".repeat(64), 4, &"a".repeat(64), Path::new(".")).is_err());
         for (pointer, value) in [
             ("/revision", json!(3)),
             ("/data_sha256", Value::Null),
+            ("/data_sha256", json!("e".repeat(64))),
+            ("/parts/0/part_sha256", json!("d".repeat(64))),
             ("/parts/0/part_sha256", json!("../other")),
             ("/parts/0/step_sha256", json!("1".repeat(64))),
             ("/parts/0/model_key", json!("f".repeat(64))),

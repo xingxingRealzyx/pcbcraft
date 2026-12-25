@@ -111,12 +111,12 @@ def regression(home, args, sheet_hash, lib_hash, revision, *, extra_passives=Non
     for ref, (part_id, connections) in (extra_passives or {}).items():
         check(ref not in parts, f"{ref} is already part of the RESET check")
         parts[ref], nets[ref] = part_id, connections
-    # Work on a private copy. Only the sandbox CLI accepts parts.install.
+    # Work on a private schematic copy and read the v2 catalog in the sandbox.
     sheet = home / "AIR31.SchDoc"
     shutil.copyfile(args.sheet, sheet)
     check(digest(sheet) == sheet_hash, "source changed while copying")
     env = dict(os.environ, HOME=str(home), USERPROFILE=str(home),
-               PCBCRAFT_LIBRARY_HOME=str(home / "cache"), PCBCRAFT_SPICE_LIBRARY=str(args.library),
+               PCBCRAFT_LIBRARY_HOME=str(args.library), PCBCRAFT_SPICE_LIBRARY=str(args.library),
                CIRCUITCRAFT_BIN=str(args.circuitcraft), GIT_TERMINAL_PROMPT="0")
 
     def batch(rows):
@@ -147,14 +147,11 @@ def regression(home, args, sheet_hash, lib_hash, revision, *, extra_passives=Non
             extras["as"] = name
         return {"method": method, "params": params or {}, **extras}
 
-    install = dict(path=str(args.library / "release" / "PCBCraft.IntLib"))
     opened = job(None, "document.open", dict(path=str(sheet)))
     coverage = job("coverage", "sheet.model_coverage", dict(references=list(parts)))
     initial = batch([
-        job("library", "parts.install", dict(install, preview=True),
-            expect={"/current_sha256": "none", "/sha256": lib_hash}),
-        job("activate", "parts.install", dict(install, preview=False, expected_current="none",
-                                              expected_sha256=lib_hash), expect={"/installed": True}),
+        job("library", "parts.list", dict(query=PARTS["R7"]),
+            expect={"/library/sha256": lib_hash, "/release_revision": revision}),
         opened, coverage,
     ])["coverage"]
     original = {p["reference"]: p for p in initial["items"]}
@@ -282,14 +279,14 @@ def main():
         check(args.library not in args.result.resolve().parents and not args.result.exists(),
               "--result needs a new file outside the library")
     release = args.library / "release"
-    bundle = release / "PCBCraft.IntLib"
+    bundle = release / "catalog.json"
     inputs = (args.sheet, bundle, release / "manifest.json", args.library / "models/manifest.json")
     hashes = [digest(path) for path in inputs]
     manifest = json.loads(inputs[2].read_bytes())
-    check(manifest["file"] == bundle.name and manifest["sha256"] == hashes[1],
-          "release manifest does not match PCBCraft.IntLib")
+    check(manifest["format"] == "pcbcraft.library-release/2" and manifest["file"] == bundle.name
+          and manifest["catalog_sha256"] == hashes[1], "release manifest does not match catalog")
     with tempfile.TemporaryDirectory(prefix="pcbcraft-air31-") as tmp:
-        report = regression(Path(tmp).resolve(), args, hashes[0], hashes[1], manifest["revision"])
+        report = regression(Path(tmp).resolve(), args, hashes[0], manifest["sha256"], manifest["revision"])
         if args.ti_model:
             report["vendor_probe"] = check_vendor_model(args.ti_model.resolve(strict=True),
                                                         report, args.circuitcraft, tmp)

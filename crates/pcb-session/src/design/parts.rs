@@ -215,10 +215,20 @@ fn isolated(s: &DesignSession) -> Fallible<Option<std::path::PathBuf>> {
     Ok(home)
 }
 
+pub(super) fn published_catalog(root: &std::path::Path) -> Fallible<Value> {
+    github::catalog(&root.join("release"))
+}
+
 fn base_library(s: &DesignSession, sync: bool) -> Fallible<Value> {
     if let Some(home) = isolated(s)? {
         if sync {
             return Err("隔离测试库不连接正式发布仓库".into());
+        }
+        #[cfg(feature = "library-sandbox")]
+        if managed::regular(&home.join("release/manifest.json"))?.is_some() {
+            let mut lib = published_catalog(&home.canonicalize().map_err(managed::disk)?)?;
+            lib["managed_by"] = json!("local");
+            return Ok(lib);
         }
         let mut lib = managed::load_from(&home)?.unwrap_or_else(|| json!({"bundles":[]}));
         lib["managed_by"] = json!("local");

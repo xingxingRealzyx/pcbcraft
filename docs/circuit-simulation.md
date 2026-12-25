@@ -271,7 +271,7 @@ PCBCraft 优先使用标称的 R、L、C 和 0 Ω 跳线。对于其他器件，
 
 从终端启动 CLI 或桌面可执行文件前，把环境变量 `PCBCRAFT_SPICE_LIBRARY` 设为受信任的自有库根目录绝对路径。桌面进程须继承该变量。仅配置对应本机已启用版本的库。原理图、仿真请求不能另行指定目录、文件或模型文本。
 
-1. `release/manifest.json` 和 `models/manifest.json` 的库修订与 SHA-256 须一致，摘要须匹配已启用的集成库。优先用器件库 SDK 的 `craft-library check ROOT` 验证整个快照。摘要保障一致性，来源与复核身份仍需由库维护者确认。
+1. 先校验[第 2 版分件发布](parts-library.md#审核和发布)的清单、索引文件摘要和库指纹。`release/manifest.json`、`models/manifest.json` 与当前启用的器件库须使用相同的库修订和库指纹。优先用器件库 SDK 的 `craft-library check ROOT` 验证整个快照。摘要保障一致性，来源与复核身份仍需由库维护者确认。
 2. 按正式库的模型规范登记 `models/<part_id>/spice.json`，由维护者独立复核。模型须匹配器件 ID、MPN、修订、符号与封装摘要。模型索引中须有相应记录摘要、复核人和依据。候选记录不能用于仿真。
 3. 根据模型分发许可另行取得原始 UTF-8 文件，放到 `spice/<file_sha256>.cir`。同一文件可包含多个并列的 `.subckt` 定义，以无参数的 `X` 实例分级调用，所有定义须从入口可达。允许局部 `.model`、RLC、D、M、Q、E 和 A。禁止外部激励、文件读取、行为表达式、递归、嵌套声明和控制脚本。不同文件的子电路名称不得冲突。展开限制为 32 层和 32768 条语句，最终以求解器检查为准。端口按声明顺序逐一映射到符号引脚，须完整且无重复。宏模型首端串入一个 0 V 测量源，正电流流入首端。
 4. 预检和执行均核对源字节与器件。报告中 `basis=spice` 表示含已复核子电路，`components[].spice` 记录模型依据、来源、许可、复核证据、描述文件与网表摘要及端口映射。报告的 `deck` 包含模型正文，转交报告前须核对许可。所有 SPICE 试算都需传回同一份预检的 `expected_fingerprint`。
@@ -320,4 +320,4 @@ python3 -B tools/check_noise_circuitcraft.py
 自定义构建目录可传 `--pcb` 和 `--circuitcraft` 指定两个可执行文件。桌面交互见[第 22 页设计稿与验收](ui-ux/Implementation.md#原理图电路仿真)。
 
 
-若要复跑真实 MOS 界面测试，给脚本传入 `--ui-fixture <新目录>` 后，在 `frontend` 目录运行 `node --test --test-name-pattern "Live synthetic" scripts/circuit-simulation.test.mjs`。设置 `PCBC_CIRCUIT_STAGE` 指向生成的 `Stage.SchDoc`，`PCBCRAFT_SPICE_LIBRARY` 指向同目录的 `Stage` 子目录。此用例专用合成库只在沙盒测试进程中安装。参见[供电与模型 FigCraft 设计稿](ui-ux/PCBCraft-CircuitModels.figcraft)和[界面预览](ui-ux/PCBCraft-CircuitModels.png)。
+若要复跑真实 MOS 界面测试，给脚本传入 `--ui-fixture <新目录>` 后，在 `frontend` 目录运行 `node --test --test-name-pattern "Live synthetic" scripts/circuit-simulation.test.mjs`。设置 `PCBC_CIRCUIT_STAGE` 指向生成的 `Stage.SchDoc`，`PCBCRAFT_SPICE_LIBRARY` 指向同目录的 `Stage` 子目录。测试进程会把合成的分件库复制到临时沙盒。参见[供电与模型 FigCraft 设计稿](ui-ux/PCBCraft-CircuitModels.figcraft)和[界面预览](ui-ux/PCBCraft-CircuitModels.png)。

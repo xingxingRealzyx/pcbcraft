@@ -12,7 +12,13 @@ use std::{
 };
 
 pub(super) const REPOSITORY: &str = "https://github.com/xingxingRealzyx/pcbcraft-library";
-const RELEASE: &str = "PCBCraft.IntLib";
+const OPEN_RELEASE: &str = "PCBCraft.IntLib";
+const OWNER_RELEASE: &str = "catalog.json";
+const OPEN_FORMAT: &str = "pcbcraft.library-release/1";
+const OWNER_FORMAT: &str = "pcbcraft.library-release/2";
+
+mod directory;
+pub(super) use directory::catalog;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Channel {
@@ -53,14 +59,18 @@ fn io(e: impl std::fmt::Display) -> String {
 struct Manifest {
     format: String,
     revision: u64,
-    file: Option<String>,
-    sha256: Option<String>,
+    file: String,
+    sha256: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    catalog_sha256: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Receipt {
     commit: String,
     manifest: Manifest,
+    // Read only as a rollback floor during explicit migration of a v1 cache.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     catalog_sha256: Option<String>,
 }
@@ -72,26 +82,56 @@ pub(super) fn valid_hash(s: &str, len: usize) -> bool {
 }
 impl Manifest {
     fn validate(&self) -> Fallible<()> {
-        let m = self;
-        if m.format != "pcbcraft.library-release/1"
-            || m.revision == 0
-            || !(matches!((&m.file, &m.sha256), (None, None))
-                || m.file.as_deref() == Some(RELEASE)
-                    && m.sha256.as_deref().is_some_and(|s| valid_hash(s, 64)))
-        {
+        let digest = valid_hash(&self.sha256, 64);
+        let valid = match self.format.as_str() {
+            OPEN_FORMAT => self.catalog_sha256.is_none() && self.file == OPEN_RELEASE && digest,
+            OWNER_FORMAT => {
+                self.file == OWNER_RELEASE
+                    && digest
+                    && self
+                        .catalog_sha256
+                        .as_deref()
+                        .is_some_and(|s| valid_hash(s, 64))
+            }
+            _ => false,
+        };
+        if !valid || self.revision == 0 {
             return Err("器件库发布清单格式、版本或文件指纹无效".into());
         }
         Ok(())
     }
+    fn owner_hash(&self) -> Fallible<&str> {
+        self.validate()?;
+        self.catalog_sha256
+            .as_deref()
+            .ok_or_else(|| "授权库仅支持第 2 版分件发布，请执行 pcb parts sync 升级".into())
+    }
+
+    fn check_checksum(&self, bytes: &[u8]) -> Fallible<&str> {
+        let hash = self.owner_hash()?;
+        if bytes != format!("{hash}\n").as_bytes() {
+            return Err("分件索引摘要与发布清单不符".into());
+        }
+        Ok(hash)
+    }
+
+    fn parse_index(&self, bytes: &[u8], root: &Path) -> Fallible<Value> {
+        indexed::parse(bytes, self.owner_hash()?, self.revision, &self.sha256, root)
+    }
+
     fn can_follow(&self, old: &Manifest) -> Fallible<()> {
-        if old.revision > self.revision || (old.revision == self.revision && old != self) {
+        if old.format == OWNER_FORMAT && self.format != OWNER_FORMAT
+            || old.revision > self.revision
+            || (old.revision == self.revision && old != self)
+        {
             return Err("拒绝降低版本或覆盖同版本的器件库发布，请递增清单 revision".into());
         }
         Ok(())
     }
 
     fn check_open(&self, updating: bool) -> Fallible<()> {
-        if self.sha256.is_none() {
+        self.validate()?;
+        if self.format != OPEN_FORMAT {
             return Err("基础器件库发布需要完整的 IntLib".into());
         }
         let (included, _) = embedded()?;
@@ -110,41 +150,25 @@ impl Receipt {
             return Err("无效的器件库提交指纹".into());
         }
         if let Some(hash) = &self.catalog_sha256
-            && (self.manifest.sha256.is_none() || !valid_hash(hash, 64))
+            && (self.manifest.format != OPEN_FORMAT || !valid_hash(hash, 64))
         {
             return Err("器件库分件指纹无效".into());
         }
         self.manifest.validate()
     }
 
-    fn parse_index(&self, bytes: &[u8], root: &Path) -> Fallible<Value> {
-        indexed::parse(
-            bytes,
-            self.catalog_sha256.as_deref().ok_or("缺少索引摘要")?,
-            self.manifest.revision,
-            self.manifest.sha256.as_deref().ok_or("缺少器件库摘要")?,
-            root,
-        )
-    }
-
     fn check_update(&self, old: Option<&Receipt>) -> Fallible<()> {
         self.validate()?;
         if let Some(old) = old {
             self.manifest.can_follow(&old.manifest)?;
-            if old.catalog_sha256.is_some()
-                && (self.catalog_sha256.is_none()
-                    || (old.manifest.revision == self.manifest.revision
-                        && self.catalog_sha256 != old.catalog_sha256))
-            {
-                return Err("拒绝移除分件索引或覆盖同版本已发布的分件".into());
-            }
         }
         Ok(())
     }
 
-    fn library(&self, root: &Path) -> Fallible<Value> {
+    fn library(&self, channel: Channel, root: &Path) -> Fallible<Value> {
         self.validate()?;
-        let mut lib = if let Some(hash) = &self.catalog_sha256 {
+        let mut lib = if channel == Channel::Owner {
+            let hash = self.manifest.owner_hash()?;
             let dir = root.join("registry");
             let path = dir.join(format!("{hash}.json"));
             if !managed::directory(&dir)?
@@ -152,16 +176,17 @@ impl Receipt {
             {
                 return Err("已同步的器件索引缺失或超限，请重新同步".into());
             }
-            self.parse_index(&fs::read(path).map_err(io)?, root)?
-        } else if let Some(digest) = &self.manifest.sha256 {
+            self.manifest
+                .parse_index(&fs::read(path).map_err(io)?, root)?
+        } else {
+            self.manifest.check_open(false)?;
+            let digest = self.manifest.sha256.as_str();
             let lib = managed::load_from(&root.join(digest))?
                 .ok_or("已同步的器件库快照缺失，请重新同步")?;
-            if &lib["sha256"] != digest {
+            if lib["sha256"] != digest {
                 return Err("本地器件库与发布摘要不符".into());
             }
             lib
-        } else {
-            json!({"bundles":[]})
         };
         lib["commit"] = json!(self.commit);
         lib["release_revision"] = json!(self.manifest.revision);
@@ -218,7 +243,11 @@ fn blob(dir: &Path, commit: &str, path: &str) -> Fallible<Vec<u8>> {
 }
 
 pub(super) fn object(lib: &Value, path: &str) -> Fallible<Vec<u8>> {
-    let dir = Path::new(super::text(lib, "cache_root")?).join("registry");
+    let root = Path::new(super::text(lib, "cache_root")?);
+    if lib["release_directory"] == true {
+        return directory::read(root, path);
+    }
+    let dir = root.join("registry");
     let commit = super::text(lib, "commit")?;
     if !valid_hash(commit, 40)
         || !managed::directory(&dir)?
@@ -230,19 +259,22 @@ pub(super) fn object(lib: &Value, path: &str) -> Fallible<Vec<u8>> {
     blob(&dir, commit, path)
 }
 
-// Optional sidecar in the same pinned commit. Legacy and open catalogs remain usable.
+// Optional sidecar in the same pinned commit or signed suite directory.
 pub(super) fn applications(lib: &Value) -> Fallible<Value> {
     let empty = json!({"items":[]});
     let Some(root) = lib["cache_root"].as_str() else {
         return Ok(empty);
     };
+    if lib["release_directory"] == true {
+        return directory::applications(lib, Path::new(root));
+    }
     let dir = Path::new(root).join("registry");
     let commit = super::text(lib, "commit")?;
     if !valid_hash(commit, 40)
         || !managed::directory(&dir)?
         || managed::regular(&dir.join("HEAD"))?.is_none()
     {
-        return Ok(empty);
+        return Err("分件库缓存丢失，请重新同步".into());
     }
     let _guard = managed::writer_lock(&dir)?;
     let content = git(
@@ -290,12 +322,7 @@ pub(super) fn application_index(lib: &Value, bytes: &[u8]) -> Fallible<Value> {
     }
     Ok(index)
 }
-fn stage_index(
-    root: &Path,
-    dir: &Path,
-    receipt: &mut Receipt,
-    old: Option<&Receipt>,
-) -> Fallible<()> {
+fn stage_index(root: &Path, dir: &Path, receipt: &Receipt) -> Fallible<()> {
     let commit = &receipt.commit;
     let paths = git(
         Channel::Owner,
@@ -305,15 +332,13 @@ fn stage_index(
             "-r",
             commit,
             "--",
+            "release/applications.json",
             "release/catalog.json",
             "release/catalog.sha256",
             "release/parts",
             "release/steps",
         ],
     )?;
-    if paths.is_empty() {
-        return Ok(());
-    }
     let listing = String::from_utf8(paths).map_err(io)?;
     let mut files = std::collections::BTreeSet::new();
     for line in listing.lines() {
@@ -328,29 +353,13 @@ fn stage_index(
     if !files.remove("release/catalog.json") || !files.remove("release/catalog.sha256") {
         return Err("发布库缺少分件索引或摘要".into());
     }
-    let checksum = String::from_utf8(blob(dir, commit, "catalog.sha256")?).map_err(io)?;
-    let hash = checksum
-        .strip_suffix('\n')
-        .ok_or("分件索引摘要格式无效")?
-        .to_owned();
-    receipt.catalog_sha256 = Some(hash.clone());
-    receipt.check_update(old)?;
-    let bytes = blob(dir, commit, "catalog.json")?;
-    let lib = receipt.parse_index(&bytes, root)?;
+    let hash = receipt
+        .manifest
+        .check_checksum(&blob(dir, commit, "catalog.sha256")?)?;
+    let bytes = blob(dir, commit, OWNER_RELEASE)?;
+    let lib = receipt.manifest.parse_index(&bytes, root)?;
     // Fetch the optional, pinned design index during sync, not on first offline use.
-    if !git(
-        Channel::Owner,
-        dir,
-        &[
-            "ls-tree",
-            "--name-only",
-            commit,
-            "--",
-            "release/applications.json",
-        ],
-    )?
-    .is_empty()
-    {
+    if files.remove("release/applications.json") {
         application_index(&lib, &blob(dir, commit, "applications.json")?)?;
     }
     let mut required = std::collections::BTreeSet::new();
@@ -378,7 +387,12 @@ fn stage_index(
     Ok(())
 }
 
-fn fetch(channel: Channel, root: &Path, old: Option<&Receipt>) -> Fallible<Receipt> {
+fn fetch(
+    channel: Channel,
+    root: &Path,
+    old: Option<&Receipt>,
+    pin: Option<&directory::Pin>,
+) -> Fallible<Value> {
     let directory = channel.directory();
     let temp = tempfile::tempdir().map_err(io)?;
     let git = |dir: &Path, args: &[&str]| git(channel, dir, args);
@@ -431,71 +445,62 @@ fn fetch(channel: Channel, root: &Path, old: Option<&Receipt>) -> Fallible<Recei
             &format!("{commit}:{directory}/manifest.json"),
         ],
     )?;
-    let mut receipt = Receipt {
+    let receipt = Receipt {
         commit,
         catalog_sha256: None,
         manifest: serde_json::from_slice(&bytes).map_err(io)?,
     };
-    if channel == Channel::Open {
-        receipt.manifest.check_open(true)?;
-    } else {
-        stage_index(root, dir, &mut receipt, old)?;
+    receipt.check_update(old)?;
+    if let Some(pin) = pin {
+        receipt.manifest.can_follow(&pin.manifest)?;
     }
-    apply(root, old, &receipt, || {
-        git(
-            dir,
-            &[
-                "cat-file",
-                "blob",
-                &format!("{}:{directory}/{RELEASE}", receipt.commit),
-            ],
-        )
-    })?;
-    Ok(receipt)
+    match channel {
+        Channel::Owner => {
+            receipt.manifest.owner_hash()?;
+            stage_index(root, dir, &receipt)?;
+        }
+        Channel::Open => stage_open(root, &receipt, || {
+            git(
+                dir,
+                &[
+                    "cat-file",
+                    "blob",
+                    &format!("{}:{directory}/{OPEN_RELEASE}", receipt.commit),
+                ],
+            )
+        })?,
+    }
+    publish(channel, root, &receipt)
 }
 
-fn apply(
+fn stage_open(
     root: &Path,
-    old: Option<&Receipt>,
     new: &Receipt,
     read: impl FnOnce() -> Fallible<Vec<u8>>,
 ) -> Fallible<()> {
-    new.check_update(old)?;
-    if new.catalog_sha256.is_none()
-        && let Some(sha) = &new.manifest.sha256
-    {
-        let home = root.join(sha);
-        if managed::load_from(&home)?.is_none() {
-            let staging = tempfile::tempdir().map_err(io)?;
-            let file = staging.path().join(RELEASE);
-            fs::write(&file, read()?).map_err(io)?;
-            managed::install_into(
-                &home,
-                &json!({"path":file,"preview":false,"expected_current":"none","expected_sha256":sha}),
-            )?;
-        }
+    new.manifest.check_open(true)?;
+    let sha = &new.manifest.sha256;
+    let home = root.join(sha);
+    if managed::load_from(&home)?.is_none() {
+        let staging = tempfile::tempdir().map_err(io)?;
+        let file = staging.path().join(OPEN_RELEASE);
+        fs::write(&file, read()?).map_err(io)?;
+        managed::install_into(
+            &home,
+            &json!({"path":file,"preview":false,"expected_current":"none","expected_sha256":sha}),
+        )?;
     }
-    new.library(root)?;
+    Ok(())
+}
+
+fn publish(channel: Channel, root: &Path, new: &Receipt) -> Fallible<Value> {
+    let lib = new.library(channel, root)?;
     let mut out = tempfile::NamedTempFile::new_in(root).map_err(io)?;
     out.write_all(&serde_json::to_vec(new).map_err(io)?)
         .map_err(io)?;
     out.as_file().sync_all().map_err(io)?;
     out.persist(root.join("release.json")).map_err(io)?;
-    Ok(())
-}
-
-// Only a release build can pin a snapshot. Neither a board nor the runtime
-// environment can select a library path or change the trusted digest.
-fn bundled(root: &Path, resources: &Path, pin: &str) -> Fallible<Receipt> {
-    let receipt: Receipt = serde_json::from_str(pin).map_err(io)?;
-    receipt.validate()?;
-    if receipt.manifest.sha256.is_none() {
-        return Err("套件缺少正式器件库摘要".into());
-    }
-    apply(root, None, &receipt, || {
-        fs::read(resources.join(RELEASE)).map_err(io)
-    })?;
-    Ok(receipt)
+    Ok(lib)
 }
 
 const OPEN_MANIFEST: &[u8] = include_bytes!("../../../../../library/open/manifest.json");
@@ -506,8 +511,10 @@ fn embedded() -> Fallible<&'static (Manifest, Value)> {
     OPEN.get_or_init(|| {
         let manifest: Manifest = serde_json::from_slice(OPEN_MANIFEST).map_err(io)?;
         manifest.validate()?;
-        let digest = manifest.sha256.as_deref().ok_or("基础器件库缺少发布摘要")?;
-        let mut lib = managed::embedded(OPEN_FILE, digest)?;
+        if manifest.format != OPEN_FORMAT {
+            return Err("内嵌基础库发布格式无效".into());
+        }
+        let mut lib = managed::embedded(OPEN_FILE, &manifest.sha256)?;
         lib["release_revision"] = json!(manifest.revision);
         // The release bytes are pinned by this executable. There is no fetched
         // Git commit to attribute to them until the user explicitly syncs.
@@ -528,8 +535,8 @@ fn cached(root: &Path) -> Fallible<Option<Receipt>> {
 }
 
 fn select(home: &Path, sync: bool, pin: Option<&str>) -> Fallible<Value> {
-    // Existing authorized installations, including an intentionally empty
-    // release, keep their original channel. Corruption must fail closed.
+    // Existing authorized installations keep their channel. Never silently
+    // switch a damaged or outdated Owner installation to OpenBasics.
     let owner = Channel::Owner.cache(home);
     let channel = if pin.is_some() || managed::regular(&owner.join("release.json"))?.is_some() {
         Channel::Owner
@@ -543,16 +550,21 @@ fn select(home: &Path, sync: bool, pin: Option<&str>) -> Fallible<Value> {
 }
 
 fn resolve(channel: Channel, root: &Path, sync: bool, pin: Option<&str>) -> Fallible<Value> {
+    let pin = pin.map(directory::Pin::parse).transpose()?;
     if !sync {
         if let Some(r) = cached(root)? {
-            if channel == Channel::Open {
-                r.manifest.check_open(false)?;
+            if let Some(pin) = &pin
+                && pin.manifest.revision == r.manifest.revision
+            {
+                r.manifest.can_follow(&pin.manifest)?;
             }
-            return r.library(root);
+            return r.library(channel, root);
         }
         if channel == Channel::Open {
             return Ok(embedded()?.1.clone());
         }
+        let pin = pin.ok_or("套件缺少正式器件库清单")?;
+        return pin.library(&std::env::current_exe().map_err(io)?);
     }
     fs::create_dir_all(root).map_err(io)?;
     let lock = fs::OpenOptions::new()
@@ -564,19 +576,7 @@ fn resolve(channel: Channel, root: &Path, sync: bool, pin: Option<&str>) -> Fall
         .map_err(io)?;
     lock.lock_exclusive().map_err(io)?;
     let old = cached(root)?;
-    if sync {
-        return fetch(channel, root, old.as_ref())?.library(root);
-    }
-    if let Some(r) = old {
-        return r.library(root);
-    }
-    let pin = pin.ok_or("套件缺少正式器件库清单")?;
-    let exe = std::env::current_exe().map_err(io)?;
-    let contents = exe
-        .parent()
-        .and_then(Path::parent)
-        .ok_or("无法定位套件资源")?;
-    bundled(root, &contents.join("Resources"), pin)?.library(root)
+    fetch(channel, root, old.as_ref(), pin.as_ref())
 }
 
 pub(super) fn current(home: &Path, sync: bool) -> Fallible<Value> {
@@ -584,171 +584,4 @@ pub(super) fn current(home: &Path, sync: bool) -> Fallible<Value> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use sha2::{Digest, Sha256};
-    fn release(version: u64, bytes: Option<&[u8]>) -> Receipt {
-        Receipt {
-            commit: "a".repeat(40),
-            catalog_sha256: None,
-            manifest: Manifest {
-                format: "pcbcraft.library-release/1".into(),
-                revision: version,
-                file: bytes.map(|_| RELEASE.to_string()),
-                sha256: bytes.map(|b| format!("{:x}", Sha256::digest(b))),
-            },
-        }
-    }
-    #[test]
-    fn legacy_receipts_can_upgrade_once_but_index_rewrites_cannot_downgrade() {
-        let unindexed = release(4, Some(b"v4"));
-        let old = serde_json::to_value(&unindexed).unwrap();
-        assert!(old.get("catalog_sha256").is_none());
-        let mut first: Receipt = serde_json::from_value(old).unwrap();
-        first.catalog_sha256 = Some("a".repeat(64));
-        first.check_update(Some(&unindexed)).unwrap();
-        assert!(unindexed.check_update(Some(&first)).is_err());
-        let mut revised = release(4, Some(b"v4"));
-        revised.catalog_sha256 = Some("b".repeat(64));
-        assert!(revised.check_update(Some(&first)).is_err());
-        revised.manifest.revision += 1;
-        revised.check_update(Some(&first)).unwrap();
-        revised.catalog_sha256 = Some("../other".into());
-        assert!(revised.validate().is_err());
-    }
-    #[test]
-    fn first_read_uses_the_embedded_release_without_git_or_disk_installation() {
-        let home = tempfile::tempdir().unwrap();
-        let library = select(home.path(), false, None).unwrap();
-        assert_eq!(library["repository"], Channel::Open.url());
-        assert!(library["commit"].is_null());
-        assert_eq!(library["library_id"], "OpenBasics");
-        assert_eq!(library["sha256"], managed::sha(OPEN_FILE));
-        assert_eq!(library["release_revision"], 1);
-        assert_eq!(library["bundles"].as_array().unwrap().len(), 124);
-        assert_eq!(fs::read_dir(home.path()).unwrap().count(), 0);
-        let mut damaged = OPEN_FILE.to_vec();
-        damaged.push(b' ');
-        assert!(managed::embedded(&damaged, &managed::sha(OPEN_FILE)).is_err());
-        assert!(managed::embedded(b"{}", &managed::sha(b"{}")).is_err());
-    }
-
-    #[test]
-    fn owner_and_open_snapshots_are_separate_and_never_mask_corruption() {
-        let home = tempfile::tempdir().unwrap();
-        let public = Channel::Open.cache(home.path());
-        let owner = Channel::Owner.cache(home.path());
-        fs::create_dir_all(&public).unwrap();
-        fs::create_dir_all(&owner).unwrap();
-        let open = release(1, Some(OPEN_FILE));
-        apply(&public, None, &open, || Ok(OPEN_FILE.to_vec())).unwrap();
-        let view = || select(home.path(), false, None);
-        let lib = view().unwrap();
-        assert_eq!(lib["repository"], Channel::Open.url());
-        assert_eq!(lib["commit"], open.commit);
-        assert!(select(home.path(), false, Some("invalid pin")).is_err());
-        let receipt = release(2, None);
-        apply(&owner, None, &receipt, || panic!("empty release")).unwrap();
-        let lib = view().unwrap();
-        assert_eq!(lib["repository"], REPOSITORY);
-        assert_eq!(lib["bundles"], json!([]));
-        assert_eq!(lib["release_revision"], 2);
-        let file = home.path().join("Owner.IntLib");
-        super::super::builder::build(&json!({"path":file,"library_id":"Owner","items":[{"part_id":"OWNER_R","template_id":"R_0603"}]})).unwrap();
-        let bytes = fs::read(file).unwrap();
-        let next = release(3, Some(&bytes));
-        apply(&owner, Some(&receipt), &next, || Ok(bytes)).unwrap();
-        let before = fs::read(owner.join("release.json")).unwrap();
-        let lib = view().unwrap();
-        assert_eq!(lib["repository"], REPOSITORY);
-        assert_eq!(lib["library_id"], "Owner");
-        assert_eq!(lib["bundles"].as_array().unwrap().len(), 1);
-        assert_eq!(lib["bundles"][0]["manifest"]["id"], "OWNER_R");
-        assert_eq!(fs::read(owner.join("release.json")).unwrap(), before);
-        fs::write(owner.join("release.json"), b"broken").unwrap();
-        assert!(view().is_err());
-        assert_eq!(cached(&public).unwrap().unwrap().manifest, open.manifest);
-    }
-
-    #[test]
-    fn open_releases_must_have_content_and_match_the_embedded_revision() {
-        for updating in [true, false] {
-            assert!(release(2, None).manifest.check_open(updating).is_err());
-            assert!(
-                release(1, Some(b"alternate"))
-                    .manifest
-                    .check_open(updating)
-                    .is_err()
-            );
-            assert!(
-                release(1, Some(OPEN_FILE))
-                    .manifest
-                    .check_open(updating)
-                    .is_ok()
-            );
-        }
-    }
-
-    #[test]
-    fn offline_cache_and_atomic_update_reject_rollback_and_corruption() {
-        let dir = tempfile::tempdir().unwrap();
-        let root = dir.path();
-        let empty = release(1, None);
-        apply(root, None, &empty, || panic!("empty release")).unwrap();
-        assert_eq!(empty.library(root).unwrap()["bundles"], json!([]));
-        let state = || fs::read(root.join("release.json")).unwrap();
-        let before = state();
-        let file = root.join("Part.IntLib");
-        super::super::builder::build(&json!({"path":file,"library_id":"Demo","items":[{"part_id":"R","template_id":"R_0603"}]})).unwrap();
-        let bytes = fs::read(file).unwrap();
-        let mut next = release(2, Some(&bytes));
-        assert!(apply(root, Some(&empty), &next, || Ok(b"broken".to_vec())).is_err());
-        let mut other = bytes.clone();
-        other.push(b' ');
-        assert!(apply(root, Some(&empty), &next, || Ok(other)).is_err());
-        assert_eq!(state(), before);
-        apply(root, Some(&empty), &next, || Ok(bytes.clone())).unwrap();
-        let after = state();
-        assert_ne!(before, after);
-        assert_eq!(
-            next.library(root).unwrap()["bundles"][0]["manifest"]["id"],
-            "R"
-        );
-        assert!(apply(root, Some(&next), &empty, || panic!()).is_err());
-        assert!(apply(root, Some(&next), &release(2, None), || panic!()).is_err());
-        assert_eq!(state(), after);
-        next.commit = "b".repeat(40);
-        apply(root, None, &next, || panic!("reuse cached library")).unwrap();
-        assert_eq!(next.library(root).unwrap()["commit"], next.commit);
-    }
-
-    #[test]
-    fn bundled_snapshot_requires_exact_bytes_and_uses_the_native_validator() {
-        let root = tempfile::tempdir().unwrap();
-        let resources = tempfile::tempdir().unwrap();
-        let file = resources.path().join(RELEASE);
-        super::super::builder::build(&json!({"path":file,"library_id":"Demo","items":[{"part_id":"R","template_id":"R_0603"}]})).unwrap();
-        let pin = serde_json::to_string(&release(6, Some(&fs::read(&file).unwrap()))).unwrap();
-        let invalid = tempfile::tempdir().unwrap();
-        fs::write(invalid.path().join(RELEASE), b"other").unwrap();
-        assert!(bundled(root.path(), invalid.path(), &pin).is_err());
-        assert!(!root.path().join("release.json").exists());
-        let receipt = bundled(root.path(), resources.path(), &pin).unwrap();
-        assert_eq!(receipt.library(root.path()).unwrap()["release_revision"], 6);
-    }
-
-    #[test]
-    fn only_fixed_release_names_and_complete_fingerprints_are_accepted() {
-        let mut r = release(1, Some(b"x"));
-        for name in ["../file", "Other.IntLib", "https://example.org/file"] {
-            r.manifest.file = Some(name.to_owned());
-            assert!(r.validate().is_err());
-        }
-        r.manifest.file = Some(RELEASE.into());
-        for hash in [None, Some("a".repeat(63)), Some("X".repeat(64))] {
-            r.manifest.sha256 = hash;
-            assert!(r.validate().is_err());
-        }
-        assert!(release(0, None).validate().is_err());
-    }
-}
+mod tests;

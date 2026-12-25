@@ -98,6 +98,12 @@ def fixture(run, home):
     rows[-1].update({"as": "preview", "expect": {"/current_sha256": "none", "/total": len(items)}})
     add("parts.install", path=library, preview=False, expected_current="none")
     rows[-1].update(bind={"expected_sha256": "preview#/sha256"}, expect={"/installed": True})
+    add("parts.list")
+    output = run("design", "--batch", "--fail-fast",
+                 text="".join(json.dumps(row) + "\n" for row in rows))
+    summaries = json.loads(output.splitlines()[-1])["result"]["items"]
+    catalog_fixture(home / "parts/release", Path(library), summaries)
+    rows.clear()
     add("document.new", kind="sch", name="RC")
     place("R_0603", "R1", 0, "VDD", "RESET")
     place("C_0603", "C1", 10_000_000, "RESET", "GND")
@@ -173,18 +179,47 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def catalog_fixture(release, library, summaries):
+    """Publish four synthetic no-body parts for the isolated v2 reader."""
+    def encode(value):
+        return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+
+    (release / "parts").mkdir(parents=True)
+    parts = []
+    for bundle in json.loads(library.read_bytes())["data"]["bundles"]:
+        content = encode(dict(format="pcbcraft.catalog-part/1", bundle=bundle, supplement=None))
+        digest = sha(content)
+        (release / "parts" / (digest + ".json")).write_bytes(content)
+        parts.append((digest, bundle))
+    hashes = "".join(h + "\n" for h, _ in sorted(parts))
+    base = sha(("pcbcraft.catalog-content/1\n" + hashes).encode())
+    entries = []
+    for digest, bundle in parts:
+        part_id = bundle["manifest"]["id"]
+        summary, = (row for row in summaries if row["part_id"] == part_id)
+        bundle["manifest"]["integrated_source"] = dict(
+            library_id="PCBCraft", revision=base[:12], source_sha256=base,
+            component_sha256=sha(encode(bundle)))
+        key = sha(encode(bundle))
+        entries.append(dict(summary=summary, part_sha256=digest, base_model_key=key,
+                            model_key=key, step_sha256=None, body_mode="missing"))
+    catalog = encode(dict(format="pcbcraft.catalog/1", library_id="PCBCraft", revision=1,
+                          library_sha256=base, data_sha256=base, parts=entries))
+    manifest = dict(format="pcbcraft.library-release/2", revision=1, file="catalog.json",
+                    sha256=base, catalog_sha256=sha(catalog))
+    (release / "manifest.json").write_bytes(encode(manifest))
+    (release / "catalog.json").write_bytes(catalog)
+    (release / "catalog.sha256").write_bytes((sha(catalog) + "\n").encode())
+
+
 def spice_fixture(root, sheet, part_id, subckt, entry_point, pin_map):
     """Only the disposable test library gets a synthetic review record."""
     models = root / "models"
     release = root / "release"
     (models / part_id).mkdir(parents=True)
-    release.mkdir()
+    shutil.copytree(root.parent / "parts/release", release)
     (root / "spice").mkdir()
-    library = (root.parent / "Test.IntLib").read_bytes()
-    (release / "PCBCraft.IntLib").write_bytes(library)
-    manifest = {"format": "pcbcraft.library-release/1", "revision": 1,
-                "file": "PCBCraft.IntLib", "sha256": sha(library)}
-    (release / "manifest.json").write_bytes(json.dumps(manifest).encode())
+    manifest = json.loads((release / "manifest.json").read_bytes())
     bundles = json.loads(sheet.read_bytes())["data"]["models"]
     part, = (b["manifest"] for b in bundles.values() if b["manifest"]["id"] == part_id)
     facets = part["facets"]
@@ -348,18 +383,19 @@ def check_spice(simulate, sheet, root):
     candidate = dict(entry, review={"status": "candidate"})
     catalog.write_bytes(json.dumps(dict(index, entries=[candidate])).encode())
     simulate(sheet, setup, reject="复核")
-    # A different, internally consistent snapshot must not match the installed one.
+    # Model selection requires the exact installed catalog identity and intact files.
     release = root / "release/manifest.json"
-    library = root / "release/PCBCraft.IntLib"
+    library = root / "release/catalog.json"
     original, manifest = library.read_bytes(), release.read_bytes()
-    other = original + b"\n"
-    library.write_bytes(other)
-    release.write_bytes(json.dumps(dict(json.loads(manifest), sha256=sha(other))).encode())
-    catalog.write_bytes(json.dumps(dict(index, library_sha256=sha(other))).encode())
+    catalog.write_bytes(json.dumps(dict(index, library_sha256="0" * 64)).encode())
     simulate(sheet, setup, reject="库")
-    library.write_bytes(original)
-    release.write_bytes(manifest)
     catalog.write_bytes(json.dumps(index).encode())
+    library.write_bytes(original + b" ")
+    simulate(sheet, setup, reject="摘要")
+    library.write_bytes(original)
+    release.write_bytes(json.dumps(dict(json.loads(manifest), sha256="0" * 64)).encode())
+    simulate(sheet, setup, reject="库")
+    release.write_bytes(manifest)
     check(simulate(sheet, setup)["fingerprint"] == preview["fingerprint"], "restored SPICE fixture")
     print(f"SPICE TEST-ONLY: D1 at {v:.9f} V, {i * 1e6:.6f} uA, 31 biased AC points")
 
@@ -612,8 +648,7 @@ def main():
             # No installation, machine settings or candidate data are exported.
             dest = args.ui_fixture.resolve()
             dest.mkdir()
-            for name in ("Test.IntLib", "Stage.SchDoc"):
-                shutil.copyfile(Path(tmp) / name, dest / name)
+            shutil.copyfile(Path(tmp) / "Stage.SchDoc", dest / "Stage.SchDoc")
             shutil.copytree(Path(tmp) / "Stage", dest / "Stage")
             print("Synthetic MOS fixture for UI regression only:", dest)
 
